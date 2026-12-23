@@ -80,5 +80,5 @@ internal fun updateText(state: UpdateState): String = when (state) {
     UpdateState.UpToDate -> "T is up to date"
     is UpdateState.Available -> "Version ${state.release.versionName} is ready"
     is UpdateState.Installing -> "Installing version ${state.release.versionName}. T closes when it is done."
-    is UpdateState.Failed -> "Update failed: ${state.message}"
+    is UpdateState.Failed -> "Could not update: ${state.message}"
 }

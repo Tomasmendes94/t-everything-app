@@ -1,6 +1,6 @@
 # T: The Everything App - plan
 
-Draft 4, 2026-12-23. Nothing is built yet.
+Draft 5, 2026-12-23. Phases 0 and 1 are built; section 7 says what is still open.
 
 ## 1. The shape of it
 
@@ -174,20 +174,23 @@ cheaper Gemini, change the model on Vertex.
 1. **Access works, tested on 2026-12-23.** Google's model page says: "Gemini Helium is available to verified
    enterprise customers in select regions." [4] Even so, `gemini-helium` answered from the existing Email Digest
    project: text on `global` and `us`, and an image with a structured answer on `global` (2.4 s, 1,304 input and
-   137 output tokens). T gets its own project, so repeat the test there. If that one is refused, keep the AI
-   function in existing Email Digest or use Gemini 3.5 Flash-Lite, which passed the same image test.
+   137 output tokens). T's own project passed the same tests on the same day, and named the foods in a real meal photo. That
+   photo took 13 s with default thinking, so the `LOW` setting above matters. If access is ever withdrawn, use
+   Gemini 3.5 Flash-Lite, which passed the first image test.
 2. **No EU processing.** Helium runs on the `global` and `us` endpoints only. Google keeps abuse-monitoring logs
    for up to 30 days, and staff may review them for customers on its standard online terms. Flash-Lite has an
    `eu` endpoint.
 
 ## 6. Updates without a PC
 
-**The single location:** `https://github.com/Tomasmendes94/<repo>/releases/latest/download/T.apk`. That address
+**The single location:** `https://github.com/Tomasmendes94/t-everything-app/releases/latest/download/T.apk`. That address
 always serves the newest version.
 
 1. You (or an agent) push a version tag.
 2. GitHub Actions runs the tests, builds the APK, signs it and publishes the release.
 3. T checks once a day and when opened. It downloads the new version, checks its checksum and installs it.
+   Installing closes the app, so an update found while T is open goes in when you leave it, or when you tap
+   "Update now".
 4. The first install on each device is by hand: open the link and allow installs from the browser. The first
    self-update asks you to allow T to install apps.
 
@@ -210,6 +213,8 @@ and declares the right permission [7]. Android can still ask, so T also handles 
   Google payments profile and 2-step verification. You authorise each device once with a QR code [9].
 - That account accepts only app IDs "never seen before on Android" [9]. This is why T gets a new ID instead
   of keeping `com.personal.birthdays`.
+- T's ID is `io.github.tomasmendes94.everything`. The release workflow refuses to publish an APK signed with any
+  other key than T's.
 
 ## 7. Order of work
 
@@ -240,7 +245,8 @@ Still open:
 1. **Tablet:** a Samsung Galaxy, Android version unknown. It decides whether updates install without a prompt
    (Android 12 and up).
 2. **Which app the watch records to.** That app has to share its data with Health Connect.
-3. **Helium in T's own project:** repeat the test once that project exists.
+3. **Developer registration:** the owner has to do it, because Google refuses sign-in in the browser an agent
+   controls.
 
 ## Sources
 

@@ -14,3 +14,5 @@ architecture, the decisions and the order of work.
 
 The system Java is version 8, which is too old. Set `JAVA_HOME` to `%LOCALAPPDATA%\Android\jdk-17`. The Android
 SDK is in `%LOCALAPPDATA%\Android\Sdk`.
+
+To release, push a tag: `git tag v0.3 && git push origin v0.3`. The tag is the version; no file holds it.
