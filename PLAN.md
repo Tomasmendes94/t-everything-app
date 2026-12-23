@@ -1,7 +1,7 @@
 # T: The Everything App - plan
 
 Draft 6, 2026-12-23. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
-0.4 without a PC. Phase 2, Birthdays, is built and tested on two emulators.
+0.4 without a PC. Phase 2, Birthdays, is out as 0.5; checking it on the phone and tablet is still to do.
 
 ## 1. The shape of it
 
