@@ -41,6 +41,7 @@ import java.time.format.FormatStyle
 @Composable
 fun TodayScreen(nav: NavController, modules: List<FeatureModule>, updater: Updater) {
     val update by updater.state.collectAsStateWithLifecycle()
+    val mayInstall = rememberMayInstall(updater)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -70,6 +71,9 @@ fun TodayScreen(nav: NavController, modules: List<FeatureModule>, updater: Updat
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (!mayInstall) {
+                item(key = "permission", span = { GridItemSpan(maxLineSpan) }) { InstallPermissionCard() }
+            }
             if (update is UpdateState.Available || update is UpdateState.Installing) {
                 item(key = "update", span = { GridItemSpan(maxLineSpan) }) {
                     UpdateCard(update, onInstall = updater::installInBackground)

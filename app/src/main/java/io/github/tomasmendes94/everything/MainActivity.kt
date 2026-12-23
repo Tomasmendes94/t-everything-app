@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         updater.appVisible = false
         // Installing closes the app, so an update found while it is open waits until you leave.
-        if (updater.state.value is UpdateState.Available) UpdateWorker.runOnce(this)
+        val state = updater.state.value
+        if (state is UpdateState.Available || state is UpdateState.Checking) UpdateWorker.runOnce(this)
     }
 }

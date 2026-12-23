@@ -191,8 +191,8 @@ always serves the newest version.
 3. T checks once a day and when opened. It downloads the new version, checks its checksum and installs it.
    Installing closes the app, so an update found while T is open goes in when you leave it, or when you tap
    "Update now".
-4. The first install on each device is by hand: open the link and allow installs from the browser. The first
-   self-update asks you to allow T to install apps.
+4. The first install on each device is by hand: open the link and allow installs from the browser. T then asks
+   once to be allowed to install its own updates. Without that, Android asks on every update.
 
 After that, Android 12 and up lets an app update itself without a prompt if it targets a recent Android version
 and declares the right permission [7]. Android can still ask, so T also handles a one-tap confirmation.

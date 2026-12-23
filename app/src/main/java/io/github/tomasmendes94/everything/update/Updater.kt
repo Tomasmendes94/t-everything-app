@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.content.edit
 import io.github.tomasmendes94.everything.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -38,6 +40,13 @@ class Updater(private val context: Context) {
     @Volatile
     var appVisible = false
 
+    /** What Android is installing now. The state can move on meanwhile, so it is kept apart. */
+    @Volatile
+    private var installing: Release? = null
+
+    /** Android updates T without a prompt only if you allowed T to install apps. */
+    val mayInstall: Boolean get() = context.packageManager.canRequestPackageInstalls()
+
     /** When GitHub last answered, in epoch milliseconds; 0 = never. */
     val lastChecked: Long get() = prefs.getLong(LAST_CHECKED, 0)
 
@@ -49,7 +58,6 @@ class Updater(private val context: Context) {
         scope.launch { install(evenIfVisible = true) }
     }
 
-    /** Does nothing if a check or download is already running. */
     suspend fun check() = exclusively {
         _state.value = UpdateState.Checking
         val release = Release.parse(httpGet(Release.LATEST_URL) { it.readBytes().decodeToString() })
@@ -61,8 +69,9 @@ class Updater(private val context: Context) {
     /** Installs the version that [check] found. Android then closes T and replaces it. */
     suspend fun install(evenIfVisible: Boolean) = exclusively {
         val release = (_state.value as? UpdateState.Available)?.release ?: return@exclusively
-        // Android wants a tap for this version, and it can only ask while T is on screen.
-        if (!evenIfVisible && prefs.getInt(NEEDS_TAP, 0) == release.versionCode) return@exclusively
+        // Android would ask first, and it can only ask while T is on screen.
+        val wouldAsk = !mayInstall || prefs.getInt(NEEDS_TAP, 0) == release.versionCode
+        if (!evenIfVisible && (appVisible || wouldAsk)) return@exclusively
 
         _state.value = UpdateState.Installing(release)
         val apk = File(context.cacheDir, "updates/T-${release.versionCode}.apk")
@@ -73,17 +82,19 @@ class Updater(private val context: Context) {
             _state.value = UpdateState.Available(release)
             return@exclusively
         }
+        installing = release
         commit(apk)
     }
 
     private suspend fun exclusively(block: suspend () -> Unit) {
-        if (!busy.tryLock()) return
-        try {
-            withContext(Dispatchers.IO) { block() }
-        } catch (e: Exception) {
-            _state.value = UpdateState.Failed(e.message ?: e.javaClass.simpleName)
-        } finally {
-            busy.unlock()
+        busy.withLock {
+            try {
+                withContext(Dispatchers.IO) { block() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = UpdateState.Failed(e.message ?: e.javaClass.simpleName)
+            }
         }
     }
 
@@ -115,7 +126,7 @@ class Updater(private val context: Context) {
 
     /** Called with every outcome except success: by then Android has already replaced this process. */
     internal fun onInstallResult(status: Int, message: String?, confirm: Intent?) {
-        val release = (_state.value as? UpdateState.Installing)?.release
+        val release = installing
         when (status) {
             PackageInstaller.STATUS_SUCCESS -> Unit
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
