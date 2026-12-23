@@ -6,6 +6,7 @@ local.properties
 .idea/
 *.iml
 node_modules/
+*-debug.log
 
 # Never commit: keys, credentials, personal data, local notes
 *.jks
@@ -17,5 +18,6 @@ node_modules/
 credentials*.json
 token*.json
 *service-account*.json
+google-services.json
 /private/
 HANDOVER.md

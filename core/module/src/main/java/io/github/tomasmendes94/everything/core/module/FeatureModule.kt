@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -23,12 +25,38 @@ interface FeatureModule {
 
     /** Reminders due from [from] to [to], both included. */
     suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder>
+
+    /** Emits when the answer of [reminders] may have changed, here or on the other device. */
+    val remindersChanged: Flow<Unit> get() = emptyFlow()
+
+    /**
+     * Fetch what changed outside T: contacts, the cloud. Called when T opens, about once an hour in
+     * the background, and before a reminder is shown. It may be cut short after a few seconds.
+     */
+    suspend fun refresh() = Unit
 }
 
 /** One notification a module wants shown. [id] is unique and stable within the module. */
 data class Reminder(
     val id: String,
     val at: LocalDateTime,
+    /** If the device was off at [at], the reminder is still shown late, but not from this moment on. */
+    val until: LocalDateTime,
     val title: String,
     val text: String,
+    val channel: ReminderChannel,
+    /** The screen a tap opens. */
+    val route: String,
+    /** Label of a button that also opens [route]. */
+    val action: String? = null,
+    val pictureUri: String? = null,
+)
+
+/** A kind of reminder whose sound you can change in Android's settings. */
+data class ReminderChannel(
+    val id: String,
+    val name: String,
+    val description: String,
+    /** Pops up on screen instead of only appearing in the list. */
+    val urgent: Boolean,
 )

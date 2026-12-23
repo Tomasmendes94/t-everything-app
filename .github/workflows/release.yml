@@ -35,7 +35,10 @@ jobs:
           T_KEYSTORE_BASE64: ${{ secrets.T_KEYSTORE_BASE64 }}
           T_KEYSTORE_PASSWORD: ${{ secrets.T_KEYSTORE_PASSWORD }}
           T_KEYSTORE_FILE: ${{ runner.temp }}/t-release.p12
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          mkdir -p app/src/release
+          printf %s "$GOOGLE_SERVICES_JSON" > app/src/release/google-services.json
           trap 'rm -f "$T_KEYSTORE_FILE"' EXIT
           base64 -d <<< "$T_KEYSTORE_BASE64" > "$T_KEYSTORE_FILE"
           ./gradlew assembleRelease --no-daemon -Pt.version="${GITHUB_REF_NAME#v}"

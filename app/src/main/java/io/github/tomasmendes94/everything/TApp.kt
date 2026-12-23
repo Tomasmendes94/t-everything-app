@@ -1,15 +1,35 @@
 package io.github.tomasmendes94.everything
 
 import android.app.Application
+import android.util.Log
+import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.reminders.Reminders
+import io.github.tomasmendes94.everything.core.reminders.RemindersHost
 import io.github.tomasmendes94.everything.update.UpdateWorker
 import io.github.tomasmendes94.everything.update.Updater
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
-class TApp : Application() {
+class TApp : Application(), RemindersHost {
+    /**
+     * For work that must outlive a screen. A failure there is logged and does not close T: if T crashed
+     * every time it starts, it could not install the update that fixes it.
+     */
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("T", "Background work failed", e) },
+    )
+
     val updater by lazy { Updater(this) }
+    val cloud by lazy { Cloud(this) }
+    val modules by lazy { createModules(this, cloud, scope) }
+    override val reminders by lazy { Reminders(this, scope, modules) }
 
     override fun onCreate() {
         super.onCreate()
         // A debug build has another ID and key, so a release could never install over it.
         if (!BuildConfig.DEBUG) UpdateWorker.scheduleDaily(this)
+        reminders.start()
     }
 }

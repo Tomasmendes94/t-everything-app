@@ -1,7 +1,7 @@
 # T: The Everything App - plan
 
-Draft 5, 2026-12-23. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
-0.4 without a PC. Next is phase 2, Birthdays.
+Draft 6, 2026-12-23. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
+0.4 without a PC. Phase 2, Birthdays, is built and tested on two emulators.
 
 ## 1. The shape of it
 
@@ -56,10 +56,12 @@ interface FeatureModule {
     fun NavGraphBuilder.screens(nav: NavController)
     @Composable fun TodayCard(nav: NavController)        // its card on the home screen
     suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder>
+    val remindersChanged: Flow<Unit>
+    suspend fun refresh()                                // fetch what changed outside T
 }
 
 // app/Modules.kt - the only place that lists modules
-val modules = listOf(BirthdaysModule, DietModule)
+fun createModules(...) = listOf(BirthdaysModule(...), DietModule(...))
 ```
 
 **Adding a module** means a new `feature/` folder and one line in `Modules.kt`. Navigation, the Today screen
@@ -68,7 +70,7 @@ and reminders pick it up from there.
 Two rules keep this true:
 
 - A feature may use `core`, never another feature.
-- Each module owns its data: its own Room database, or its own Firestore collection.
+- Each module owns its data: its own part of Firestore, `modules/<id>`.
 
 Modules are compiled in. Loading them at run time would add complexity and gain nothing, since every
 change ships as an app update anyway.
@@ -80,21 +82,37 @@ screens.
 
 **Changed:**
 
-- `ReminderScheduler` becomes `core/reminders`. It already does the hard parts: one exact alarm, catch-up
-  after a reboot, never showing a reminder twice. Today it reads the birthday database directly, so that
-  link has to be cut.
-- `BirthdaysApp`, `MainActivity` and `AppNavHost` go away; the T shell takes over their jobs.
+- `ReminderScheduler` became `core/reminders`. It keeps the hard parts: one exact alarm, catch-up after a
+  reboot, never showing a reminder twice. It now asks every module for its reminders.
+- The Room database is gone. Contacts are read from the device, and Firestore already keeps its own copy of
+  the synced data on the device.
+- `BirthdaysApp`, `MainActivity` and `AppNavHost` went away; the T shell took over their jobs.
 
 **No data move.** Decided on 2026-12-23: Birthday Boy gets no export and T no import. The birthdays come from
 the device's contacts, and the few settings saved in the old app are not worth moving.
 
 **Synced through Google Cloud.** What you set in T (edited birthdays, hidden contacts, chosen numbers,
 templates, scheduled messages, sent/skipped marks, settings) goes to Firestore, so phone and tablet show the
-same thing at the same time. Each device still reads its own contacts. Android's contact IDs can differ
-between devices, so the synced data needs a key that both devices agree on.
+same thing at the same time. Each device still reads its own contacts, and a contact you set nothing for never
+reaches the cloud. For the others, the name is stored along with what you set.
 
-**Two devices.** A per-device switch, "This device sends reminders", is on for the phone and off for the
-tablet. Without it every reminder arrives twice. The switch itself is not synced.
+- **Which contact is which.** Android's own contact keys differ between devices: they contain row numbers and
+  change with every linked account, such as WhatsApp. T uses the ID that Google gave the contact, which is the
+  same everywhere. A contact that is not in Google is recognised by its name and number. If a key disappears
+  because contacts were merged, the data goes to the contact with that name, if there is exactly one.
+- **Both devices change something.** Changes to different things about the same person are both kept. For the
+  same thing, the change that reaches the cloud last wins.
+- **T is closed on the other device.** It looks for changes when it opens, before it shows a reminder, and about
+  once an hour. So a message you schedule on the tablet for ten minutes later can come late on the phone.
+
+**Two devices.** A per-device switch, "This device sends reminders", starts on for a phone and off for a tablet.
+Without it every reminder arrives twice. The switch and the list of reminders already shown are not synced.
+
+**Who gets in.** The APK is public, so anyone can find the address of the database. `firebase/firestore.rules`
+lets in one Google account, only when Google itself vouches for it, and refuses everyone else. That account is not
+named in the repo: `firebase/deploy.mjs` fills it in when it publishes the rules. The key in the APK works only
+for T's own signature and only for sign-in and Firestore. Debug builds use the Firebase emulators and never the
+real data; `scripts/sync-test.sh` runs the two-device test on them.
 
 ## 4. Diet and activity
 
@@ -237,6 +255,7 @@ Decided on 2026-12-23:
    key lives only in GitHub's secrets.
 2. **Activity source:** Health Connect.
 3. **Photo processing:** any region is fine, so Gemini Helium stays the first choice.
+4. **Where the data is:** Firestore in Madrid (`europe-southwest1`). A database cannot be moved afterwards.
 
 Still open:
 

@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "T"
-include(":app", ":core:module", ":core:ui")
+include(":app", ":core:data", ":core:module", ":core:reminders", ":core:ui", ":feature:birthdays")

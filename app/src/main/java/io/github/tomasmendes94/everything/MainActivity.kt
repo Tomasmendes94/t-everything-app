@@ -1,9 +1,14 @@
 package io.github.tomasmendes94.everything
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -14,25 +19,42 @@ import io.github.tomasmendes94.everything.update.UpdateState
 import io.github.tomasmendes94.everything.update.UpdateWorker
 
 class MainActivity : ComponentActivity() {
-    private val updater get() = (application as TApp).updater
+    private val app get() = application as TApp
+    private val updater get() = app.updater
+
+    /** The screen a tapped reminder asked for, until the navigation below has opened it. */
+    private var requestedRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // After a rotation the same intent is delivered again; only follow it the first time.
+        if (savedInstanceState == null) requestedRoute = app.reminders.routeFrom(intent)
         setContent {
             TTheme {
                 val nav = rememberNavController()
                 NavHost(nav, startDestination = "today") {
-                    composable("today") { TodayScreen(nav, modules, updater) }
-                    composable("settings") { SettingsScreen(nav, updater) }
-                    modules.forEach { module -> with(module) { screens(nav) } }
+                    composable("today") { TodayScreen(nav, app) }
+                    composable("settings") { SettingsScreen(nav, app) }
+                    app.modules.forEach { module -> with(module) { screens(nav) } }
+                }
+                LaunchedEffect(requestedRoute) {
+                    requestedRoute?.let { nav.navigate(it) { launchSingleTop = true } }
+                    requestedRoute = null
                 }
             }
         }
     }
 
+    /** launchMode="singleTop": a reminder tapped while T is open arrives here. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        app.reminders.routeFrom(intent)?.let { requestedRoute = it }
+    }
+
     override fun onStart() {
         super.onStart()
+        app.reminders.requestRefresh()
         updater.appVisible = true
         if (!BuildConfig.DEBUG) updater.checkInBackground()
     }

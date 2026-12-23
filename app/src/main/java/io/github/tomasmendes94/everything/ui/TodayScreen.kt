@@ -31,15 +31,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.TApp
 import io.github.tomasmendes94.everything.update.UpdateState
-import io.github.tomasmendes94.everything.update.Updater
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TodayScreen(nav: NavController, modules: List<FeatureModule>, updater: Updater) {
+fun TodayScreen(nav: NavController, app: TApp) {
+    val updater = app.updater
+    val email by app.cloud.account.email.collectAsStateWithLifecycle()
     val update by updater.state.collectAsStateWithLifecycle()
     val mayInstall = rememberMayInstall(updater)
     Scaffold(
@@ -79,16 +81,11 @@ fun TodayScreen(nav: NavController, modules: List<FeatureModule>, updater: Updat
                     UpdateCard(update, onInstall = updater::installInBackground)
                 }
             }
-            if (modules.isEmpty()) {
-                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        "Nothing here yet. Each module adds its card to this screen.",
-                        modifier = Modifier.padding(vertical = 24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            if (email == null) {
+                item(key = "sign-in", span = { GridItemSpan(maxLineSpan) }) { SignInCard(app.cloud.account) }
+            } else {
+                items(app.modules, key = { it.id }) { module -> ModuleCard(module, nav) }
             }
-            items(modules, key = { it.id }) { module -> ModuleCard(module, nav) }
         }
     }
 }

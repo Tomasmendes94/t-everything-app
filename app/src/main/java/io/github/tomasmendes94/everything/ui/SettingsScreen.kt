@@ -26,12 +26,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import io.github.tomasmendes94.everything.BuildConfig
+import io.github.tomasmendes94.everything.TApp
+import io.github.tomasmendes94.everything.core.reminders.RemindersSection
+import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.update.UpdateState
-import io.github.tomasmendes94.everything.update.Updater
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(nav: NavController, updater: Updater) {
+fun SettingsScreen(nav: NavController, app: TApp) {
+    val updater = app.updater
+    val email by app.cloud.account.email.collectAsStateWithLifecycle()
     val update by updater.state.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
@@ -47,28 +52,37 @@ fun SettingsScreen(nav: NavController, updater: Updater) {
     ) { insets ->
         Column(
             Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Updates", style = MaterialTheme.typography.titleMedium)
-            Text("Installed version: ${BuildConfig.VERSION_NAME}")
-            Text(updateText(update))
-            // Read again whenever the state changes, which is when it can have moved.
-            val lastChecked = updater.lastChecked
-            if (lastChecked > 0) {
-                Text(
-                    "Last checked: ${DateUtils.getRelativeTimeSpanString(lastChecked)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (update is UpdateState.Available) {
-                    Button(onClick = updater::installInBackground) { Text("Update now") }
+            email?.let {
+                SectionCard("Google account") {
+                    LabeledRow(it, supporting = "Your data syncs with your other device") {
+                        OutlinedButton(onClick = app.cloud.account::signOut) { Text("Sign out") }
+                    }
                 }
-                OutlinedButton(
-                    onClick = updater::checkInBackground,
-                    enabled = update !is UpdateState.Checking && update !is UpdateState.Installing,
-                ) { Text("Check for updates") }
+            }
+            RemindersSection(app.reminders)
+            SectionCard("Updates") {
+                Text("Installed version: ${BuildConfig.VERSION_NAME}")
+                Text(updateText(update))
+                // Read again whenever the state changes, which is when it can have moved.
+                val lastChecked = updater.lastChecked
+                if (lastChecked > 0) {
+                    Text(
+                        "Last checked: ${DateUtils.getRelativeTimeSpanString(lastChecked)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (update is UpdateState.Available) {
+                        Button(onClick = updater::installInBackground) { Text("Update now") }
+                    }
+                    OutlinedButton(
+                        onClick = updater::checkInBackground,
+                        enabled = update !is UpdateState.Checking && update !is UpdateState.Installing,
+                    ) { Text("Check for updates") }
+                }
             }
         }
     }

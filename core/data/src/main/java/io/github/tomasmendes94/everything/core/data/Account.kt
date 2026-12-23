@@ -1,0 +1,39 @@
+package io.github.tomasmendes94.everything.core.data
+
+import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.tasks.await
+
+/** The Google account whose data T shows. You sign in once per device; after that it works offline too. */
+class Account internal constructor(private val auth: FirebaseAuth) {
+    private val _email = MutableStateFlow(auth.currentUser?.email)
+
+    /** Null while signed out. */
+    val email: StateFlow<String?> = _email.asStateFlow()
+
+    private val _refused = MutableStateFlow(false)
+
+    /** The security rules turned the last account away. */
+    val refused: StateFlow<Boolean> = _refused.asStateFlow()
+
+    init {
+        auth.addAuthStateListener { _email.value = it.currentUser?.email }
+    }
+
+    /** [activity] shows Google's account picker. Throws when you cancel or it fails. */
+    suspend fun signIn(activity: Context) {
+        _refused.value = false
+        auth.signInWithCredential(GoogleAuthProvider.getCredential(googleIdToken(activity), null)).await()
+    }
+
+    fun signOut() = auth.signOut()
+
+    internal fun onRefused() {
+        _refused.value = true
+        signOut()
+    }
+}

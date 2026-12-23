@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// T's data is for one Google account. Everything else is refused, whoever has the APK.
+// This address is a stand-in, also used by the tests: deploy.mjs puts the real one in its place,
+// so that it is not in this public repo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'owner@example.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    match /modules/{document=**} {
+      allow read, write: if isOwner();
+    }
+  }
+}

@@ -1,9 +1,11 @@
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
 }
 
 // The release workflow passes the version from the git tag: "v0.2" becomes -Pt.version=0.2.
@@ -18,6 +20,15 @@ val tVersionCode = run {
 // Only the release workflow (or a local release build) sets these. The key is never in the repo.
 val keystorePath = providers.environmentVariable("T_KEYSTORE_FILE").orNull
 
+// Which Firebase project a release talks to. Not in the repo: the release workflow writes it from a secret.
+// Debug builds don't need it, see core/data/src/debug.
+googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE }
+if (keystorePath != null) {
+    // client_type 3 is what Google sign-in needs. Without it T would install and then not let you in.
+    val config = file("src/release/google-services.json")
+    require(config.exists() && Regex("\"client_type\":\\s*3").containsMatchIn(config.readText())) { "$config is missing or has no sign-in client" }
+}
+
 android {
     namespace = "io.github.tomasmendes94.everything"
     compileSdk = 36
@@ -29,6 +40,7 @@ android {
         targetSdk = 36
         versionCode = tVersionCode
         versionName = tVersion
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -69,8 +81,11 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:data"))
     implementation(project(":core:module"))
+    implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
+    implementation(project(":feature:birthdays"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -81,4 +96,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     // Android's org.json is only a stub in local unit tests.
     testImplementation(libs.org.json)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }

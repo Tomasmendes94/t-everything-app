@@ -8,17 +8,13 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 
 class ModulesTest {
-    @Test
-    fun `module ids are unique`() {
-        assertEquals(modules.size, modules.map { it.id }.toSet().size)
-    }
-
     /** Fails to compile when the contract asks for something a feature cannot give. */
     @Test
     fun `a feature can implement the contract`() = runTest {
@@ -36,6 +32,11 @@ class ModulesTest {
         override fun TodayCard(nav: NavController) = Unit
 
         override suspend fun reminders(from: LocalDate, to: LocalDate) =
-            listOf(Reminder("sample-$from", from.atTime(9, 0), "Sample", "Text"))
+            listOf(
+                Reminder(
+                    "sample-$from", from.atTime(9, 0), to.atTime(23, 0), "Sample", "Text",
+                    ReminderChannel("sample", "Sample", "", urgent = false), route = "sample/home",
+                ),
+            )
     }
 }
