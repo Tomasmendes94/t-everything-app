@@ -1,7 +1,7 @@
 # T: The Everything App - plan
 
-Draft 5, 2026-12-23. Phases 0 and 1 are built and tested on emulators. Still to do: the
-first install on the phone and tablet (section 8).
+Draft 5, 2026-12-23. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
+0.4 without a PC. Next is phase 2, Birthdays.
 
 ## 1. The shape of it
 
@@ -214,8 +214,8 @@ and declares the right permission [7]. Android can still ask, so T also handles 
   Google payments profile and 2-step verification. You authorise each device once with a QR code [9].
 - That account accepts only app IDs "never seen before on Android" [9]. This is why T gets a new ID instead
   of keeping `com.personal.birthdays`.
-- T's ID is `io.github.tomasmendes94.everything`, registered on 2026-12-23, with both devices authorised. The release workflow refuses to publish an APK signed with any
-  other key than T's.
+- T's ID is `io.github.tomasmendes94.everything`, registered on 2026-12-23, with both devices authorised.
+  The release workflow refuses to publish an APK signed with any key but T's.
 
 ## 7. Order of work
 
@@ -243,10 +243,7 @@ Decided on 2026-12-23:
 
 Still open:
 
-1. **Tablet:** a Samsung Galaxy, Android version unknown. It decides whether updates install without a prompt
-   (Android 12 and up).
-2. **Which app the watch records to.** That app has to share its data with Health Connect.
-3. **0.x to 0.y on the real devices:** tested only on Android 12 and 16 emulators so far.
+1. **Which app the watch records to.** That app has to share its data with Health Connect.
 
 ## Sources
 
