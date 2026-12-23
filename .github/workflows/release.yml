@@ -1,0 +1,58 @@
+# Push a tag like v0.2 or v0.2.1 and T updates itself on every device.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+env:
+  # Public fingerprint of T's signing key. A build signed with anything else must not go out:
+  # no device could install it over the T it already has.
+  T_CERT_SHA256: 4691d23a63e961657f75b69d92afdebe750ae754b6c9f8e4040254f490140b94
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Test
+        run: ./gradlew testReleaseUnitTest lintRelease -Pt.version="${GITHUB_REF_NAME#v}"
+
+      - name: Build and sign
+        env:
+          T_KEYSTORE_BASE64: ${{ secrets.T_KEYSTORE_BASE64 }}
+          T_KEYSTORE_PASSWORD: ${{ secrets.T_KEYSTORE_PASSWORD }}
+          T_KEYSTORE_FILE: ${{ runner.temp }}/t-release.p12
+        run: |
+          trap 'rm -f "$T_KEYSTORE_FILE"' EXIT
+          base64 -d <<< "$T_KEYSTORE_BASE64" > "$T_KEYSTORE_FILE"
+          ./gradlew assembleRelease --no-daemon -Pt.version="${GITHUB_REF_NAME#v}"
+          mkdir out
+          cp app/build/outputs/apk/release/app-release.apk out/T.apk
+
+      - name: Check signature and describe the version
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cert=$("$tools/apksigner" verify --print-certs out/T.apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+          test "$cert" = "$T_CERT_SHA256" || { echo "Signed with the wrong key: $cert"; exit 1; }
+          code=$("$tools/aapt2" dump badging out/T.apk | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")
+          name=$("$tools/aapt2" dump badging out/T.apk | sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p")
+          test "$name" = "${GITHUB_REF_NAME#v}"
+          jq -n --argjson code "$code" --arg name "$name" --arg sha "$(sha256sum out/T.apk | cut -d' ' -f1)" \
+            '{versionCode: $code, versionName: $name, sha256: $sha}' | tee out/version.json
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/T.apk out/version.json --title "T ${GITHUB_REF_NAME#v}" --notes "" --latest
