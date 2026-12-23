@@ -1,7 +1,7 @@
 # T: The Everything App - plan
 
 Draft 5, 2026-12-23. Phases 0 and 1 are built and tested on emulators. Still to do: the
-developer registration and the first install on the phone and tablet (section 8).
+first install on the phone and tablet (section 8).
 
 ## 1. The shape of it
 
@@ -214,7 +214,7 @@ and declares the right permission [7]. Android can still ask, so T also handles 
   Google payments profile and 2-step verification. You authorise each device once with a QR code [9].
 - That account accepts only app IDs "never seen before on Android" [9]. This is why T gets a new ID instead
   of keeping `com.personal.birthdays`.
-- T's ID is `io.github.tomasmendes94.everything`. The release workflow refuses to publish an APK signed with any
+- T's ID is `io.github.tomasmendes94.everything`, registered on 2026-12-23, with both devices authorised. The release workflow refuses to publish an APK signed with any
   other key than T's.
 
 ## 7. Order of work
@@ -246,9 +246,7 @@ Still open:
 1. **Tablet:** a Samsung Galaxy, Android version unknown. It decides whether updates install without a prompt
    (Android 12 and up).
 2. **Which app the watch records to.** That app has to share its data with Health Connect.
-3. **Developer registration:** the owner has to do it, because Google refuses sign-in in the browser an agent
-   controls. Then authorise both devices, or installs and updates stop once Google starts enforcing this.
-4. **0.x to 0.y on the real devices:** tested only on Android 12 and 16 emulators so far.
+3. **0.x to 0.y on the real devices:** tested only on Android 12 and 16 emulators so far.
 
 ## Sources
 
