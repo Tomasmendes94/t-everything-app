@@ -1,6 +1,7 @@
 # T: The Everything App - plan
 
-Draft 5, 2026-12-23. Phases 0 and 1 are built; section 7 says what is still open.
+Draft 5, 2026-12-23. Phases 0 and 1 are built and tested on emulators. Still to do: the
+developer registration and the first install on the phone and tablet (section 8).
 
 ## 1. The shape of it
 
@@ -246,7 +247,8 @@ Still open:
    (Android 12 and up).
 2. **Which app the watch records to.** That app has to share its data with Health Connect.
 3. **Developer registration:** the owner has to do it, because Google refuses sign-in in the browser an agent
-   controls.
+   controls. Then authorise both devices, or installs and updates stop once Google starts enforcing this.
+4. **0.x to 0.y on the real devices:** tested only on Android 12 and 16 emulators so far.
 
 ## Sources
 
