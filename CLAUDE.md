@@ -1,0 +1,16 @@
+# T: The Everything App
+
+A personal Android app for one user, on their own phone and tablet. Read `PLAN.md` first: it holds the
+architecture, the decisions and the order of work.
+
+- **Never publish it.** No Play Store or other app store, no full distribution account, no listing or promotion.
+- **The GitHub repo is public.** Commit no keys, credentials, personal data, exports or account identifiers.
+  Local notes and exports go in `private/`, and session state in `HANDOVER.md`; git ignores both.
+- **Commit with this repo's own git identity** (already set). The PC's global identity is a work address.
+- A feature module may use `core`, never another feature.
+- Update `PLAN.md` when a decision changes.
+
+## Build
+
+The system Java is version 8, which is too old. Set `JAVA_HOME` to `%LOCALAPPDATA%\Android\jdk-17`. The Android
+SDK is in `%LOCALAPPDATA%\Android\Sdk`.

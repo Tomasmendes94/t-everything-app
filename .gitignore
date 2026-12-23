@@ -1,0 +1,21 @@
+# Build output
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+node_modules/
+
+# Never commit: keys, credentials, personal data, local notes
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+credentials*.json
+token*.json
+*service-account*.json
+/private/
+HANDOVER.md

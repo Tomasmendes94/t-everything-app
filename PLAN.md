@@ -1,0 +1,258 @@
+# T: The Everything App - plan
+
+Draft 4, 2026-12-23. Nothing is built yet.
+
+## 1. The shape of it
+
+One native Android app, in Kotlin and Jetpack Compose like Birthday Boy, plus one small cloud function.
+
+```
+ Phone (T)                          Tablet (T)
+  - reads Health Connect             - same app, same data
+  - sends reminders                  - reminders off
+        |                                 |
+        +---------------+-----------------+
+                        |
+        Your Google Cloud project (via Firebase)
+          - Sign-in      only your Google account is accepted
+          - Firestore    meals, weights, plans, daily activity; works offline
+          - AI function  the only thing that talks to an AI provider
+                        |
+              Gemini Helium on Vertex AI   (OpenRouter later, by config)
+
+ GitHub: tag a version -> build and sign -> release -> both devices update themselves
+```
+
+| Choice | Why |
+|---|---|
+| Native Kotlin, not web or Flutter | Birthday Boy's 4,180 lines are Kotlin and can be reused. Health Connect, exact alarms and self-updating are all native Android features. |
+| Firebase for data | It runs in your Google Cloud project, syncs phone and tablet, and caches offline, so there is no sync code to write. |
+| A new Google Cloud project | Keeps T's data, billing and permissions apart from the existing Email Digest project. |
+| One function for AI | Keeps provider keys out of the APK and makes the provider a server setting. |
+
+## 2. Modules
+
+```
+T/
+  app/                 shell: navigation, Today screen, settings, updater
+  core/module/         the module contract
+  core/reminders/      one alarm engine for all modules
+  core/data/           sign-in, Firestore
+  core/ai/             client for the AI function
+  core/ui/             theme and shared components
+  feature/birthdays/
+  feature/diet/
+  backend/ai/          the cloud function
+```
+
+Every module implements one contract:
+
+```kotlin
+interface FeatureModule {
+    val id: String                       // "diet"
+    val title: String
+    val icon: ImageVector
+    fun NavGraphBuilder.screens(nav: NavController)
+    @Composable fun TodayCard(nav: NavController)        // its card on the home screen
+    suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder>
+}
+
+// app/Modules.kt - the only place that lists modules
+val modules = listOf(BirthdaysModule, DietModule)
+```
+
+**Adding a module** means a new `feature/` folder and one line in `Modules.kt`. Navigation, the Today screen
+and reminders pick it up from there.
+
+Two rules keep this true:
+
+- A feature may use `core`, never another feature.
+- Each module owns its data: its own Room database, or its own Firestore collection.
+
+Modules are compiled in. Loading them at run time would add complexity and gain nothing, since every
+change ships as an app update anyway.
+
+## 3. Birthdays
+
+**Reused as is:** the date, template, phone-number and reminder-planning code with its unit tests, the
+Room database and the screens.
+
+**Changed:**
+
+- `ReminderScheduler` becomes `core/reminders`. It already does the hard parts: one exact alarm, catch-up
+  after a reboot, never showing a reminder twice. Today it reads the birthday database directly, so that
+  link has to be cut.
+- `BirthdaysApp`, `MainActivity` and `AppNavHost` go away; the T shell takes over their jobs.
+
+**Moving your data.** T needs a new app ID (section 6), and Android does not let one app read another's
+data. Birthday Boy has no export. So:
+
+1. Build Birthday Boy 1.1 with an "Export" button, signed with the same key on this PC. It writes edited
+   birthdays, hidden contacts, chosen numbers, message templates, scheduled messages, sent/skipped marks and
+   settings to one file.
+2. Import that file in T.
+3. Compare the two apps, then uninstall Birthday Boy.
+
+Contact IDs can differ between devices, so import matches on contact ID first, then on name plus phone number.
+
+**Two devices.** A per-device switch, "This device sends reminders", is on for the phone and off for the
+tablet. Without it every reminder arrives twice.
+
+## 4. Diet and activity
+
+| Feature | How it works |
+|---|---|
+| Weekly planner | A 7-day grid with breakfast, lunch, dinner and snacks. Copy last week, reuse saved meals, tap a planned meal to log it as eaten. |
+| Photo calories | Take a photo, add an optional note ("fried in butter"). The AI returns each food with grams, kcal and a low-high range. You correct it, then save. |
+| Activity | Plan an activity per day; actual steps, exercise and calories come from Health Connect. |
+| Balance | Calories eaten against calories burned, per day and as a 7-day average. |
+| Weight | Reminder on Monday and Thursday morning, skipped if you logged in the last two days. Type the number in the notification itself. |
+| Tips | At most one a week, from a summary of your last 14 days. Shown as a card on Today, with no notification. |
+
+- **A photo estimate is a guess.** Hidden oil, sauces and portion depth do not show in a picture. That is why
+  you confirm it, and why the range is shown.
+- **The weight trend is the real check.** If the balance says you are losing and the scale disagrees over
+  three weeks, the calorie figures are off.
+- Photos stay on the device that took them. Only a reduced copy goes to the AI function, which does not store it.
+
+### Google Fit, not Google Feed - and really Health Connect
+
+Google Feed is a stream of articles and holds no activity data, so this plan assumes Google Fit. But T cannot
+connect to Fit directly. Google says: "As of May 1, 2024, developers cannot sign up to use the Google Fit APIs
+(including the REST API)." [1]
+
+The replacement is **Health Connect**, Android's on-device store for health data:
+
+- The Google Fit app can feed it, through its setting "Sync Fit with Health Connect" [2].
+- On Android 14 and up it can also count steps by itself [3].
+- Its data stays on the device. So the phone reads it and saves a daily summary to Firestore, and the tablet
+  shows that.
+
+If no source supplies calories burned, T estimates them from your height, age, sex, weight and steps, and
+labels the figure as an estimate.
+
+## 5. AI
+
+The app asks for a **task**, never a model:
+
+```
+POST /ai/meal-estimate   photo + note     -> foods, grams, kcal, range
+POST /ai/weekly-tip      14-day summary   -> one tip
+```
+
+The function maps each task to a provider and model in its settings:
+
+```yaml
+meal-estimate: { provider: vertex, model: gemini-helium, thinking: LOW }
+weekly-tip:    { provider: vertex, model: gemini-helium, thinking: LOW }
+```
+
+There is one adapter per provider: Vertex now, OpenRouter when you want it. Switching changes that setting and
+needs no app update. The answer format is fixed and checked in the function, so the app sees the same thing
+from any model. The function accepts calls only from your Google account; otherwise anyone who found the
+address could spend your money.
+
+### Cost
+
+Assumes 5 photos a day, and per photo 1,120 image tokens [4], 600 prompt tokens and 1,000 output tokens. The
+last two are my assumptions, to be measured in phase 4.
+
+| Model on Vertex | Per 1M tokens, in / out | Per photo | Per month |
+|---|---|---|---|
+| Gemini Helium | $1.50 / $7.50 | about $0.010 | about $1.50 |
+| Gemini 3.5 Flash-Lite | $0.30 / $2.50 | about $0.003 | about $0.45 |
+
+At this volume Firebase and the function should fit in their free allowances. The function requires the
+pay-as-you-go plan (a billing account).
+
+**OpenRouter would not make Helium cheaper.** It lists the same $1.50 / $7.50 with "no markup" [5], then charges
+5.5% (minimum $0.80) on each card top-up [6]. It pays off only for a cheaper model from another company. For a
+cheaper Gemini, change the model on Vertex.
+
+### Two things to know about Helium
+
+1. **Access works, tested on 2026-12-23.** Google's model page says: "Gemini Helium is available to verified
+   enterprise customers in select regions." [4] Even so, `gemini-helium` answered from the existing Email Digest
+   project: text on `global` and `us`, and an image with a structured answer on `global` (2.4 s, 1,304 input and
+   137 output tokens). T gets its own project, so repeat the test there. If that one is refused, keep the AI
+   function in existing Email Digest or use Gemini 3.5 Flash-Lite, which passed the same image test.
+2. **No EU processing.** Helium runs on the `global` and `us` endpoints only. Google keeps abuse-monitoring logs
+   for up to 30 days, and staff may review them for customers on its standard online terms. Flash-Lite has an
+   `eu` endpoint.
+
+## 6. Updates without a PC
+
+**The single location:** `https://github.com/Tomasmendes94/<repo>/releases/latest/download/T.apk`. That address
+always serves the newest version.
+
+1. You (or an agent) push a version tag.
+2. GitHub Actions runs the tests, builds the APK, signs it and publishes the release.
+3. T checks once a day and when opened. It downloads the new version, checks its checksum and installs it.
+4. The first install on each device is by hand: open the link and allow installs from the browser. The first
+   self-update asks you to allow T to install apps.
+
+After that, Android 12 and up lets an app update itself without a prompt if it targets a recent Android version
+and declares the right permission [7]. Android can still ask, so T also handles a one-tap confirmation.
+
+| Alternative | Why not first choice |
+|---|---|
+| Firebase App Distribution | Free and solid, and the best fallback. But builds expire after 150 days, updates arrive by email and a tester page, and its in-app SDK is still beta. |
+| Play Store internal testing | Needs a paid developer account, and Play restricts the exact-alarm permission Birthday Boy uses. |
+| Obtainium (an open-source updater app) | A second app to maintain. It can read the same GitHub releases, so it stays available as a backup at no extra work. |
+
+### Signing key and app ID: decide once
+
+- Birthday Boy is signed with this PC's debug key. T gets **its own release key**, stored in GitHub's secrets
+  with a copy in your password manager. If the key is lost, no update will install over the old app.
+- Google is starting to block apps from unregistered developers. The global rollout "will begin in January 2027"
+  and expand over several months "to cover all installation sources" [8]. No date for Portugal is published.
+- Register T under a free **limited distribution** account: up to 50 devices and no government ID. It needs a
+  Google payments profile and 2-step verification. You authorise each device once with a QR code [9].
+- That account accepts only app IDs "never seen before on Android" [9]. This is why T gets a new ID instead
+  of keeping `com.personal.birthdays`.
+
+## 7. Order of work
+
+| Phase | Result | Done when |
+|---|---|---|
+| 0. Checks | Google Cloud login renewed (done), new project created, Helium tested there, signing key made, app ID registered | One real food photo gets an answer from Helium, or we know we need Flash-Lite |
+| 1. Shell and updates | An almost empty T with the release pipeline | Both devices go from 0.1 to 0.2 without a PC |
+| 2. Birthdays | Module moved in, data imported | T and Birthday Boy show the same upcoming birthdays |
+| 3. Diet basics | Sign-in, planner, manual meal log, weight reminders | A meal logged on the phone appears on the tablet |
+| 4. Photo calories | AI function and photo screen | 10 meals you weighed are compared with the estimates |
+| 5. Activity and tips | Health Connect, balance, weekly tip | T's steps match the source app for a week |
+
+Updates come before features because every later phase ships through them.
+
+## 8. Decisions and open points
+
+Decided on 2026-12-23:
+
+0. **Personal use only.** T is never published: no Play Store or other app store, no Google "full distribution"
+   account, no listing or promotion. Only the owner's own devices run it.
+1. **Repo:** public. Nothing personal goes in it: no keys, no exports, no Firebase admin credentials. The signing
+   key lives only in GitHub's secrets.
+2. **Activity source:** Health Connect.
+3. **Photo processing:** any region is fine, so Gemini Helium stays the first choice.
+
+Still open:
+
+1. **Tablet:** a Samsung Galaxy, Android version unknown. It decides whether updates install without a prompt
+   (Android 12 and up).
+2. **Which app the watch records to.** That app has to share its data with Health Connect.
+3. **Helium in T's own project:** repeat the test once that project exists.
+
+## Sources
+
+Read on 2026-12-23.
+
+1. https://developer.android.com/health-and-fitness/health-connect/migration/fit
+2. https://support.google.com/fit/answer/12830119 (seen in search results, page not opened)
+3. https://developer.android.com/health-and-fitness/health-connect/read-data
+4. https://docs.cloud.google.com/gemini/platform/models/gemini/helium.md.txt ; prices:
+   https://cloud.google.com/vertex-ai/generative-ai/pricing
+5. https://openrouter.ai/google/gemini-helium
+6. https://openrouter.ai/docs/faq
+7. https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams#setRequireUserAction(int)
+8. https://developer.android.com/blog/posts/android-developer-verification-2027
+9. https://support.google.com/android-developer-console/answer/17131204
