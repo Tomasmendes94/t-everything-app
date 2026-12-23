@@ -75,8 +75,8 @@ change ships as an app update anyway.
 
 ## 3. Birthdays
 
-**Reused as is:** the date, template, phone-number and reminder-planning code with its unit tests, the
-Room database and the screens.
+**Reused as is:** the date, template, phone-number and reminder-planning code with its unit tests, and the
+screens.
 
 **Changed:**
 
@@ -85,19 +85,16 @@ Room database and the screens.
   link has to be cut.
 - `BirthdaysApp`, `MainActivity` and `AppNavHost` go away; the T shell takes over their jobs.
 
-**Moving your data.** T needs a new app ID (section 6), and Android does not let one app read another's
-data. Birthday Boy has no export. So:
+**No data move.** Decided on 2026-12-23: Birthday Boy gets no export and T no import. The birthdays come from
+the device's contacts, and the few settings saved in the old app are not worth moving.
 
-1. Build Birthday Boy 1.1 with an "Export" button, signed with the same key on this PC. It writes edited
-   birthdays, hidden contacts, chosen numbers, message templates, scheduled messages, sent/skipped marks and
-   settings to one file.
-2. Import that file in T.
-3. Compare the two apps, then uninstall Birthday Boy.
-
-Contact IDs can differ between devices, so import matches on contact ID first, then on name plus phone number.
+**Synced through Google Cloud.** What you set in T (edited birthdays, hidden contacts, chosen numbers,
+templates, scheduled messages, sent/skipped marks, settings) goes to Firestore, so phone and tablet show the
+same thing at the same time. Each device still reads its own contacts. Android's contact IDs can differ
+between devices, so the synced data needs a key that both devices agree on.
 
 **Two devices.** A per-device switch, "This device sends reminders", is on for the phone and off for the
-tablet. Without it every reminder arrives twice.
+tablet. Without it every reminder arrives twice. The switch itself is not synced.
 
 ## 4. Diet and activity
 
@@ -223,8 +220,8 @@ and declares the right permission [7]. Android can still ask, so T also handles 
 |---|---|---|
 | 0. Checks | Google Cloud login renewed (done), new project created, Helium tested there, signing key made, app ID registered | One real food photo gets an answer from Helium, or we know we need Flash-Lite |
 | 1. Shell and updates | An almost empty T with the release pipeline | Both devices go from 0.1 to 0.2 without a PC |
-| 2. Birthdays | Module moved in, data imported | T and Birthday Boy show the same upcoming birthdays |
-| 3. Diet basics | Sign-in, planner, manual meal log, weight reminders | A meal logged on the phone appears on the tablet |
+| 2. Birthdays | Sign-in and Firestore set up, module moved in, synced | A change made on the phone appears on the tablet, and the other way round |
+| 3. Diet basics | Planner, manual meal log, weight reminders | A meal logged on the phone appears on the tablet |
 | 4. Photo calories | AI function and photo screen | 10 meals you weighed are compared with the estimates |
 | 5. Activity and tips | Health Connect, balance, weekly tip | T's steps match the source app for a week |
 
