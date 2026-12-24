@@ -5,5 +5,28 @@
             android:exported="false"
             android:theme="@style/BookReaderTheme"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".reader.AddBookActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/BookReaderTheme">
+            <!-- Not for PDF: as the default, T would keep and sync every invoice you look at. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/epub+zip" />
+            </intent-filter>
+            <!-- octet-stream: what apps say that do not know EPUB. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

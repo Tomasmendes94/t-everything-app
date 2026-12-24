@@ -339,6 +339,8 @@ Local only for now: the files and the progress stay on the phone.
 - **Reader:** Readium (BSD licence) for EPUB, Android's own PdfRenderer for PDF, both without copy protection. Readium stays
   at 3.3.0: 3.4.0 needs a newer Android Gradle plugin, and its PDF part needs packages from outside Maven Central.
   No shop and no recommendations.
+- **From other apps:** T can be the default app for EPUB, and takes EPUB and PDF that you share to it. T is not offered as the
+  default for PDF, or it would keep and sync every invoice you look at.
 - **Files** go to Cloud Storage in T's own project, closed to everyone but the owner like Firestore. Each device
   keeps a copy of the books you open, so they can be read offline.
 - **Position** is a place in the text, not a page number, because the number of pages depends on the screen and the
