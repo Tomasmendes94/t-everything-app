@@ -23,8 +23,12 @@ class Coach(private val ai: Ai) {
     /** [summary] is from tipInput(). */
     suspend fun weeklyTip(summary: JSONObject): String = ai.ask("weekly-tip", summary).getString("tip")
 
-    suspend fun estimateMeal(jpeg: ByteArray, note: String): MealEstimate = MealEstimate.from(
-        ai.ask("meal-estimate", JSONObject().put("photo", Base64.getEncoder().encodeToString(jpeg)).put("note", note.trim())),
+    /** [typed] is what you call the meal. It can say how many you ate: "Two bifanas". */
+    suspend fun estimateMeal(jpeg: ByteArray, typed: String, note: String): MealEstimate = MealEstimate.from(
+        ai.ask(
+            "meal-estimate",
+            JSONObject().put("photo", Base64.getEncoder().encodeToString(jpeg)).put("typed", typed.trim()).put("note", note.trim()),
+        ),
     )
 
     /** [typed] can be shorthand: "200g frango, arroz, 1 ovo". */

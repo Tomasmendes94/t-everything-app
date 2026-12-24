@@ -25,4 +25,13 @@ class FoodFormTest {
         assertEquals("390", form.kcal)
         assertEquals(390, form.toFood().kcal)
     }
+
+    @Test
+    fun `other grams take the AI's count out of the name`() {
+        val form = FoodForm(Food("Bread rolls (2 × 70 g)", grams = 140, kcal = 380))
+        form.typeGrams("140")
+        assertEquals("Bread rolls (2 × 70 g)", form.name)
+        form.typeGrams("100")
+        assertEquals("Bread rolls", form.name)
+    }
 }

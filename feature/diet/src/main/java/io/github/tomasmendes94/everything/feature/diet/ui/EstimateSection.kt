@@ -42,7 +42,7 @@ internal fun PhotoSection(vm: MealViewModel) {
     if (vm.fromPhoto) {
         TTextField(
             vm.note, { vm.note = it }, Modifier.fillMaxWidth(), enabled = !vm.estimating,
-            label = { Text("Note for the AI (optional)") }, placeholder = { Text("Fried in butter") },
+            label = { Text("Note for the AI (optional)") }, placeholder = { Text("Fried in butter, I ate two") },
         )
     }
 }

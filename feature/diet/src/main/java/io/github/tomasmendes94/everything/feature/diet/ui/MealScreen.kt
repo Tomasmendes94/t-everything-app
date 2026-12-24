@@ -151,7 +151,7 @@ private fun FoodList(vm: MealViewModel) {
                 }
             } else {
                 GroupRow(shape, onClick = { if (!vm.estimating) vm.openFood = food }) {
-                    Text(food.name.ifBlank { "Food" }, Modifier.weight(1f))
+                    Text(food.name.ifBlank { "Food" }.countInOnePiece(), Modifier.weight(1f))
                     if (food.grams.isNotBlank()) Text("${food.grams} g", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (food.kcal.isNotBlank()) Text(kcalText(food.kcal.toInt()), style = MaterialTheme.typography.titleMedium) else Text("No calories", color = MaterialTheme.colorScheme.error)
                     Icon(Icons.Default.Edit, contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

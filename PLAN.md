@@ -2,7 +2,7 @@
 
 Draft 7, 2026-12-24. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
 0.4 without a PC. Phase 2, Birthdays, is out as 0.5; checking it on the phone and tablet is still to do.
-Phases 3 to 5, the Health module, and birthdays in Google contacts are out as 0.6; typed calories as 0.7; quicker screens as 0.8; the new look as 0.9. What only the real devices can
+Phases 3 to 5, the Health module, and birthdays in Google contacts are out as 0.6; typed calories as 0.7; quicker screens as 0.8; the new look as 0.9; amounts in photo estimates as 0.9.1. What only the real devices can
 show is in the "Done when" column of section 7.
 
 ## 1. The shape of it
@@ -136,7 +136,7 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
 |---|---|
 | Weekly planner | A 7-day grid with breakfast, lunch, dinner and snacks. Copy last week, reuse saved meals, tap a planned meal to log it as eaten. |
 | Typed calories | Type a meal the short way ("200g frango, arroz, 1 ovo"), in Portuguese or English, and the AI returns the same list as for a photo. It assumes a normal portion where you give no amount, with a wider range. Works for planned meals too. The way through it is short on purpose: Log a meal (or its shortcut on the home screen), type, the keyboard's own button estimates, Save. |
-| Photo calories | Take a photo, add an optional note ("fried in butter"). The AI returns each food with grams, kcal and a low-high range. You correct it, then save. |
+| Photo calories | Take a photo, add an optional note ("fried in butter, I ate two"). The AI also gets what you typed as the name of the meal, and an amount in either counts over what the photo shows. It returns each food with grams, kcal and a low-high range, and shows what it counted: "Bread rolls (2 × 70 g)". You correct it, then save. |
 | Activity | Plan an activity per day; actual steps, exercise and calories come from Health Connect. |
 | Balance | Calories eaten against calories burned, per day and as a 7-day average. |
 | Weight | Reminder on Monday and Thursday morning, skipped if you logged in the last two days. Type the number in the notification itself. |
@@ -186,7 +186,7 @@ labels the figure as an estimate.
 The app asks for a **task**, never a model:
 
 ```
-POST /ai/meal-estimate   photo + note, or a typed meal -> foods, grams, kcal, range
+POST /ai/meal-estimate   photo + name + note, or a typed meal -> foods, grams, kcal, range
 POST /ai/weekly-tip      14-day summary                -> one tip
 ```
 

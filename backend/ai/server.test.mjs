@@ -51,6 +51,15 @@ test('the owner gets an estimate, and the note reaches the model', async () => {
   assert.match(asked.prompt, /fried in butter/);
 });
 
+test('with a photo, the typed name of the meal goes along', async () => {
+  answer = meal;
+  assert.equal((await post('/ai/meal-estimate', { photo, typed: 'Two bifanas', note: '' }, await token())).status, 200);
+  assert.equal(asked.image.data, photo);
+  assert.match(asked.prompt, /how much was eaten.*\n.*"Two bifanas"$/);
+  await post('/ai/meal-estimate', { photo, typed: '', note: '' }, await token());
+  assert.doesNotMatch(asked.prompt, /typed follows/);
+});
+
 test('a typed meal goes to the model without a photo', async () => {
   answer = meal;
   const { status, body } = await post('/ai/meal-estimate', { typed: '150g arroz, 1 "ovo"' }, await token());

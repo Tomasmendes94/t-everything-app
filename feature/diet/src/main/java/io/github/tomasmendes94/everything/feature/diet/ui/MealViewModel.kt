@@ -21,6 +21,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** How many the AI counted, at the end of a food's name: "Bread rolls (2 × 70 g)". */
+private val COUNT = Regex("""\s*\(\d+\s*[x×]\s*\d+\s*g\)$""")
+
+/** For the screen: the count goes to the next line as a whole, or not at all. */
+internal fun String.countInOnePiece() = replace(COUNT) { " " + it.value.trim().replace(' ', '\u00A0') }
+
 /** One food as it is being typed. */
 internal class FoodForm(food: Food = Food("")) {
     // State, because the total on the screen is added up from it.
@@ -35,6 +41,7 @@ internal class FoodForm(food: Food = Food("")) {
         private set
 
     fun typeGrams(text: String) {
+        if (text != grams) name = name.replace(COUNT, "") // it no longer adds up to the grams
         grams = text
         val typed = text.toIntOrNull()
         if (typed == null || reference.kcal == null || (reference.grams ?: 0) == 0) {
@@ -91,9 +98,13 @@ internal class MealViewModel(
     /** The foods are the AI's, so it may replace them. Ones you typed yourself it leaves alone. */
     private var foodsFromAi by mutableStateOf(false)
 
+    /** The name the AI gave the meal. It is not sent back as if you had typed it. */
+    private var nameFromAi by mutableStateOf<String?>(null)
+    private val typedName: String get() = if (name == nameFromAi) "" else name.trim()
+
     /** What the foods were estimated from. Asking again about the same thing only costs you your corrections. */
     private var estimatedFrom by mutableStateOf<Any?>(null)
-    private val source: Any get() = photoJpeg?.let { it to note.trim() } ?: name.trim()
+    private val source: Any get() = photoJpeg?.let { Triple(it, typedName, note.trim()) } ?: name.trim()
     val canEstimate: Boolean get() = !estimating && (fromPhoto || name.isNotBlank())
 
     /** Nothing counts yet, so an estimate is the next step. */
@@ -157,11 +168,14 @@ internal class MealViewModel(
         viewModelScope.launch {
             problem = null
             try {
-                val answer = if (jpeg != null) coach.estimateMeal(jpeg, note) else coach.estimateMeal(name)
+                val answer = if (jpeg != null) coach.estimateMeal(jpeg, typedName, note) else coach.estimateMeal(name)
                 if (answer.foods.isEmpty()) {
                     problem = if (jpeg != null) "The AI sees no food in this photo." else "The AI finds no food in what you typed."
                 } else {
-                    if (name.isBlank()) name = answer.name
+                    if (name.isBlank()) {
+                        name = answer.name
+                        nameFromAi = answer.name
+                    }
                     kcal = ""
                     foods.clear()
                     foods += answer.foods.map(::FoodForm)
