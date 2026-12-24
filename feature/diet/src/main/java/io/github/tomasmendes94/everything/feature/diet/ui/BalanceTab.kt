@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.feature.diet.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,7 +33,7 @@ private const val SHOWN_DAYS = 14
 
 /** Calories eaten against calories burned. */
 @Composable
-internal fun BalanceTab(repository: DietRepository, today: LocalDate, onOpenSettings: () -> Unit) {
+internal fun BalanceTab(repository: DietRepository, today: LocalDate, onOpenSettings: () -> Unit, onOpenDay: (LocalDate) -> Unit) {
     val overview = collected(today) { repository.overview(today, CHECK_DAYS) }
     if (overview == null) {
         Text("Loading…", Modifier.padding(16.dp))
@@ -42,9 +43,9 @@ internal fun BalanceTab(repository: DietRepository, today: LocalDate, onOpenSett
     val average = remember(days) { average(days.dropLast(1).takeLast(7)) }
     val check = remember(overview) { scaleCheck(days, overview.weights, today) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
         item(key = "average") {
-            SectionCard("Last 7 days") {
+            SectionCard("Last 7 days, without today", Modifier.padding(bottom = 12.dp)) {
                 if (average == null) {
                     Text("No day to count yet. A day counts when all its meals have calories and T knows what you burned.")
                 } else {
@@ -60,10 +61,18 @@ internal fun BalanceTab(repository: DietRepository, today: LocalDate, onOpenSett
             }
         }
         if (days.none { it.burned != null }) item(key = "setup") {
-            SectionCard("Calories you burn") {
+            SectionCard("Calories you burn", Modifier.padding(bottom = 12.dp)) {
                 Text("T needs Health Connect on your phone, or your height, birth year and weight, to work this out.")
                 OutlinedButton(onClick = onOpenSettings) { Text("Set up") }
             }
+        }
+        val shown = days.takeLast(SHOWN_DAYS).asReversed()
+        val signs = listOfNotNull(
+            "~ T's own estimate, because no app measured it.".takeIf { shown.any { it.burned?.estimated == true } },
+            "+ One or more meals have no calories yet, so the day does not count.".takeIf { shown.any { (it.eaten?.mealsWithoutKcal ?: 0) > 0 } },
+        )
+        if (signs.isNotEmpty()) item(key = "legend") {
+            Text(signs.joinToString("\n"), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item(key = "header") {
             Column {
@@ -71,26 +80,25 @@ internal fun BalanceTab(repository: DietRepository, today: LocalDate, onOpenSett
                 HorizontalDivider()
             }
         }
-        items(days.takeLast(SHOWN_DAYS).asReversed(), key = { it.date.toString() }) { BalanceRow(it, today) }
-        if (days.any { it.burned?.estimated == true }) item(key = "legend") {
-            Text("~ T's own estimate, because no app measured it.", style = MaterialTheme.typography.bodySmall)
-        }
+        items(shown, key = { it.date.toString() }) { BalanceRow(it, today, onClick = { onOpenDay(it.date) }) }
     }
 }
 
 @Composable
-private fun BalanceRow(day: DayBalance, today: LocalDate) = DayRow(
+private fun BalanceRow(day: DayBalance, today: LocalDate, onClick: () -> Unit) = DayRow(
     if (day.date == today) "Today so far" else day.date.short(),
     day.measured.steps?.let(::number) ?: "–",
     day.eaten?.let { number(it.kcal) + if (it.mealsWithoutKcal > 0) "+" else "" } ?: "–",
     day.burned?.let { (if (it.estimated) "~" else "") + number(it.kcal) } ?: "–",
-    day.balance?.let(::signed) ?: "–",
-    MaterialTheme.typography.bodyMedium,
+    // Before the day is over, this would look like eating too much, or too little.
+    day.balance?.takeIf { day.date != today }?.let(::signed) ?: "–",
+    MaterialTheme.typography.bodyMedium.let { if (day.date == today) it.copy(color = MaterialTheme.colorScheme.onSurfaceVariant) else it },
+    Modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
 )
 
 @Composable
-private fun DayRow(date: String, steps: String, eaten: String, burned: String, balance: String, style: TextStyle) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun DayRow(date: String, steps: String, eaten: String, burned: String, balance: String, style: TextStyle, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(date, Modifier.weight(1.5f), style = style)
         listOf(steps, eaten, burned, balance).forEach { Text(it, Modifier.weight(1f), style = style, textAlign = TextAlign.End, maxLines = 1) }
     }

@@ -61,6 +61,7 @@ internal class MealViewModel(
     private val repository: DietRepository,
     private val photos: MealPhotos,
     private val coach: Coach,
+    private val lastChange: LastChange,
     val ref: MealRef,
 ) : ViewModel() {
     private var original: Meal? = null
@@ -70,6 +71,9 @@ internal class MealViewModel(
     var name by mutableStateOf("")
     var kcal by mutableStateOf("")
     val foods = mutableStateListOf<FoodForm>()
+
+    /** The food whose fields are open. The others are one line each. */
+    var openFood by mutableStateOf<FoodForm?>(null)
     var keep by mutableStateOf(false)
     var weighed by mutableStateOf(false)
 
@@ -86,15 +90,26 @@ internal class MealViewModel(
 
     /** The foods are the AI's, so it may replace them. Ones you typed yourself it leaves alone. */
     private var foodsFromAi by mutableStateOf(false)
-    val offersEstimate: Boolean get() = fromPhoto || foods.isEmpty() || foodsFromAi
+
+    /** What the foods were estimated from. Asking again about the same thing only costs you your corrections. */
+    private var estimatedFrom by mutableStateOf<Any?>(null)
+    private val source: Any get() = photoJpeg?.let { it to note.trim() } ?: name.trim()
     val canEstimate: Boolean get() = !estimating && (fromPhoto || name.isNotBlank())
+
+    /** Nothing counts yet, so an estimate is the next step. */
+    val needsEstimate: Boolean get() = foods.isEmpty() && kcal.isBlank()
+
+    /** There are calories already, but you changed what they were estimated from. */
+    val offersNewEstimate: Boolean
+        get() = !needsEstimate && canEstimate && source != estimatedFrom && (fromPhoto || (foodsFromAi && !hasPhotoEstimate))
     private var estimate by mutableStateOf<Int?>(null)
     val hasPhotoEstimate: Boolean get() = estimate != null
     val hasEstimate: Boolean get() = hasPhotoEstimate || foodsFromAi
 
     val total: Int? get() = toMeal().kcal
     val range: IntRange? get() = toMeal().range
-    val canSave: Boolean get() = loaded && (name.isNotBlank() || kcal.isNotBlank() || foods.any { it.name.isNotBlank() })
+    val foodsWithoutKcal: List<FoodForm> get() = foods.filter { it.kcal.isBlank() }
+    val canSave: Boolean get() = loaded && !estimating && (name.isNotBlank() || kcal.isNotBlank() || foods.any { it.name.isNotBlank() })
 
     init {
         if (ref.id != null) viewModelScope.launch {
@@ -116,7 +131,9 @@ internal class MealViewModel(
         kcal = meal.ownKcal?.toString().orEmpty()
         foods.clear()
         foods += meal.foods.map(::FoodForm)
+        openFood = null
         foodsFromAi = meal.foods.any { it.low != null }
+        estimatedFrom = meal.name.trim()
     }
 
     fun usePhoto(source: Uri) = viewModelScope.launch {
@@ -132,9 +149,12 @@ internal class MealViewModel(
 
     /** Fills in the foods the AI sees in the photo, or reads in what you typed. You correct it and then save. */
     fun estimate() {
+        if (!canEstimate) return
         val jpeg = photoJpeg
+        val askedFrom = source
+        estimating = true
+        openFood = null
         viewModelScope.launch {
-            estimating = true
             problem = null
             try {
                 val answer = if (jpeg != null) coach.estimateMeal(jpeg, note) else coach.estimateMeal(name)
@@ -146,6 +166,7 @@ internal class MealViewModel(
                     foods.clear()
                     foods += answer.foods.map(::FoodForm)
                     foodsFromAi = true
+                    estimatedFrom = askedFrom
                     // Only photos are checked against the meals you weigh.
                     estimate = if (jpeg != null) answer.foods.sumOf { it.kcal ?: 0 } else null
                 }
@@ -162,21 +183,38 @@ internal class MealViewModel(
         val whole = kcal.toIntOrNull()
         if (foods.isEmpty() && whole != null) foods += FoodForm(Food(name, kcal = whole))
         foods += FoodForm()
+        openFood = foods.last()
         kcal = ""
     }
 
-    fun save() {
+    fun remove(food: FoodForm) {
+        foods.remove(food)
+        openFood = null
+    }
+
+    /** [saved] are the meals kept to use again: the one you just used comes first the next time. */
+    fun save(saved: List<Meal>) {
         val meal = toMeal()
         if (ref.planned) repository.savePlanned(meal) else repository.saveEaten(meal)
         photoJpeg?.let { photos.save(meal.id, it) }
         if (keep) repository.saveForReuse(meal)
+        else if (ref.id == null) saved.firstOrNull { it.name.equals(meal.name, ignoreCase = true) }?.let { repository.markUsed(it.id) }
     }
 
     fun delete() {
         val id = ref.id ?: return
-        if (ref.planned) repository.deletePlanned(id) else {
+        val meal = original
+        if (ref.planned) {
+            repository.deletePlanned(id)
+            if (meal != null) lastChange.set("${meal.name}: deleted") { repository.savePlanned(meal) }
+        } else {
+            val jpeg = photos.jpeg(id)
             repository.deleteEaten(id)
             photos.delete(id)
+            if (meal != null) lastChange.set("${meal.name}: deleted") {
+                repository.saveEaten(meal)
+                jpeg?.let { photos.save(id, it) }
+            }
         }
     }
 

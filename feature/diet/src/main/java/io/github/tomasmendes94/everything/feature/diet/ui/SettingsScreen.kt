@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.reminders.ReminderProblem
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.TimeDialog
@@ -97,6 +98,7 @@ private fun WeightReminderSection(settings: DietSettings, repository: DietReposi
                 Text(settings.weightTime.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")))
             }
         }
+        if (settings.weightDays.isNotEmpty()) ReminderProblem()
     }
     if (pickingTime) {
         TimeDialog(settings.weightMinuteOfDay, onDismiss = { pickingTime = false }) {

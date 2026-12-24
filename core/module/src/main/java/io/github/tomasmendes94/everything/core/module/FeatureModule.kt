@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.core.module
 
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavController
@@ -23,6 +24,9 @@ interface FeatureModule {
     @Composable
     fun TodayCard(nav: NavController)
 
+    /** What you can start straight from the home screen of the device. */
+    val shortcuts: List<Shortcut> get() = emptyList()
+
     /** Reminders due from [from] to [to], both included. */
     suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder>
 
@@ -38,6 +42,9 @@ interface FeatureModule {
     /** You typed [text] in the notification of the reminder [id], which has a [Reminder.input]. */
     suspend fun answer(id: String, text: String): ReminderReply = ReminderReply("Open T for this.", accepted = false)
 }
+
+/** [id] is unique and stable within the module, because one on the home screen is found by it. */
+data class Shortcut(val id: String, val label: String, @DrawableRes val icon: Int, val route: String)
 
 /** One notification a module wants shown. [id] is unique and stable within the module. */
 data class Reminder(

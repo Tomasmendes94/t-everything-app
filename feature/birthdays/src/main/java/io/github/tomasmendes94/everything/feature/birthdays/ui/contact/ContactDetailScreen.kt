@@ -150,11 +150,9 @@ fun ContactDetailScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+                if (contact.birthday != null) WishesSection(contact, state.today, vm, onOpenReview)
                 BirthdaySection(contact, vm)
-                if (contact.birthday != null) {
-                    WishesSection(contact, state.today, vm, onOpenReview)
-                    ScheduleSection(contact, state, vm)
-                }
+                if (contact.birthday != null) ScheduleSection(contact, state, vm)
                 NumberSection(state, vm)
                 TemplateSection(contact, state, vm)
             }
@@ -276,9 +274,7 @@ private fun ScheduleSection(contact: Contact, state: ContactDetailUiState, vm: C
                 }
             } else {
                 Text(
-                    "At the time you pick on ${Format.shortDate(next)} you'll get a notification. Tap it to review the " +
-                        "message and open WhatsApp with it filled in, then press Send yourself. (WhatsApp doesn't " +
-                        "allow other apps to send automatically.)",
+                    "T reminds you on ${Format.shortDate(next)} with the message ready. You press Send in WhatsApp yourself.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(onClick = { editing = true }) { Text("Schedule message") }

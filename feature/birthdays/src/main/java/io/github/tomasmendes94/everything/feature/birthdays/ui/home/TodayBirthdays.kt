@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +33,7 @@ fun TodayBirthdays(
     isSetUp: Boolean,
     onSetUp: () -> Unit,
     onOpenContact: (String) -> Unit,
+    onOpenReview: (lookupKey: String, year: Int) -> Unit,
     onOpenAll: () -> Unit,
 ) {
     if (!isSetUp) {
@@ -70,7 +72,12 @@ fun TodayBirthdays(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                contact.statuses[occurrence.year]?.let { StatusChip(it) }
+                val status = contact.statuses[occurrence.year]
+                if (status != null) {
+                    StatusChip(status)
+                } else if (occurrence == today) {
+                    FilledTonalButton(onClick = { onOpenReview(contact.lookupKey, occurrence.year) }) { Text("Message") }
+                }
             }
         }
         TextButton(onClick = onOpenAll) { Text("All birthdays") }

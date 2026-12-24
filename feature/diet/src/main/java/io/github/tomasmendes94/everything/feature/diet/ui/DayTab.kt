@@ -42,6 +42,7 @@ internal fun DayTab(
     date: LocalDate,
     today: LocalDate,
     onStep: (Long) -> Unit,
+    onToday: () -> Unit,
     onOpenMeal: (MealRef) -> Unit,
     onLogPlanned: (Meal) -> Unit,
 ) {
@@ -59,7 +60,7 @@ internal fun DayTab(
     ) {
         item(key = "day", span = StaggeredGridItemSpan.FullLine) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Stepper(date.relative(today), previous = "Day before", next = "Day after", onStep = onStep)
+                Stepper(date.relative(today), previous = "Day before", next = "Day after", onStep = onStep, back = "Back to today", onReset = onToday.takeIf { date != today })
                 val total = eaten?.let(Eaten::of)
                 Text(total?.let { kcalText(it.kcal) } ?: "…", style = MaterialTheme.typography.headlineMedium)
                 total?.range?.let { Text(rangeText(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }

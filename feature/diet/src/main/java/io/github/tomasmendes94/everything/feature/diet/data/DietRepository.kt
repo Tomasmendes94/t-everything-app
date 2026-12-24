@@ -76,8 +76,11 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
 
     /** Two saved meals with the same name are the same meal. */
     fun saveForReuse(meal: Meal) = store.save(
-        SAVED, savedId(meal.name), meal.copy(estimate = null, weighed = false).fields().paths(),
+        SAVED, savedId(meal.name), meal.copy(estimate = null, weighed = false, added = System.currentTimeMillis()).fields().paths(),
     )
+
+    /** For a saved meal, "added" is when you last used it. */
+    fun markUsed(savedId: String) = store.save(SAVED, savedId, mapOf(listOf("added") to System.currentTimeMillis()))
 
     fun deleteEaten(id: String) = store.delete(MEALS, id)
 

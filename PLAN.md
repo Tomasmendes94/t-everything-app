@@ -61,6 +61,7 @@ interface FeatureModule {
     val remindersChanged: Flow<Unit>
     suspend fun answer(id: String, text: String): ReminderReply   // typed in the reminder itself
     suspend fun refresh()                                // fetch what changed outside T
+    val shortcuts: List<Shortcut>                        // hold T's icon; drag one to the home screen
 }
 
 // app/Modules.kt - the only place that lists modules
@@ -128,7 +129,7 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
 | Feature | How it works |
 |---|---|
 | Weekly planner | A 7-day grid with breakfast, lunch, dinner and snacks. Copy last week, reuse saved meals, tap a planned meal to log it as eaten. |
-| Typed calories | Type a meal the short way ("200g frango, arroz, 1 ovo"), in Portuguese or English, and the AI returns the same list as for a photo. It assumes a normal portion where you give no amount, with a wider range. Works for planned meals too. |
+| Typed calories | Type a meal the short way ("200g frango, arroz, 1 ovo"), in Portuguese or English, and the AI returns the same list as for a photo. It assumes a normal portion where you give no amount, with a wider range. Works for planned meals too. The way through it is short on purpose: Log a meal (or its shortcut on the home screen), type, the keyboard's own button estimates, Save. |
 | Photo calories | Take a photo, add an optional note ("fried in butter"). The AI returns each food with grams, kcal and a low-high range. You correct it, then save. |
 | Activity | Plan an activity per day; actual steps, exercise and calories come from Health Connect. |
 | Balance | Calories eaten against calories burned, per day and as a 7-day average. |
@@ -145,6 +146,11 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
   photos only.
 
 **In the app** the module is called Health, with four tabs: Day, Week, Balance and Weight.
+
+**Quick and safe to use** (2026-12-24, from the advice of two AI models on the screens of 0.7). The total and Save
+stay in sight while you enter a meal, and each food is one line until you tap it. "Estimate again" is only offered
+after you changed the text, photo or note, because it replaces your corrections. A tap that logs or deletes a meal can be
+undone for a few seconds. The week shows what you ate on the days that are over, and only offers to plan the others.
 
 **Data.** Everything is under `modules/diet` in Firestore. What grows with time (meals, weights, days) is read by
 date range, because Google charges per document read. Planned meals and the meal eaten from them share one ID, so

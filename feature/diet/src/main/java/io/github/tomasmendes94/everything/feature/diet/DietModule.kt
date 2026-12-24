@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.edit
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -15,6 +16,7 @@ import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderReply
+import io.github.tomasmendes94.everything.core.module.Shortcut
 import io.github.tomasmendes94.everything.feature.diet.data.Coach
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.HealthReader
@@ -24,11 +26,13 @@ import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import io.github.tomasmendes94.everything.feature.diet.domain.TIP_DAYS
 import io.github.tomasmendes94.everything.feature.diet.domain.formatKg
 import io.github.tomasmendes94.everything.feature.diet.domain.parseKg
+import io.github.tomasmendes94.everything.feature.diet.domain.slotAt
 import io.github.tomasmendes94.everything.feature.diet.domain.tipInput
 import io.github.tomasmendes94.everything.feature.diet.domain.tipIsDue
 import io.github.tomasmendes94.everything.feature.diet.domain.weightReminders
 import io.github.tomasmendes94.everything.feature.diet.ui.HomeScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.HomeTab
+import io.github.tomasmendes94.everything.feature.diet.ui.LastChange
 import io.github.tomasmendes94.everything.feature.diet.ui.MealScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.SettingsScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.TodayDiet
@@ -38,6 +42,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** What you eat, what you plan to eat, and your weight. */
 class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: CoroutineScope) : FeatureModule {
@@ -48,6 +53,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     private val repository = DietRepository(cloud.module(id), scope)
     private val photos = MealPhotos(context.applicationContext)
     private val coach = Coach(ai)
+    private val lastChange = LastChange()
     private val health = HealthReader(context.applicationContext)
 
     // Each device tries at most once a day, so a tip that keeps failing costs next to nothing.
@@ -56,8 +62,9 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(Routes.HOME) { entry ->
             HomeScreen(
-                repository,
+                repository, lastChange,
                 startTab = HomeTab.entries.firstOrNull { it.name == entry.arguments?.getString("tab") } ?: HomeTab.DAY,
+                addWeight = entry.arguments?.getString("add") == "true",
                 onBack = { nav.popBackStack() },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                 onOpenMeal = { nav.navigate(Routes.meal(it)) },
@@ -66,7 +73,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         composable(Routes.MEAL) { entry ->
             val arguments = requireNotNull(entry.arguments)
             MealScreen(
-                repository, photos, coach,
+                repository, photos, coach, lastChange,
                 MealRef(
                     planned = arguments.getString("planned") == "true",
                     date = LocalDate.parse(arguments.getString("date")),
@@ -76,18 +83,28 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
                 onDone = { nav.popBackStack() },
             )
         }
+        composable(Routes.LOG) {
+            // The moment it was opened, not the moment it is drawn again.
+            val now = rememberSaveable { LocalDateTime.now().toString() }.let(LocalDateTime::parse)
+            MealScreen(
+                repository, photos, coach, lastChange, MealRef(planned = false, now.toLocalDate(), slotAt(now.toLocalTime())),
+                onDone = { nav.popBackStack() },
+            )
+        }
         composable(Routes.SETTINGS) { SettingsScreen(repository, health, onBack = { nav.popBackStack() }) }
     }
 
     @Composable
     override fun TodayCard(nav: NavController) = TodayDiet(
-        repository,
+        repository, lastChange,
         onOpen = { nav.navigate(Routes.home(it)) },
         onOpenMeal = { nav.navigate(Routes.meal(it)) },
     )
 
+    override val shortcuts = listOf(Shortcut("log", "Log a meal", R.drawable.shortcut_meal, Routes.LOG))
+
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> =
-        repository.loadedWeighing()?.let { weightReminders(it.settings, it.weights, from, to, Routes.home(HomeTab.WEIGHT)) }.orEmpty()
+        repository.loadedWeighing()?.let { weightReminders(it.settings, it.weights, from, to, Routes.ADD_WEIGHT) }.orEmpty()
 
     override val remindersChanged = repository.weighing.map { }
 
@@ -130,7 +147,11 @@ data class MealRef(val planned: Boolean, val date: LocalDate, val slot: Slot, va
 }
 
 internal object Routes {
-    const val HOME = "diet/home?tab={tab}"
+    const val HOME = "diet/home?tab={tab}&add={add}"
+    const val ADD_WEIGHT = "diet/home?tab=WEIGHT&add=true"
+
+    /** A meal you eat now. */
+    const val LOG = "diet/log"
     const val MEAL = "diet/meal/{date}/{slot}?planned={planned}&id={id}"
     const val SETTINGS = "diet/settings"
 

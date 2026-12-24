@@ -221,9 +221,9 @@ type 1=Hake
 type 2=200
 type 3=160
 tap Add a food
-type 4=Rice
-type 5=150
-type 6=195
+type 1=Rice
+type 2=150
+type 3=195
 see Total: 355 kcal
 tap =Save
 see Grilled hake
@@ -285,11 +285,10 @@ tap Choose a photo
 tap [Photo taken
 type 1=with butter
 tap Estimate calories
-see Estimate again
+see Total: 572 kcal
+tap =Grilled chicken
 type 3=75
-scroll Total: 447 kcal
 see Total: 447 kcal
-scroll =Save
 tap =Save
 see Grilled chicken with rice
 wait 3" "open
@@ -302,10 +301,7 @@ check 'a meal typed in shorthand: the phone estimates it, and the tablet shows t
 tap [Add to Snacks]
 type 0=150g chicken, rice, olive oil
 tap Estimate calories
-see Estimate again
-scroll Total: 572 kcal
 see Total: 572 kcal
-scroll =Save
 tap =Save
 scroll 150g chicken
 see 150g chicken, rice, olive oil

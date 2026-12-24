@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,14 +67,19 @@ internal fun rememberToday(): LocalDate {
     return today
 }
 
-/** "< Today >" */
+/** "< Today >". With [onReset], a tap on the label goes [back] to where you started. */
 @Composable
-internal fun Stepper(label: String, previous: String, next: String, onStep: (Long) -> Unit, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+internal fun Stepper(label: String, previous: String, next: String, onStep: (Long) -> Unit, back: String = "", onReset: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onStep(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = previous) }
-        Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        Column(
+            Modifier.weight(1f).then(if (onReset != null) Modifier.clickable(onClick = onReset) else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            if (onReset != null) Text(back, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
         IconButton(onClick = { onStep(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = next) }
-        end()
     }
 }
 

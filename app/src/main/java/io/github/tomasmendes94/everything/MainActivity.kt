@@ -22,14 +22,14 @@ class MainActivity : ComponentActivity() {
     private val app get() = application as TApp
     private val updater get() = app.updater
 
-    /** The screen a tapped reminder asked for, until the navigation below has opened it. */
+    /** The screen a tapped reminder or shortcut asked for, until the navigation below has opened it. */
     private var requestedRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // After a rotation the same intent is delivered again; only follow it the first time.
-        if (savedInstanceState == null) requestedRoute = app.reminders.routeFrom(intent)
+        if (savedInstanceState == null) requestedRoute = routeFrom(intent)
         setContent {
             TTheme {
                 val nav = rememberNavController()
@@ -46,11 +46,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** launchMode="singleTop": a reminder tapped while T is open arrives here. */
+    /** launchMode="singleTop": a reminder or shortcut tapped while T is open arrives here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        app.reminders.routeFrom(intent)?.let { requestedRoute = it }
+        routeFrom(intent)?.let { requestedRoute = it }
     }
+
+    /** While signed out, a shortcut only opens T: what you typed on its screen could not be saved. */
+    private fun routeFrom(intent: Intent?) =
+        app.reminders.routeFrom(intent) ?: shortcutRoute(intent)?.takeIf { app.cloud.account.email.value != null }
 
     override fun onStart() {
         super.onStart()

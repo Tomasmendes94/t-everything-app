@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -42,9 +43,14 @@ internal fun HealthConnectSection(health: HealthReader) {
     val request = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
         scope.launch { access = health.access() }
     }
+    // A tablet has nothing to measure, so there it is no problem that T cannot read it.
+    val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
     SectionCard("Steps, exercise and calories burned") {
-        Text("Turn this on on your phone only. It reads Health Connect, and your tablet shows the same figures.")
-        access?.let { current ->
+        Text(
+            if (isTablet) "They come from your phone, where T reads them from Health Connect. There is nothing to set up here."
+            else "T reads them from Health Connect on this phone, and your tablet shows the same figures.",
+        )
+        access?.takeIf { !isTablet || it == HealthReader.Access.ALLOWED }?.let { current ->
             StatusRow(
                 ok = current == HealthReader.Access.ALLOWED,
                 label = "Health Connect",

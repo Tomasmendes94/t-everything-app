@@ -10,20 +10,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -47,10 +48,17 @@ import kotlin.math.max
 private const val CHART_DAYS = 90L
 
 @Composable
-internal fun WeightTab(repository: DietRepository, today: LocalDate) {
+internal fun WeightTab(repository: DietRepository, today: LocalDate, add: Boolean, onAdding: () -> Unit) {
     val weighing by repository.weighing.collectAsStateWithLifecycle()
     val weights = weighing?.weights.orEmpty()
     var editing by remember { mutableStateOf<LocalDate?>(null) }
+    // The weights have to be there first, because the dialog starts with the one of today.
+    LaunchedEffect(add, weighing != null) {
+        if (add && weighing != null) {
+            editing = today
+            onAdding()
+        }
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "summary") {
@@ -76,26 +84,31 @@ internal fun WeightTab(repository: DietRepository, today: LocalDate) {
 }
 
 @Composable
-private fun WeightDialog(weights: List<Weight>, start: LocalDate, today: LocalDate, repository: DietRepository, onDismiss: () -> Unit) {
+internal fun WeightDialog(weights: List<Weight>, start: LocalDate, today: LocalDate, repository: DietRepository, onDismiss: () -> Unit) {
     var date by remember { mutableStateOf(start) }
     val known = weights.firstOrNull { it.date == date }
     var text by remember(date) { mutableStateOf(known?.kg?.toString().orEmpty()) }
     val kg = parseKg(text)
+    val focus = remember { FocusRequester() }
+    fun save() {
+        repository.saveWeight(date, kg ?: return)
+        onDismiss()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Weight") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Stepper(date.relative(today), previous = "Day before", next = "Day after", onStep = { if (date.plusDays(it) <= today) date = date.plusDays(it) })
-                OutlinedTextField(
-                    text, { text = it }, Modifier.fillMaxWidth(), label = { Text("kg") }, singleLine = true,
-                    isError = text.isNotBlank() && kg == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                AmountField(
+                    "kg", text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), isError = text.isNotBlank() && kg == null,
+                    keyboardType = KeyboardType.Decimal, onDone = ::save,
                 )
+                LaunchedEffect(Unit) { focus.requestFocus() }
             }
         },
         confirmButton = {
-            TextButton(onClick = { kg?.let { repository.saveWeight(date, it) }; onDismiss() }, enabled = kg != null) { Text("Save") }
+            TextButton(onClick = ::save, enabled = kg != null) { Text("Save") }
         },
         dismissButton = {
             if (known != null) TextButton(onClick = { repository.deleteWeight(date); onDismiss() }) { Text("Delete") }

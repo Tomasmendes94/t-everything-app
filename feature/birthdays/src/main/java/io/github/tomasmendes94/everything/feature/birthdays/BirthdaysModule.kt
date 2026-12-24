@@ -88,6 +88,7 @@ class BirthdaysModule(context: Context, cloud: Cloud, scope: CoroutineScope) : F
         isSetUp = isSetUp,
         onSetUp = { nav.navigate(Routes.SETUP) },
         onOpenContact = { nav.navigate(Routes.contact(it)) },
+        onOpenReview = { key, year -> nav.navigate(Routes.review(key, year)) },
         onOpenAll = { nav.navigate(Routes.HOME) },
     )
 

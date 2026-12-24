@@ -36,6 +36,13 @@ class PlannerTest {
         assertEquals(Eaten(500, 1), Eaten.of(listOf(meal(monday), meal(monday), meal(monday).copy(ownKcal = null))))
     }
 
+    @Test fun `saved meals for this meal of the day come first, then the last used`() {
+        fun saved(name: String, slot: Slot, used: Long) = meal(monday, name).copy(slot = slot, added = used)
+        val meals = listOf(saved("Apple", Slot.SNACK, 1), saved("Porridge", Slot.BREAKFAST, 2), saved("Toast", Slot.BREAKFAST, 3), saved("Soup", Slot.LUNCH, 4))
+        assertEquals(listOf("Toast", "Porridge", "Soup", "Apple"), suggestions(meals, "", Slot.BREAKFAST).map { it.name })
+        assertEquals(listOf("Soup"), suggestions(meals, " soup ", Slot.BREAKFAST).map { it.name })
+    }
+
     @Test fun `the slot follows the time of day`() {
         assertEquals(Slot.BREAKFAST, slotAt(LocalTime.of(8, 0)))
         assertEquals(Slot.LUNCH, slotAt(LocalTime.of(13, 30)))

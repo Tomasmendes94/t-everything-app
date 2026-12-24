@@ -31,6 +31,11 @@ internal fun slotAt(time: LocalTime): Slot = when (time.hour) {
     else -> Slot.SNACK
 }
 
+/** The saved meals that fit what you [typed] so far: first those for the same meal of the day, and of these the last used. */
+internal fun suggestions(saved: List<Meal>, typed: String, slot: Slot): List<Meal> =
+    saved.filter { it.name.contains(typed.trim(), ignoreCase = true) }
+        .sortedWith(compareByDescending<Meal> { it.slot == slot }.thenByDescending { it.added })
+
 /** What you ate on one day. */
 internal data class Eaten(val kcal: Int, val mealsWithoutKcal: Int, val range: IntRange? = null) {
     companion object {

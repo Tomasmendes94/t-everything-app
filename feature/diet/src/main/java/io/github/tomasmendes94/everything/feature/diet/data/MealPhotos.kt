@@ -47,6 +47,8 @@ class MealPhotos(private val context: Context) {
     /** Null when this device has no photo of the meal. */
     suspend fun load(mealId: String): Bitmap? = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file(mealId).path) }
 
+    fun jpeg(mealId: String): ByteArray? = file(mealId).takeIf(File::exists)?.readBytes()
+
     fun save(mealId: String, jpeg: ByteArray) {
         folder.mkdirs()
         file(mealId).writeBytes(jpeg)

@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class TApp : Application(), RemindersHost {
     /**
@@ -31,5 +32,6 @@ class TApp : Application(), RemindersHost {
         // A debug build has another ID and key, so a release could never install over it.
         if (!BuildConfig.DEBUG) UpdateWorker.scheduleDaily(this)
         reminders.start()
+        scope.launch { publishShortcuts(this@TApp, modules) }
     }
 }
