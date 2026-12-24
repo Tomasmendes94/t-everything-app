@@ -2,8 +2,8 @@
 
 Draft 7, 2026-12-24. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
 0.4 without a PC. Phase 2, Birthdays, is out as 0.5; checking it on the phone and tablet is still to do.
-Phases 3 to 5, the Health module, are built and tested on emulators, but not released yet. What only the real
-devices can show is in the "Done when" column of section 7.
+Phases 3 to 5, the Health module, and birthdays in Google contacts are out as 0.6. What only the real devices can
+show is in the "Done when" column of section 7.
 
 ## 1. The shape of it
 
