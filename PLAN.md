@@ -311,7 +311,7 @@ Still open:
 3. **A bottom bar** with Today, Health and Birthdays, as in Google Health. It saves going back to Today, but takes
    space on every screen. To decide after some days with 0.9.
 
-## 9. Books and audiobooks (built 2026-12-24, not released)
+## 9. Books and audiobooks (released as 0.10 on 2026-12-24)
 
 Two modules.
 
