@@ -2,8 +2,8 @@
 
 Draft 7, 2026-12-24. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
 0.4 without a PC. Phase 2, Birthdays, is out as 0.5; checking it on the phone and tablet is still to do.
-Phases 3 to 5, the Health module, and birthdays in Google contacts are out as 0.6; typed calories as 0.7; quicker screens as 0.8; the new look as 0.9; amounts in photo estimates as 0.9.1. What only the real devices can
-show is in the "Done when" column of section 7.
+Phases 3 to 5, the Health module, and birthdays in Google contacts are out as 0.6;
+typed calories as 0.7; quicker screens as 0.8; the new look as 0.9; amounts in photo estimates as 0.9.1. What only the real devices can show is in the "Done when" column of section 7.
 
 ## 1. The shape of it
 
@@ -293,11 +293,19 @@ Decided on 2026-12-23:
 3. **Photo processing:** any region is fine, so Gemini Helium stays the first choice.
 4. **Where the data is:** Firestore in Madrid (`europe-southwest1`). A database cannot be moved afterwards.
 
+Decided on 2026-12-24:
+
+5. **The look** follows the Google Health app, always light, not the wallpaper's colours (section 2).
+6. **The icon** is a T of three coloured pieces on a light background. The white T on black looked like another app's.
+7. **Balance and Weight** stay two tabs.
+
 Still open:
 
 1. **Which app the watch records to.** That app has to share its data with Health Connect.
 2. **How far "fitness" goes.** Built now: one planned activity per day, and steps, exercise minutes and calories
    from Health Connect. Workouts with exercises, sets and weights are not in the plan.
+3. **A bottom bar** with Today, Health and Birthdays, as in Google Health. It saves going back to Today, but takes
+   space on every screen. To decide after some days with 0.9.
 
 ## Sources
 
