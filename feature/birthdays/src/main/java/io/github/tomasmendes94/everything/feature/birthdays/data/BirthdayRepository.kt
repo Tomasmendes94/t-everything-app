@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,13 +26,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** This device's contacts, together with what you set for them in T on any device. */
 class BirthdayRepository(
     private val reader: ContactsReader,
+    private val writer: ContactsWriter,
     private val store: ModuleStore,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     /** One consistent moment of everything. */
     data class Snapshot(val contacts: List<Contact>, val settings: BirthdaySettings)
 
     private val readMutex = Mutex()
+    private val writeMutex = Mutex()
 
     /** Null until they were read. */
     private val phoneContacts = MutableStateFlow<List<PhoneContact>?>(null)
@@ -50,6 +53,11 @@ class BirthdayRepository(
         }
         Snapshot(contacts, BirthdaySettings.from(settings))
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    init {
+        // When there is a new one in T, from the cloud or because a contact came into Google.
+        scope.launch { snapshot.collect { moveBirthdaysToContacts() } }
+    }
 
     val contacts: Flow<List<Contact>> = snapshot.filterNotNull().map { it.contacts }
 
@@ -82,7 +90,51 @@ class BirthdayRepository(
         if (reader.hasPermission()) reader.phoneNumbers(contact.contactId, settings.value.countryCode) else emptyList()
     }
 
-    fun setBirthday(contact: Contact, birthday: BirthdayDate?) = save(contact, ContactData.BIRTHDAY, birthday?.let(ContactData::fields))
+    /** Saves it in Google contacts, or in T for a contact that is not in Google. */
+    fun setBirthday(contact: Contact, birthday: BirthdayDate) {
+        scope.launch { writeMutex.withLock { storeBirthday(contact, birthday) } }
+    }
+
+    /** Forgets the birthday that is only in T. One in the contacts is removed in the Contacts app. */
+    fun dropOwnBirthday(contact: Contact) = save(contact, ContactData.BIRTHDAY, null)
+
+    /**
+     * Moves birthdays that are only in T to Google contacts, where possible: those from before T could
+     * write there, and those of contacts that were added to Google since.
+     */
+    suspend fun moveBirthdaysToContacts() {
+        if (!writer.hasPermission()) return
+        writeMutex.withLock {
+            val waiting = snapshot.value?.contacts.orEmpty().filter { it.source == BirthdaySource.APP }
+            val moved = withContext(Dispatchers.IO) { waiting.filter { writer.saveBirthday(it.contactId, it.lookupKey, it.birthday!!) } }
+            if (moved.isEmpty()) return
+            // First read them back, so that no birthday is missing in between.
+            readContacts()
+            moved.forEach { dropOwnBirthday(it) }
+            awaitDropped(moved)
+        }
+    }
+
+    private suspend fun storeBirthday(contact: Contact, birthday: BirthdayDate) {
+        val inContacts = withContext(Dispatchers.IO) { writer.saveBirthday(contact.contactId, contact.lookupKey, birthday) }
+        if (inContacts) {
+            readContacts()
+            if (contact.source == BirthdaySource.APP) {
+                dropOwnBirthday(contact)
+                awaitDropped(listOf(contact))
+            }
+        } else {
+            save(contact, ContactData.BIRTHDAY, ContactData.fields(birthday))
+        }
+    }
+
+    /** Until [snapshot] knows, or the next move would put the old birthday back in the contacts. */
+    private suspend fun awaitDropped(contacts: List<Contact>) {
+        val keys = contacts.mapTo(HashSet()) { it.lookupKey }
+        withTimeoutOrNull(3_000) {
+            snapshot.first { now -> now == null || now.contacts.none { it.lookupKey in keys && it.source == BirthdaySource.APP } }
+        }
+    }
 
     fun setHidden(contact: Contact, hidden: Boolean) = save(contact, ContactData.HIDDEN, if (hidden) true else null)
 

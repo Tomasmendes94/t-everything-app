@@ -5,6 +5,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BirthdayParserTest {
+    @Test
+    fun `writes dates the way Google does, and reads them back`() {
+        val dates = mapOf(BirthdayDate(5, 4, 1990) to "1990-05-04", BirthdayDate(12, 31) to "--12-31")
+        for ((date, text) in dates) {
+            assertEquals(text, BirthdayParser.format(date))
+            assertEquals(date, BirthdayParser.parse(text))
+        }
+    }
+
 
     @Test fun `no-year format`() {
         assertEquals(BirthdayDate(4, 15), BirthdayParser.parse("--04-15"))

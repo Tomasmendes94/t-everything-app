@@ -88,10 +88,16 @@ screens.
   the synced data on the device.
 - `BirthdaysApp`, `MainActivity` and `AppNavHost` went away; the T shell took over their jobs.
 
-**No data move.** Decided on 2026-12-23: Birthday Boy gets no export and T no import. The birthdays come from
-the device's contacts, and the few settings saved in the old app are not worth moving.
+**Birthdays live in Google contacts.** Decided on 2026-12-23. A birthday you set in T is written to the Google
+contact, so it exists outside T too, and Google brings it to the other device. T changes nothing else in the
+contacts. For a contact that is not in Google, T keeps the birthday itself, and moves it once the contact is in
+Google. Where several accounts have a birthday for the same person, Google's counts.
 
-**Synced through Google Cloud.** What you set in T (edited birthdays, hidden contacts, chosen numbers,
+**Birthday Boy's data is moved once.** Decided on 2026-12-23, replacing "no data move": that assumed all
+birthdays were in the contacts, but Birthday Boy kept the ones you typed, and the contacts you hid, to itself.
+A one-off script on the PC reads its database over USB and writes to T's cloud; the app has no import.
+
+**Synced through Google Cloud.** What you set in T (hidden contacts, chosen numbers,
 templates, scheduled messages, sent/skipped marks, settings) goes to Firestore, so phone and tablet show the
 same thing at the same time. Each device still reads its own contacts, and a contact you set nothing for never
 reaches the cloud. For the others, the name is stored along with what you set.

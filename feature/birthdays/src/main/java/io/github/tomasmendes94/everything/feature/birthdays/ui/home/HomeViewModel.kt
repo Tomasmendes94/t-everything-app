@@ -50,6 +50,7 @@ class HomeViewModel(private val repository: BirthdayRepository) : ViewModel() {
             refreshing = isRefreshing,
             upcoming = items.filter { it.daysUntil != null }
                 .sortedWith(compareBy<ContactItem> { it.daysUntil }.thenBy { it.contact.name.lowercase() }),
+            // The contacts are already in alphabetical order.
             noBirthday = items.filter { it.daysUntil == null },
             all = items,
         )
@@ -62,6 +63,10 @@ class HomeViewModel(private val repository: BirthdayRepository) : ViewModel() {
     /** The list may have been open since yesterday; the refresh itself is done by core/reminders. */
     fun onForeground() {
         today.value = LocalDate.now()
+    }
+
+    fun onContactsWritable() {
+        viewModelScope.launch { repository.moveBirthdaysToContacts() }
     }
 
     /** Pull-to-refresh: contacts and cloud. The spinner stops even without a connection. */

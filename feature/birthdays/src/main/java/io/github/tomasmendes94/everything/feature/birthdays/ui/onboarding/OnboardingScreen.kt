@@ -103,7 +103,7 @@ fun OnboardingScreen(repository: BirthdayRepository, onDone: () -> Unit) {
                     icon = Icons.Default.Person,
                     title = "Access to contacts",
                     body = "Used to list your contacts and import the birthdays already saved in them.\n\n" +
-                        "Your contacts are never changed, and the list never leaves this device: only what you set for someone in T is synced.",
+                        "A birthday you set in T is saved in your Google contacts; nothing else in them is changed. The list never leaves this device: only what you set for someone in T is synced.",
                     primary = "Allow access",
                     onPrimary = requestContacts,
                     onSkip = ::next,

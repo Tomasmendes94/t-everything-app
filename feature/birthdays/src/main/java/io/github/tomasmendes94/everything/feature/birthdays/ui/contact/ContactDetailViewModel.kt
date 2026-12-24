@@ -54,7 +54,9 @@ class ContactDetailViewModel(private val lookupKey: String, private val reposito
         phones.value = repository.contact(lookupKey).first()?.let { repository.phoneNumbers(it) } ?: emptyList()
     }
 
-    fun saveBirthday(birthday: BirthdayDate?) = change { repository.setBirthday(it, birthday) }
+    fun saveBirthday(birthday: BirthdayDate) = change { repository.setBirthday(it, birthday) }
+
+    fun dropOwnBirthday() = change(repository::dropOwnBirthday)
 
     fun setHidden(hidden: Boolean) = change { repository.setHidden(it, hidden) }
 

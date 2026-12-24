@@ -13,6 +13,7 @@ import android.provider.ContactsContract.RawContacts
 import androidx.core.content.ContextCompat
 import io.github.tomasmendes94.everything.feature.birthdays.domain.BirthdayDate
 import io.github.tomasmendes94.everything.feature.birthdays.domain.BirthdayParser
+import io.github.tomasmendes94.everything.feature.birthdays.domain.Names
 import io.github.tomasmendes94.everything.feature.birthdays.domain.PhoneNormalizer
 import io.github.tomasmendes94.everything.feature.birthdays.domain.SyncKeys
 
@@ -45,8 +46,7 @@ data class PhoneOption(val raw: String, val normalized: String?, val label: Stri
 }
 
 /**
- * Reads the device's contacts through the Contacts ContentProvider (read-only; this app never writes
- * to it). Contacts are an aggregate of "raw contacts" (one per account, e.g. Google + SIM), and all
+ * Reads the device's contacts through the Contacts ContentProvider ([ContactsWriter] writes to it). Contacts are an aggregate of "raw contacts" (one per account, e.g. Google + SIM), and all
  * details live in the generic Data table, one row per detail, distinguished by MIMETYPE.
  * Blocking calls: run on a background dispatcher.
  */
@@ -54,6 +54,7 @@ class ContactsReader(private val context: Context) {
 
     fun hasPermission(): Boolean = contactsAllowed(context)
 
+    /** In alphabetical order. */
     fun readAll(): List<PhoneContact> {
         val birthdays = readBirthdays()
         val givenNames = readGivenNames()
@@ -74,14 +75,15 @@ class ContactsReader(private val context: Context) {
                 result += PhoneContact(lookupKey, id, name, givenNames[id], c.getString(3), birthdays[id], syncKeys)
             }
         }
-        return result
+        return result.map { Names.fold(it.name) to it }.sortedBy { it.first }.map { it.second }
     }
 
     private fun readBirthdays(): Map<Long, BirthdayDate> {
         val map = HashMap<Long, BirthdayDate>()
+        val inGoogle = HashSet<Long>()
         context.contentResolver.query(
             Data.CONTENT_URI,
-            arrayOf(Data.CONTACT_ID, Event.START_DATE),
+            arrayOf(Data.CONTACT_ID, Event.START_DATE, RawContacts.ACCOUNT_TYPE),
             "${Data.MIMETYPE} = ? AND ${Event.TYPE} = ?",
             arrayOf(Event.CONTENT_ITEM_TYPE, Event.TYPE_BIRTHDAY.toString()),
             null,
@@ -90,8 +92,16 @@ class ContactsReader(private val context: Context) {
                 val id = c.getLong(0)
                 val parsed = BirthdayParser.parse(c.getString(1)) ?: continue
                 val existing = map[id]
-                // Several accounts may each store the birthday; prefer one that includes the year.
-                if (existing == null || (existing.year == null && parsed.year != null)) map[id] = parsed
+                val google = c.getString(2) == GOOGLE_ACCOUNT
+                // Several accounts may each store the birthday. Google's counts, because that is the one T
+                // changes; otherwise prefer one that includes the year.
+                val better = when {
+                    existing == null -> true
+                    google != (id in inGoogle) -> google
+                    else -> existing.year == null && parsed.year != null
+                }
+                if (better) map[id] = parsed
+                if (google) inGoogle += id
             }
         }
         return map
@@ -138,7 +148,7 @@ class ContactsReader(private val context: Context) {
     /** The ID Google gave each contact. It is the same on every device with that Google account. */
     private fun readGoogleIds(): Map<Long, List<String>> = readLists(
         RawContacts.CONTENT_URI, RawContacts.CONTACT_ID, RawContacts.SOURCE_ID,
-        "${RawContacts.ACCOUNT_TYPE} = 'com.google' AND ${RawContacts.DELETED} = 0",
+        "${RawContacts.ACCOUNT_TYPE} = '$GOOGLE_ACCOUNT' AND ${RawContacts.DELETED} = 0",
     )
 
     private fun readNumbers(): Map<Long, List<String>> = readLists(Phone.CONTENT_URI, Phone.CONTACT_ID, Phone.NUMBER, null)

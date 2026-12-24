@@ -1,5 +1,7 @@
 package io.github.tomasmendes94.everything.feature.birthdays.domain
 
+import java.util.Locale
+
 /**
  * Parses the free-text START_DATE of a contact "birthday" event. Android doesn't enforce a format;
  * different sync sources write different ones.
@@ -25,6 +27,10 @@ object BirthdayParser {
      * or 1900; treat anything that old as unknown.
      */
     fun plausibleYear(year: Int?): Int? = year?.takeIf { it in 1901..2100 }
+
+    /** How Google writes a birthday: 1990-05-04, or --05-04 without the year. */
+    fun format(birthday: BirthdayDate): String =
+        (birthday.year?.let { "%04d".format(Locale.ROOT, it) } ?: "-") + "-%02d-%02d".format(Locale.ROOT, birthday.month, birthday.day)
 
     private fun of(year: Int, month: Int, day: Int) = BirthdayDate.orNull(month, day, plausibleYear(year))
 

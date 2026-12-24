@@ -5,6 +5,7 @@ import io.github.tomasmendes94.everything.feature.birthdays.domain.BirthdayMath
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
+/** APP: kept in T, because the contact is not in Google or T may not change the contacts. */
 enum class BirthdaySource { PHONE, APP }
 
 /** A contact as the UI and reminders see it: this device's data merged with what you set in T. */
@@ -17,7 +18,7 @@ data class Contact(
     val name: String,
     val firstName: String?,
     val photoUri: String?,
-    /** Effective birthday: the app's override if set, otherwise the one stored in the phone. */
+    /** Effective birthday: T's own if set, otherwise the one in the contacts. */
     val birthday: BirthdayDate?,
     val source: BirthdaySource?,
     val phoneBirthday: BirthdayDate?,

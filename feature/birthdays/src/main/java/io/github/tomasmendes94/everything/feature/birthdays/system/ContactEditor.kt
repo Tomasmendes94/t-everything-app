@@ -6,8 +6,8 @@ import android.content.Intent
 import android.provider.ContactsContract
 
 /**
- * Opens the phone's Contacts app on a contact. All edits are made (and synced) by that app;
- * this app never writes to the contacts itself.
+ * Opens the phone's Contacts app on a contact. T itself only changes birthdays,
+ * see [io.github.tomasmendes94.everything.feature.birthdays.data.ContactsWriter].
  */
 object ContactEditor {
 

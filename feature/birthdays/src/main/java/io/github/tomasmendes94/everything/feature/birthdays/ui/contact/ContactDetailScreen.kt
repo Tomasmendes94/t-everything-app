@@ -195,7 +195,7 @@ private fun BirthdaySection(contact: Contact, vm: ContactDetailViewModel) {
         } else {
             Text(Format.birthday(birthday), style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (contact.source == BirthdaySource.PHONE) "From your contacts" else "Set in T (your contacts are not changed)",
+                if (contact.source == BirthdaySource.PHONE) "From your contacts" else "Saved only in T, not in Google contacts",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -203,7 +203,7 @@ private fun BirthdaySection(contact: Contact, vm: ContactDetailViewModel) {
                 OutlinedButton(onClick = { editing = true }) { Text("Edit") }
                 if (contact.source == BirthdaySource.APP) {
                     val phoneBirthday = contact.phoneBirthday
-                    TextButton(onClick = { vm.saveBirthday(null) }) {
+                    TextButton(onClick = { vm.dropOwnBirthday() }) {
                         Text(if (phoneBirthday != null) "Use contacts' date (${Format.birthday(phoneBirthday)})" else "Remove")
                     }
                 }

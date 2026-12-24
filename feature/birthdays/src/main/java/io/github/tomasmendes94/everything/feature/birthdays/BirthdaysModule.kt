@@ -16,6 +16,7 @@ import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.ContactsReader
+import io.github.tomasmendes94.everything.feature.birthdays.data.ContactsWriter
 import io.github.tomasmendes94.everything.feature.birthdays.ui.contact.ContactDetailScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.home.HomeScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.home.TodayBirthdays
@@ -33,7 +34,7 @@ class BirthdaysModule(context: Context, cloud: Cloud, scope: CoroutineScope) : F
     override val title = "Birthdays"
     override val icon = Icons.Default.Star
 
-    private val repository = BirthdayRepository(ContactsReader(context), cloud.module(id), scope)
+    private val repository = BirthdayRepository(ContactsReader(context), ContactsWriter(context), cloud.module(id), scope)
 
     // Which permissions were asked for is a matter of this device, so it is not synced.
     private val prefs = context.getSharedPreferences("birthdays", Context.MODE_PRIVATE)

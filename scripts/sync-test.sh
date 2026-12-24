@@ -50,7 +50,7 @@ prepare() {
   on "$port" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
   on "$port" root > /dev/null; on "$port" wait-for-device
   on "$port" shell "cmd connectivity airplane-mode disable; settings put global hide_error_dialogs 1; pm clear $APP;
-    pm grant $APP android.permission.READ_CONTACTS; pm grant $APP android.permission.POST_NOTIFICATIONS;
+    pm grant $APP android.permission.READ_CONTACTS; pm grant $APP android.permission.WRITE_CONTACTS; pm grant $APP android.permission.POST_NOTIFICATIONS;
     content delete --uri 'content://com.android.contacts/raw_contacts?caller_is_syncadapter=true'" > /dev/null 2>&1
 }
 
@@ -126,35 +126,36 @@ tap Hide contact
 see No birthday (0)
 wait 4"
 
+# Rui is not in Google, so his birthday goes through T's cloud.
 check 'both change the same contact, the tablet offline' "$all
-tap Joao
+tap Rui
 tap Mark as sent
 see Sent
 wait 2" "$all
 shell cmd connectivity airplane-mode enable
 wait 3
-tap Joao
+tap Rui
 tap =Edit
 tap Day
-tap =5
+tap =6
 tap =Save
-see 5 February 1985
+see 6 May
 wait 2"
 
 check 'the tablet is still offline after a restart, and has its own change' "$all
-tap Joao
-see 10 February 1985" "$all
-tap Joao
-see 5 February 1985"
+tap Rui
+see 5 May" "$all
+tap Rui
+see 6 May"
 
 check 'the tablet is online again: both changes are on both devices' "$all
-tap Joao
-see 5 February 1985
+tap Rui
+see 6 May
 see Sent" "$all
 shell cmd connectivity airplane-mode disable
-tap Joao
+tap Rui
 see Sent
-see 5 February 1985
+see 6 May
 wait 5"
 
 check 'phone goes offline, changes a setting, and sends it later' "open

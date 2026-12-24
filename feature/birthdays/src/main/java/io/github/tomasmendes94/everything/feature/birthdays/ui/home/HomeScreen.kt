@@ -1,6 +1,8 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.home
 
 import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -39,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.WishStatus
 import io.github.tomasmendes94.everything.feature.birthdays.data.contactsAllowed
+import io.github.tomasmendes94.everything.feature.birthdays.data.contactsWritable
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
 import io.github.tomasmendes94.everything.core.ui.NoticeCard
@@ -93,6 +97,14 @@ fun HomeScreen(
     val requestContacts = rememberPermissionRequest(Manifest.permission.READ_CONTACTS) { granted ->
         hasContacts = granted
         if (granted) vm.refresh()
+    }
+    // Android treats reading and changing contacts as one permission towards you, so with the first
+    // granted this shows no dialog. It still has to be asked for.
+    val requestWriting = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.onContactsWritable()
+    }
+    LaunchedEffect(hasContacts) {
+        if (hasContacts && !contactsWritable(context)) requestWriting.launch(Manifest.permission.WRITE_CONTACTS)
     }
 
     fun hide(item: ContactItem) {
