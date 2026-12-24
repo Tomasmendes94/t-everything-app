@@ -2,12 +2,12 @@ package io.github.tomasmendes94.everything.feature.diet.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.provider.ContactsContract.CommonDataKinds.Event
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,14 +25,15 @@ import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.tomasmendes94.everything.core.data.Days
+import io.github.tomasmendes94.everything.core.ui.ChoiceChip
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.StatusRow
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.HealthReader
 import io.github.tomasmendes94.everything.feature.diet.data.Profile
 import io.github.tomasmendes94.everything.feature.diet.domain.PhotoCheck
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun HealthConnectSection(health: HealthReader) {
@@ -85,8 +86,8 @@ internal fun ProfileSection(profile: Profile, repository: DietRepository) {
             NumberField("Birth year", birthYear, { birthYear = it }, Modifier.weight(1f))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = male == true, onClick = { male = true }, label = { Text("Male") })
-            FilterChip(selected = male == false, onClick = { male = false }, label = { Text("Female") })
+            ChoiceChip(male == true, { male = true }, "Male")
+            ChoiceChip(male == false, { male = false }, "Female")
         }
         Button(onClick = { repository.setProfile(typed) }, enabled = valid && typed != profile) { Text("Save") }
     }

@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.map
 
 /** [estimated] means that no app measured it and T worked it out. */
 internal data class Burned(val kcal: Int, val estimated: Boolean)
@@ -82,6 +83,10 @@ internal fun average(days: List<DayBalance>): Average? {
         counted.any { it.burned!!.estimated },
     )
 }
+
+/** What you burn on a usual day, from the week before the last of [days]. Null when it is not known for any of them. */
+internal fun usualBurned(days: List<DayBalance>): Burned? = days.dropLast(1).takeLast(7).mapNotNull { it.burned }.ifEmpty { null }
+    ?.let { known -> Burned(known.map { it.kcal }.average().roundToInt(), known.any { it.estimated }) }
 
 /** What the balance says your weight did, against what the scale says. */
 internal data class ScaleCheck(val expectedKg: Double, val actualKg: Double) {

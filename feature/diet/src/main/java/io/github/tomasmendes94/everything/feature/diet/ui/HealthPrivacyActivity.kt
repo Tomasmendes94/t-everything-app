@@ -3,18 +3,18 @@ package io.github.tomasmendes94.everything.feature.diet.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.TTheme
+import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
 
 /** Android opens this from its own permission screen. Without it, Health Connect does not let T ask. */
 class HealthPrivacyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        lightEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             TTheme {

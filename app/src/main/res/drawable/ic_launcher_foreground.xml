@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A T of three pieces. Also the themed icon, where the system gives all pieces one colour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M35,36 h38 v9 h-14.5 v29 h-9 v-29 h-14.5 z" />
+        android:fillColor="#3548C2"
+        android:pathData="M36,31h19a7,7 0,0 1,0 14H36a7,7 0,0 1,0 -14z" />
+    <path
+        android:fillColor="#F97B45"
+        android:pathData="M72.5,31a7,7 0,1 1,0 14a7,7 0,1 1,0 -14z" />
+    <path
+        android:fillColor="#12B39C"
+        android:pathData="M54,49a7,7 0,0 1,7 7v15a7,7 0,0 1,-14 0V56a7,7 0,0 1,7 -7z" />
 </vector>

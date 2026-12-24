@@ -15,13 +15,13 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -33,16 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /** A titled card used to group a screen into sections. */
 @Composable
-fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Card(modifier.fillMaxWidth()) {
+fun SectionCard(title: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable () -> Unit) {
+    Surface(modifier.fillMaxWidth(), MaterialTheme.shapes.medium, color) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
+            OnSoft(content)
         }
     }
 }
@@ -77,7 +78,7 @@ fun <T> DropdownSelector(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        FilledTonalButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelSmall)
                 Text(selected?.let(display) ?: "Select", style = MaterialTheme.typography.bodyLarge)
@@ -117,7 +118,7 @@ fun StatusRow(ok: Boolean, label: String, problem: String, fix: () -> Unit, okTe
         if (ok) {
             Icon(Icons.Default.CheckCircle, contentDescription = "OK", tint = MaterialTheme.colorScheme.primary)
         } else {
-            OutlinedButton(onClick = fix) {
+            FilledTonalButton(onClick = fix) {
                 Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("Fix", Modifier.padding(start = 4.dp))
             }

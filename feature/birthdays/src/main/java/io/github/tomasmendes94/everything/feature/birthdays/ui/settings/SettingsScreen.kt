@@ -1,29 +1,18 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.settings
 
 import android.Manifest
+import android.provider.ContactsContract.CommonDataKinds.Event
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,17 +27,21 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
-import io.github.tomasmendes94.everything.feature.birthdays.domain.PhoneNormalizer
-import io.github.tomasmendes94.everything.feature.birthdays.domain.TemplateEngine
-import io.github.tomasmendes94.everything.feature.birthdays.data.contactsAllowed
-import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.core.ui.DropdownSelector
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
 import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.SheetColumn
 import io.github.tomasmendes94.everything.core.ui.StatusRow
+import io.github.tomasmendes94.everything.core.ui.TScreen
+import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.core.ui.TimeDialog
+import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
+import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
+import io.github.tomasmendes94.everything.feature.birthdays.data.contactsAllowed
+import io.github.tomasmendes94.everything.feature.birthdays.domain.PhoneNormalizer
+import io.github.tomasmendes94.everything.feature.birthdays.domain.TemplateEngine
+import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 
 private val ADVANCE_OPTIONS = listOf(0, 1, 3, 7)
 
@@ -63,26 +56,13 @@ private const val SAMPLE_NAME = "Ana Silva"
 private const val SAMPLE_FIRST_NAME = "Ana"
 private const val SAMPLE_AGE = 30
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(repository: BirthdayRepository, onBack: () -> Unit, onOpenHidden: () -> Unit) {
     val vm = viewModel { SettingsViewModel(repository) }
     val state by vm.state.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Birthday settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    TScreen("Birthday settings", Tint.Birthdays, onBack = onBack) {
+        SheetColumn {
             RemindersSection(state, vm)
             TemplateSection(state.settings.defaultTemplate, vm)
             CountryCodeSection(state.settings.countryCode, vm)
@@ -97,7 +77,7 @@ private fun RemindersSection(state: SettingsUiState, vm: SettingsViewModel) {
     var pickingTime by remember { mutableStateOf(false) }
     SectionCard("Reminders") {
         LabeledRow("Notification time", supporting = "On the birthday (and for advance reminders)") {
-            OutlinedButton(onClick = { pickingTime = true }) { Text(Format.time(context, state.settings.notifyMinuteOfDay)) }
+            FilledTonalButton(onClick = { pickingTime = true }) { Text(Format.time(context, state.settings.notifyMinuteOfDay)) }
         }
         DropdownSelector(
             label = "Advance reminder",
@@ -120,7 +100,7 @@ private fun RemindersSection(state: SettingsUiState, vm: SettingsViewModel) {
 private fun TemplateSection(saved: String, vm: SettingsViewModel) {
     var text by rememberSaveable(saved) { mutableStateOf(saved) }
     SectionCard("Default message template") {
-        OutlinedTextField(
+        TTextField(
             value = text,
             onValueChange = { text = it },
             minLines = 3,
@@ -156,7 +136,7 @@ private fun CountryCodeSection(saved: String, vm: SettingsViewModel) {
             "Added to numbers saved without one, so WhatsApp can find them.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        OutlinedTextField(
+        TTextField(
             value = text,
             onValueChange = { v -> text = "+" + v.filter(Char::isDigit).take(3) },
             singleLine = true,
@@ -187,7 +167,7 @@ private fun ContactsSection(state: SettingsUiState, onOpenHidden: () -> Unit) {
             fix = requestContacts,
         )
         LabeledRow("Hidden contacts", supporting = "${state.hidden.size} hidden") {
-            OutlinedButton(onClick = onOpenHidden) { Text("Manage") }
+            FilledTonalButton(onClick = onOpenHidden) { Text("Manage") }
         }
     }
 }

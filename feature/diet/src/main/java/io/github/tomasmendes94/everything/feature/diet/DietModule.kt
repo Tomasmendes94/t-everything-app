@@ -2,8 +2,6 @@ package io.github.tomasmendes94.everything.feature.diet
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.edit
@@ -35,20 +33,20 @@ import io.github.tomasmendes94.everything.feature.diet.ui.HomeTab
 import io.github.tomasmendes94.everything.feature.diet.ui.LastChange
 import io.github.tomasmendes94.everything.feature.diet.ui.MealScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.SettingsScreen
-import io.github.tomasmendes94.everything.feature.diet.ui.TodayDiet
+import io.github.tomasmendes94.everything.feature.diet.ui.TodayFigures
+import io.github.tomasmendes94.everything.feature.diet.ui.TodayMeals
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 /** What you eat, what you plan to eat, and your weight. */
 class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: CoroutineScope) : FeatureModule {
     override val id = "diet"
     override val title = "Health"
-    override val icon = Icons.Default.Favorite
 
     private val repository = DietRepository(cloud.module(id), scope)
     private val photos = MealPhotos(context.applicationContext)
@@ -95,11 +93,14 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     }
 
     @Composable
-    override fun TodayCard(nav: NavController) = TodayDiet(
+    override fun TodayTop(nav: NavController) = TodayFigures(
         repository, lastChange,
         onOpen = { nav.navigate(Routes.home(it)) },
         onOpenMeal = { nav.navigate(Routes.meal(it)) },
     )
+
+    @Composable
+    override fun TodayCard(nav: NavController) = TodayMeals(repository, lastChange, onOpenMeal = { nav.navigate(Routes.meal(it)) })
 
     override val shortcuts = listOf(Shortcut("log", "Log a meal", R.drawable.shortcut_meal, Routes.LOG))
 

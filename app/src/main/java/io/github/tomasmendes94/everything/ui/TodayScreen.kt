@@ -1,90 +1,89 @@
 package io.github.tomasmendes94.everything.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.TApp
+import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
+import io.github.tomasmendes94.everything.core.ui.SheetShape
+import io.github.tomasmendes94.everything.core.ui.TTopBar
+import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.TintedPage
 import io.github.tomasmendes94.everything.update.UpdateState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(nav: NavController, app: TApp) {
     val updater = app.updater
     val email by app.cloud.account.email.collectAsStateWithLifecycle()
     val update by updater.state.collectAsStateWithLifecycle()
     val mayInstall = rememberMayInstall(updater)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Today")
-                        Text(
-                            LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { nav.navigate("settings") { launchSingleTop = true } }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
-                },
-            )
-        },
-    ) { insets ->
-        // One column on the phone, more on the tablet.
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 320.dp),
-            modifier = Modifier.fillMaxSize().padding(insets),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (!mayInstall) {
-                item(key = "permission", span = { GridItemSpan(maxLineSpan) }) { InstallPermissionCard() }
-            }
-            if (update is UpdateState.Available || update is UpdateState.Installing) {
-                item(key = "update", span = { GridItemSpan(maxLineSpan) }) {
-                    UpdateCard(update, onInstall = updater::installInBackground)
+    val white = MaterialTheme.colorScheme.surface
+    // The sheet goes on to the bottom of the screen when there is little in it.
+    var sheetTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    TintedPage(Tint.App) {
+        BoxWithConstraints(Modifier.fillMaxSize().drawBehind { if (sheetTop < size.height) drawRect(white, Offset(0f, sheetTop + 40.dp.toPx())) }) {
+            val wide = maxWidth >= 700.dp
+            Column(Modifier.statusBarsPadding().fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                TTopBar(
+                    "Today", LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
+                    actions = {
+                        IconButton(onClick = { nav.navigate("settings") { launchSingleTop = true } }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Settings")
+                        }
+                    },
+                )
+                if (email != null) Column(Modifier.widthIn(max = FORM_WIDTH).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 18.dp)) {
+                    app.modules.forEach { it.TodayTop(nav) }
                 }
-            }
-            if (email == null) {
-                item(key = "sign-in", span = { GridItemSpan(maxLineSpan) }) { SignInCard(app.cloud.account) }
-            } else {
-                items(app.modules, key = { it.id }) { module -> ModuleCard(module, nav) }
+                Surface(Modifier.fillMaxWidth().onGloballyPositioned { sheetTop = it.positionInRoot().y }, shape = SheetShape, color = white) {
+                    Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (!mayInstall) InstallPermissionCard()
+                        if (update is UpdateState.Available || update is UpdateState.Installing) UpdateCard(update, onInstall = updater::installInBackground)
+                        if (email == null) {
+                            SignInCard(app.cloud.account)
+                        } else if (wide) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { app.modules.forEach { Column(Modifier.weight(1f)) { it.TodayCard(nav) } } }
+                        } else {
+                            app.modules.forEach { Column { it.TodayCard(nav) } }
+                        }
+                    }
+                }
             }
         }
     }
@@ -103,22 +102,6 @@ private fun UpdateCard(state: UpdateState, onInstall: () -> Unit) {
         ) {
             Text(updateText(state), modifier = Modifier.weight(1f))
             if (state is UpdateState.Available) Button(onClick = onInstall) { Text("Update now") }
-        }
-    }
-}
-
-@Composable
-private fun ModuleCard(module: FeatureModule, nav: NavController) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(module.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(module.title, style = MaterialTheme.typography.titleMedium)
-            }
-            module.TodayCard(nav)
         }
     }
 }

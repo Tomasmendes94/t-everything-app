@@ -2,7 +2,6 @@ package io.github.tomasmendes94.everything.feature.diet.ui
 
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,6 +14,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import io.github.tomasmendes94.everything.core.ui.TTextField
 
 /** A short amount. What is in it is selected when it opens, so that typing replaces it. */
 @Composable
@@ -32,7 +32,7 @@ internal fun AmountField(
     var typed by remember { mutableStateOf(TextFieldValue(value)) }
     // The value can also change from outside: other grams change the calories.
     val shown = if (typed.text == value) typed else TextFieldValue(value, TextRange(value.length))
-    OutlinedTextField(
+    TTextField(
         shown,
         {
             typed = it

@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.tomasmendes94.everything.core.ui.TTheme
+import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
 import io.github.tomasmendes94.everything.ui.SettingsScreen
 import io.github.tomasmendes94.everything.ui.TodayScreen
 import io.github.tomasmendes94.everything.update.UpdateState
@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
     private var requestedRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        lightEdgeToEdge()
         super.onCreate(savedInstanceState)
         // After a rotation the same intent is delivered again; only follow it the first time.
         if (savedInstanceState == null) requestedRoute = routeFrom(intent)

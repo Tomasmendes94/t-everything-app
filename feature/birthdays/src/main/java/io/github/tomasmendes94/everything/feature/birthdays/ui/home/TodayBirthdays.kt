@@ -1,23 +1,22 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.home
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.SectionHeader
+import io.github.tomasmendes94.everything.core.ui.Tile
+import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.core.ui.TwoLines
+import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
@@ -37,8 +36,11 @@ fun TodayBirthdays(
     onOpenAll: () -> Unit,
 ) {
     if (!isSetUp) {
-        Text("See whose birthday is next and get a reminder on the day.")
-        Button(onClick = onSetUp) { Text("Set up") }
+        SectionHeader("Birthdays")
+        Tile(Modifier.fillMaxWidth()) {
+            Text("See whose birthday is next and get a reminder on the day.")
+            Button(onClick = onSetUp) { Text("Set up") }
+        }
         return
     }
     val snapshot by repository.snapshot.collectAsStateWithLifecycle()
@@ -48,38 +50,30 @@ fun TodayBirthdays(
         .sortedWith(compareBy({ it.daysUntil(today) }, { it.name.lowercase() }))
     val next = upcoming.take(maxOf(SHOWN, upcoming.count { it.daysUntil(today) == 0 }))
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionHeader("Birthdays", "All birthdays", onOpenAll)
         when {
             snapshot == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             next.isEmpty() -> Text("No birthdays yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        next.forEach { contact ->
+        next.forEachIndexed { index, contact ->
             val occurrence = contact.nextOccurrence(today)!!
-            Row(
-                Modifier.fillMaxWidth().clickable { onOpenContact(contact.lookupKey) }.padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            GroupRow(
+                groupShape(index, next.size), onClick = { onOpenContact(contact.lookupKey) },
+                color = if (occurrence == today) Tone.Pink.soft else MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 ContactAvatar(contact.photoUri, contact.name)
-                Column(Modifier.weight(1f)) {
-                    Text(contact.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOfNotNull(
-                            Format.relativeDays(contact.daysUntil(today)!!),
-                            contact.ageTurning(occurrence.year)?.let { "turns $it" },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                TwoLines(
+                    contact.name,
+                    listOfNotNull(Format.relativeDays(contact.daysUntil(today)!!), contact.ageTurning(occurrence.year)?.let { "turns $it" }).joinToString(" · "),
+                )
                 val status = contact.statuses[occurrence.year]
                 if (status != null) {
                     StatusChip(status)
                 } else if (occurrence == today) {
-                    FilledTonalButton(onClick = { onOpenReview(contact.lookupKey, occurrence.year) }) { Text("Message") }
+                    Button(onClick = { onOpenReview(contact.lookupKey, occurrence.year) }) { Text("Message") }
                 }
             }
         }
-        TextButton(onClick = onOpenAll) { Text("All birthdays") }
     }
 }

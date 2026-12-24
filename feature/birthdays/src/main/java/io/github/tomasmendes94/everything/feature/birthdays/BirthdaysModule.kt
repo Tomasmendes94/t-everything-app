@@ -2,8 +2,6 @@ package io.github.tomasmendes94.everything.feature.birthdays
 
 import android.content.Context
 import android.net.Uri
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.core.content.edit
 import androidx.navigation.NavController
@@ -24,15 +22,14 @@ import io.github.tomasmendes94.everything.feature.birthdays.ui.onboarding.Onboar
 import io.github.tomasmendes94.everything.feature.birthdays.ui.review.ReviewScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.settings.HiddenContactsScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.settings.SettingsScreen
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
 
 /** Your contacts' birthdays, with reminders and messages you send yourself. */
 class BirthdaysModule(context: Context, cloud: Cloud, scope: CoroutineScope) : FeatureModule {
     override val id = "birthdays"
     override val title = "Birthdays"
-    override val icon = Icons.Default.Star
 
     private val repository = BirthdayRepository(ContactsReader(context), ContactsWriter(context), cloud.module(id), scope)
 

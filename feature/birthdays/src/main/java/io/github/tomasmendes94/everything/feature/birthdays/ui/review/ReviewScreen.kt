@@ -7,25 +7,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,18 +31,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.tomasmendes94.everything.core.ui.DropdownSelector
+import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TScreen
+import io.github.tomasmendes94.everything.core.ui.TTextField
+import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.domain.PhoneNormalizer
 import io.github.tomasmendes94.everything.feature.birthdays.system.MessageLauncher
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
-import io.github.tomasmendes94.everything.core.ui.DropdownSelector
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusChip
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYear: Int, onBack: () -> Unit) {
     val vm = viewModel { ReviewViewModel(lookupKey, occurrenceYear, repository) }
@@ -65,30 +59,19 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
         if (text == null && contact != null) text = vm.initialMessage(contact)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Birthday message") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    TScreen(
+        "Birthday message", Tint.Birthdays, onBack, snackbar = snackbar,
+    ) {
         val message = text
         when {
-            state.loading -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            contact == null -> Box(Modifier.padding(padding).fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            contact == null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text("This contact is not in this device's contacts.")
             }
             message == null -> Unit // text is filled in by the LaunchedEffect above on the next frame
-            else -> Column(
-                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            else -> SheetColumn {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     ContactAvatar(contact.photoUri, contact.name, size = 56.dp)
                     Column {
@@ -131,7 +114,7 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
                     )
                 }
 
-                OutlinedTextField(
+                TTextField(
                     value = message,
                     onValueChange = { text = it },
                     label = { Text("Message") },
@@ -159,7 +142,7 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
                 } else {
                     Text("WhatsApp isn't installed on this device.", color = MaterialTheme.colorScheme.error)
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = {
                         if (MessageLauncher.openSms(context, number, message)) {
                             vm.markSent()

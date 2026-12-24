@@ -1,14 +1,13 @@
 package io.github.tomasmendes94.everything.feature.diet.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -19,32 +18,23 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,7 +51,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.tomasmendes94.everything.core.ui.ChoiceChip
+import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
+import io.github.tomasmendes94.everything.core.ui.GroupRow
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.OnSoft
+import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TScreen
+import io.github.tomasmendes94.everything.core.ui.TTextField
+import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.diet.MealRef
 import io.github.tomasmendes94.everything.feature.diet.data.Coach
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
@@ -69,10 +68,7 @@ import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
 import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import io.github.tomasmendes94.everything.feature.diet.domain.suggestions
 
-private val FORM_WIDTH = 640.dp
-
 /** The way through it for a new meal: type, the keyboard's button estimates, Save. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: Coach, lastChange: LastChange, ref: MealRef, onDone: () -> Unit) {
     val vm = viewModel { MealViewModel(repository, photos, coach, lastChange, ref) }
@@ -85,27 +81,13 @@ internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: C
         vm.estimate()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(if (ref.planned) (if (ref.id == null) "Plan a meal" else "Planned meal") else (if (ref.id == null) "Log a meal" else "Logged meal"))
-                        Text(ref.date.relative(today), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                actions = {
-                    if (ref.id != null) TextButton(onClick = { vm.delete(); onDone() }) { Text("Delete") }
-                },
-            )
-        },
+    TScreen(
+        if (ref.planned) (if (ref.id == null) "Plan a meal" else "Planned meal") else (if (ref.id == null) "Log a meal" else "Logged meal"),
+        Tint.Health, onBack = onDone, subtitle = ref.date.relative(today),
+        actions = { if (ref.id != null) TextButton(onClick = { vm.delete(); onDone() }) { Text("Delete") } },
         bottomBar = { MealBar(vm, onEstimate = ::estimate, onSave = { vm.save(saved); onDone() }) },
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = FORM_WIDTH).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ) {
+        SheetColumn {
                 WhatField(vm, startHere = ref.id == null, onEstimate = ::estimate)
                 if (vm.needsEstimate && !vm.fromPhoto) {
                     val fitting = suggestions(saved, vm.name, vm.slot)
@@ -119,7 +101,7 @@ internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: C
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Slot.entries.forEach { FilterChip(selected = vm.slot == it, onClick = { vm.slot = it }, label = { Text(it.title) }) }
+                    Slot.entries.forEach { ChoiceChip(vm.slot == it, { vm.slot = it }, it.title) }
                 }
                 PhotoSection(vm)
                 if (vm.foods.isNotEmpty()) FoodList(vm)
@@ -134,7 +116,6 @@ internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: C
                 LabeledRow("Keep to use again", supporting = "It appears here the next time you log or plan a meal.") {
                     Switch(vm.keep, { vm.keep = it })
                 }
-            }
         }
     }
 }
@@ -149,7 +130,7 @@ private fun WhatField(vm: MealViewModel, startHere: Boolean, onEstimate: () -> U
         if (!started) here.requestFocus()
         started = true
     }
-    OutlinedTextField(
+    TTextField(
         vm.name, { vm.name = it }, Modifier.fillMaxWidth().focusRequester(here), enabled = !vm.estimating,
         label = { Text("What") }, maxLines = 4,
         supportingText = if (vm.needsEstimate) ({ Text("Short is fine: 200g chicken, rice, 1 egg") }) else null,
@@ -161,22 +142,21 @@ private fun WhatField(vm: MealViewModel, startHere: Boolean, onEstimate: () -> U
 /** One line per food, so that the whole estimate can be checked at a glance. A tap opens a food to correct it. */
 @Composable
 private fun FoodList(vm: MealViewModel) {
-    Column {
-        vm.foods.forEach { food ->
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        vm.foods.forEachIndexed { index, food ->
+            val shape = groupShape(index, vm.foods.size)
             if (food === vm.openFood) {
-                FoodFields(food, enabled = !vm.estimating, onClose = { vm.openFood = null }, onRemove = { vm.remove(food) })
+                Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    OnSoft { FoodFields(food, enabled = !vm.estimating, onClose = { vm.openFood = null }, onRemove = { vm.remove(food) }) }
+                }
             } else {
-                Row(
-                    Modifier.fillMaxWidth().clickable(enabled = !vm.estimating) { vm.openFood = food }.heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                GroupRow(shape, onClick = { if (!vm.estimating) vm.openFood = food }) {
                     Text(food.name.ifBlank { "Food" }, Modifier.weight(1f))
                     if (food.grams.isNotBlank()) Text("${food.grams} g", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (food.kcal.isNotBlank()) Text(kcalText(food.kcal.toInt())) else Text("No calories", color = MaterialTheme.colorScheme.error)
+                    if (food.kcal.isNotBlank()) Text(kcalText(food.kcal.toInt()), style = MaterialTheme.typography.titleMedium) else Text("No calories", color = MaterialTheme.colorScheme.error)
                     Icon(Icons.Default.Edit, contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            HorizontalDivider()
         }
         if (vm.range != null) {
             Text(
@@ -205,9 +185,9 @@ private fun FoodFields(food: FoodForm, enabled: Boolean, onClose: () -> Unit, on
         focus.clearFocus()
         onClose()
     }
-    Column(Modifier.padding(vertical = 8.dp)) {
+    Column(Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            TTextField(
                 food.name, { food.name = it }, Modifier.weight(1f).then(if (isNew) Modifier.focusRequester(start) else Modifier),
                 label = { Text("Food") }, singleLine = true, enabled = enabled,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
@@ -229,10 +209,10 @@ private fun FoodFields(food: FoodForm, enabled: Boolean, onClose: () -> Unit, on
 /** What it comes to and the next step, always in sight: above the keyboard, or at the bottom. */
 @Composable
 private fun MealBar(vm: MealViewModel, onEstimate: () -> Unit, onSave: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
         Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.widthIn(max = FORM_WIDTH).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.widthIn(max = FORM_WIDTH).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 vm.problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -240,14 +220,14 @@ private fun MealBar(vm: MealViewModel, onEstimate: () -> Unit, onSave: () -> Uni
                 val open = vm.foodsWithoutKcal
                 if (total != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Total: ${kcalText(total)}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text("Total: ${kcalText(total)}", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                         vm.range?.let { Text("${number(it.first)}–${number(it.last)}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 } else if (open.isNotEmpty()) {
                     Text("No total yet, without the calories of: ${open.joinToString { it.name.ifBlank { "a food" } }}")
                 }
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (vm.estimating) {
@@ -255,12 +235,12 @@ private fun MealBar(vm: MealViewModel, onEstimate: () -> Unit, onSave: () -> Uni
                         Text(if (vm.fromPhoto) "Looking at your photo…" else "Working it out…")
                     } else if (vm.needsEstimate) {
                         if (vm.canSave) TextButton(onClick = onSave) { Text("Save without calories") }
-                        Button(onClick = onEstimate, enabled = vm.canEstimate, modifier = Modifier.weight(1f)) { Text("Estimate calories") }
+                        Button(onClick = onEstimate, enabled = vm.canEstimate, modifier = Modifier.weight(1f).height(54.dp)) { Text("Estimate calories") }
                     } else {
                         if (vm.offersNewEstimate) {
-                            OutlinedButton(onClick = onEstimate, modifier = Modifier.weight(1f)) { Text(if (vm.hasEstimate) "Estimate again" else "Estimate calories") }
+                            FilledTonalButton(onClick = onEstimate, modifier = Modifier.weight(1f).height(54.dp)) { Text(if (vm.hasEstimate) "Estimate again" else "Estimate calories") }
                         }
-                        Button(onClick = onSave, enabled = vm.canSave, modifier = Modifier.weight(1f)) { Text("Save") }
+                        Button(onClick = onSave, enabled = vm.canSave, modifier = Modifier.weight(1f).height(54.dp)) { Text("Save") }
                     }
                 }
             }

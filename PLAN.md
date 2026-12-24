@@ -54,9 +54,9 @@ Every module implements one contract:
 interface FeatureModule {
     val id: String                       // "diet"
     val title: String
-    val icon: ImageVector
     fun NavGraphBuilder.screens(nav: NavController)
-    @Composable fun TodayCard(nav: NavController)        // its card on the home screen
+    @Composable fun TodayTop(nav: NavController)         // figures for the top of the home screen, if it has any
+    @Composable fun TodayCard(nav: NavController)        // its part of the home screen, with its own heading
     suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder>
     val remindersChanged: Flow<Unit>
     suspend fun answer(id: String, text: String): ReminderReply   // typed in the reminder itself
@@ -70,6 +70,12 @@ fun createModules(...) = listOf(BirthdaysModule(...), DietModule(...))
 
 **Adding a module** means a new `feature/` folder and one line in `Modules.kt`. Navigation, the Today screen
 and reminders pick it up from there.
+
+**The look** (2026-12-24) follows the Google Health app: a coloured top that fades into a white sheet, soft grey
+tiles, big plain numbers, one colour per kind of figure (orange eaten, amber burned, teal steps, violet weight, pink
+birthdays) and blue only for what you can tap. It is always light, also when the phone is in dark mode, and no longer takes
+its colours from the wallpaper. Screens are built from the parts in `core/ui` (`TScreen`, `Tiles`), so a new
+module gets the same look. The typeface is Google Sans Flex, under the Open Font License.
 
 Two rules keep this true:
 

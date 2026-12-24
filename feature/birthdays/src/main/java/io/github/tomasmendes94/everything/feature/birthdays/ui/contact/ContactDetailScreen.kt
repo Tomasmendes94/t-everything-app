@@ -1,5 +1,7 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.contact
 
+import android.provider.ContactsContract.CommonDataKinds.Event
+import android.provider.ContactsContract.Contacts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,11 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
@@ -21,21 +20,16 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +47,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TScreen
+import io.github.tomasmendes94.everything.core.ui.TTextField
+import io.github.tomasmendes94.everything.core.ui.TimeDialog
+import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdaySource
 import io.github.tomasmendes94.everything.feature.birthdays.data.Contact
@@ -62,16 +64,12 @@ import io.github.tomasmendes94.everything.feature.birthdays.domain.TemplateEngin
 import io.github.tomasmendes94.everything.feature.birthdays.system.ContactEditor
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
-import io.github.tomasmendes94.everything.core.ui.LabeledRow
-import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusChip
-import io.github.tomasmendes94.everything.core.ui.TimeDialog
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactDetailScreen(
     repository: BirthdayRepository,
@@ -106,43 +104,32 @@ fun ContactDetailScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(contact?.name.orEmpty()) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                actions = {
-                    if (contact != null) {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(if (contact.hidden) "Restore contact" else "Hide contact") },
-                                onClick = {
-                                    menuOpen = false
-                                    vm.setHidden(!contact.hidden)
-                                    if (!contact.hidden) onBack()
-                                },
-                            )
-                        }
-                    }
-                },
-            )
+    TScreen(
+        contact?.name.orEmpty(), Tint.Birthdays, onBack, snackbar = snackbar,
+        actions = {
+            if (contact != null) {
+                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (contact.hidden) "Restore contact" else "Hide contact") },
+                        onClick = {
+                            menuOpen = false
+                            vm.setHidden(!contact.hidden)
+                            if (!contact.hidden) onBack()
+                        },
+                    )
+                }
+            }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    ) {
         when {
-            state.loading -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            contact == null -> Box(Modifier.padding(padding).fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            contact == null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text("This contact is not in this device's contacts.")
             }
-            else -> Column(
-                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            else -> SheetColumn {
                 Header(contact, state.today, onEditInContacts = editInContacts)
                 if (contact.hidden) {
                     Text(
@@ -162,8 +149,8 @@ fun ContactDetailScreen(
 
 @Composable
 private fun Header(contact: Contact, today: LocalDate, onEditInContacts: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        ContactAvatar(contact.photoUri, contact.name, size = 72.dp)
+    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        ContactAvatar(contact.photoUri, contact.name, size = 88.dp)
         Column {
             Text(contact.name, style = MaterialTheme.typography.headlineSmall)
             val next = contact.nextOccurrence(today)
@@ -198,7 +185,7 @@ private fun BirthdaySection(contact: Contact, vm: ContactDetailViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { editing = true }) { Text("Edit") }
+                FilledTonalButton(onClick = { editing = true }) { Text("Edit") }
                 if (contact.source == BirthdaySource.APP) {
                     val phoneBirthday = contact.phoneBirthday
                     TextButton(onClick = { vm.dropOwnBirthday() }) {
@@ -229,7 +216,7 @@ private fun WishesSection(contact: Contact, today: LocalDate, vm: ContactDetailV
         focus.isBefore(today) -> "Birthday was ${ChronoUnit.DAYS.between(focus, today).let { if (it == 1L) "yesterday" else "$it days ago" }}"
         else -> "Next birthday"
     }
-    SectionCard(title) {
+    SectionCard(title, color = if (focus == today) Tone.Pink.soft.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surfaceContainer) {
         Text(Format.shortDate(focus) + (contact.ageTurning(focus.year)?.let { " · turns $it" } ?: ""))
         val status = contact.statuses[focus.year]
         if (status != null) {
@@ -240,7 +227,7 @@ private fun WishesSection(contact: Contact, today: LocalDate, vm: ContactDetailV
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onOpenReview(focus.year) }) { Text("Write message") }
-                OutlinedButton(onClick = { vm.setStatus(focus.year, WishStatus.SENT) }) { Text("Mark as sent") }
+                FilledTonalButton(onClick = { vm.setStatus(focus.year, WishStatus.SENT) }) { Text("Mark as sent") }
                 TextButton(onClick = { vm.setStatus(focus.year, WishStatus.SKIPPED) }) { Text("Skip") }
             }
         }
@@ -269,7 +256,7 @@ private fun ScheduleSection(contact: Contact, state: ContactDetailUiState, vm: C
                 Text("${Format.shortDate(next)} at ${Format.time(context, scheduled.minuteOfDay)}", style = MaterialTheme.typography.bodyLarge)
                 Text(scheduled.text, maxLines = 5, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { editing = true }) { Text("Edit") }
+                    FilledTonalButton(onClick = { editing = true }) { Text("Edit") }
                     TextButton(onClick = vm::cancelSchedule) { Text("Cancel schedule") }
                 }
             } else {
@@ -284,7 +271,7 @@ private fun ScheduleSection(contact: Contact, state: ContactDetailUiState, vm: C
             var text by rememberSaveable { mutableStateOf(scheduled?.text ?: vm.composeMessage(contact, next.year)) }
             var pickingTime by remember { mutableStateOf(false) }
 
-            OutlinedButton(onClick = { pickingTime = true }) { Text("Time: ${Format.time(context, minute)}") }
+            FilledTonalButton(onClick = { pickingTime = true }) { Text("Time: ${Format.time(context, minute)}") }
             if (next == state.today && LocalTime.now().let { it.hour * 60 + it.minute } >= minute) {
                 Text(
                     "That time has already passed today, so you'll be notified right after saving.",
@@ -292,7 +279,7 @@ private fun ScheduleSection(contact: Contact, state: ContactDetailUiState, vm: C
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            OutlinedTextField(
+            TTextField(
                 value = text,
                 onValueChange = { text = it },
                 label = { Text("Message") },
@@ -380,7 +367,7 @@ private fun TemplateSection(contact: Contact, state: ContactDetailUiState, vm: C
             })
         }
         if (useCustom) {
-            OutlinedTextField(
+            TTextField(
                 value = text,
                 onValueChange = { text = it },
                 minLines = 3,

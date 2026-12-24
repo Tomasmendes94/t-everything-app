@@ -8,12 +8,13 @@ import io.github.tomasmendes94.everything.feature.diet.data.Profile
 import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import io.github.tomasmendes94.everything.feature.diet.data.Tip
 import io.github.tomasmendes94.everything.feature.diet.data.Weight
+import java.time.LocalDate
+import kotlinx.coroutines.flow.map
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 class BalanceTest {
     private val today = LocalDate.of(2027, 1, 24)
@@ -111,5 +112,12 @@ class BalanceTest {
         assertNull(meal(today, 100).range)
         assertEquals(340..400, Eaten.of(listOf(photo, meal(today, 100))).range)
         assertEquals(Food("Rice", 75, 98, 85, 115), photo.foods[0].withGrams(75))
+    }
+
+    @Test fun `the usual burned is the average of the week before today`() {
+        fun day(back: Long, burned: Burned?) = DayBalance(today.minusDays(back), null, burned, Measured(), null)
+        assertNull(usualBurned(listOf(day(1, null), day(0, Burned(500, true)))))
+        val days = listOf(day(8, Burned(9000, true)), day(7, Burned(2000, false))) + (6L downTo 2L).map { day(it, null) } + day(1, Burned(2500, false)) + day(0, Burned(500, true))
+        assertEquals(Burned(2250, false), usualBurned(days))
     }
 }

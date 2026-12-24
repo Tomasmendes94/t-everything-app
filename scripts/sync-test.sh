@@ -65,7 +65,7 @@ prepare() {
 set_clock() { on "$1" shell "settings put global auto_time 0; cmd alarm set-time $2" > /dev/null; }
 real_clock() { on "$1" shell "cmd alarm set-time $(date +%s)000; settings put global auto_time 1" > /dev/null; }
 
-forget_cloud() { curl -s -X DELETE 'http://localhost:8080/emulator/v1/projects/demo-t/databases/(default)/documents' > /dev/null; }
+forget_cloud() { curl -s -m 15 -X DELETE 'http://localhost:8080/emulator/v1/projects/demo-t/databases/(default)/documents' > /dev/null; }
 
 test_birthdays() {
   # The birthday reminder comes at 9:00, so it has to be later than that.
@@ -200,10 +200,10 @@ tap Log a meal
 type 0=Lentil soup
 type 1=320
 tap =Save
-see 320 kcal eaten
+see [320 kcal eaten
 wait 3" "open
 tap Sign in with Google
-see 320 kcal eaten
+see [320 kcal eaten
 tap Open
 see Lentil soup"
 
@@ -246,7 +246,7 @@ wait 12
 once Grilled hake" "$home
 tap Week
 tap [Week after]
-wait 7
+wait 12
 tap Copy the week before
 see 1 item copied
 see Grilled hake
@@ -334,6 +334,7 @@ see 8,123"
 check 'the tip of the week comes by itself; read on the phone, it is gone on the tablet' "open
 see Tip of the week
 wait 6
+scroll Got it
 tap Got it
 gone Tip of the week
 wait 3" "open
@@ -345,7 +346,7 @@ check 'a weight typed in the phone'"'"'s notification is on the tablet, and the 
 shell settings put global auto_time 0
 shell cmd alarm set-time $monday
 open
-see *kcal eaten
+see Log a meal
 home
 wait 25
 shade
@@ -360,7 +361,7 @@ tap [Send]
 see Saved: 79.8 kg
 gone Time to weigh yourself
 open
-see Weight: 79.8 kg
+see 79.8 kg
 wait 3" "home
 wait 35
 $home

@@ -1,16 +1,16 @@
 package io.github.tomasmendes94.everything.feature.diet.ui
 
+import android.provider.ContactsContract.CommonDataKinds.Event
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,17 +23,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.IconBadge
+import io.github.tomasmendes94.everything.core.ui.RoundButton
+import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.core.ui.TwoLines
+import io.github.tomasmendes94.everything.feature.diet.R
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
-import kotlinx.coroutines.flow.Flow
+import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.Flow
 
 private val SHORT_DAY = DateTimeFormatter.ofPattern("EEE d MMM")
 
@@ -67,47 +75,60 @@ internal fun rememberToday(): LocalDate {
     return today
 }
 
-/** "< Today >". With [onReset], a tap on the label goes [back] to where you started. */
+internal val Slot.icon: Int get() = when (this) {
+    Slot.BREAKFAST -> R.drawable.ic_bakery_dining
+    Slot.LUNCH -> R.drawable.ic_lunch_dining
+    Slot.DINNER -> R.drawable.ic_dinner_dining
+    Slot.SNACK -> R.drawable.ic_nutrition
+}
+
+internal val Slot.tone: Tone get() = when (this) {
+    Slot.BREAKFAST -> Tone.Amber
+    Slot.LUNCH -> Tone.Teal
+    Slot.DINNER -> Tone.Indigo
+    Slot.SNACK -> Tone.Pink
+}
+
+/** The day or week you look at, and the buttons for the one before and after. With [onReset], a tap goes [back] to where you started. */
 @Composable
 internal fun Stepper(label: String, previous: String, next: String, onStep: (Long) -> Unit, back: String = "", onReset: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onStep(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = previous) }
-        Column(
-            Modifier.weight(1f).then(if (onReset != null) Modifier.clickable(onClick = onReset) else Modifier),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            if (onReset != null) Text(back, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    val soft = MaterialTheme.colorScheme.surfaceContainer
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f).then(if (onReset != null) Modifier.clickable(onClick = onReset) else Modifier)) {
+            Text(label, style = MaterialTheme.typography.headlineSmall)
+            if (onReset != null) Text(back, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
-        IconButton(onClick = { onStep(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = next) }
+        RoundButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, previous, { onStep(-1) }, soft)
+        RoundButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, next, { onStep(1) }, soft)
     }
 }
 
-/** One meal in a list. A meal that is only planned gets a separate button to change it, because a tap logs it. */
+/** One meal in a group of rows. A meal that is only planned gets a separate button to change it, because a tap logs it. */
 @Composable
-internal fun MealRow(meal: Meal, eaten: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
-    Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (eaten) {
-            Icon(Icons.Default.CheckCircle, contentDescription = "Eaten", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(meal.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(
-                    "Planned".takeIf { !eaten },
-                    kcalText(meal.kcal),
-                    meal.range?.let { "${number(it.first)}–${number(it.last)}" },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (onEdit != null) {
-            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Change ${meal.name}", Modifier.size(20.dp)) }
-        }
-    }
+internal fun MealRow(
+    meal: Meal,
+    eaten: Boolean,
+    shape: Shape,
+    onClick: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+    /** Shows which meal of the day it is, where nothing else does. */
+    badge: Boolean = false,
+    /** For a narrow column: everything under the name. */
+    compact: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+) = GroupRow(shape, onClick, color = color) {
+    if (badge) IconBadge(painterResource(meal.slot.icon), meal.slot.tone)
+    val beside = eaten && !compact && meal.kcal != null
+    TwoLines(
+        meal.name,
+        listOfNotNull(
+            meal.slot.title.takeIf { badge },
+            (if (badge) "planned" else "Planned").takeIf { !eaten } ?: "Eaten".takeIf { compact },
+            kcalText(meal.kcal).takeIf { !beside },
+            meal.range?.takeIf { !badge }?.let { "${number(it.first)}–${number(it.last)}" },
+        ).joinToString(" · ").ifEmpty { null },
+        maxLines = 2,
+    )
+    if (beside) Text(kcalText(meal.kcal), style = MaterialTheme.typography.titleMedium)
+    if (onEdit != null) IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Change ${meal.name}", Modifier.size(20.dp)) }
 }

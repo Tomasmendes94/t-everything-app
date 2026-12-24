@@ -1,18 +1,17 @@
 package io.github.tomasmendes94.everything
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderChannel
+import java.time.LocalDate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
 
 class ModulesTest {
     /** Fails to compile when the contract asks for something a feature cannot give. */
@@ -25,7 +24,6 @@ class ModulesTest {
     private object SampleModule : FeatureModule {
         override val id = "sample"
         override val title = "Sample"
-        override val icon = ImageVector.Builder("sample", 24.dp, 24.dp, 24f, 24f).build()
         override fun NavGraphBuilder.screens(nav: NavController) = composable("sample/home") {}
 
         @Composable

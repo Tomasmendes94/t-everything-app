@@ -1,18 +1,19 @@
 package io.github.tomasmendes94.everything.feature.diet.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -35,6 +37,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
+import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.SectionHeader
+import io.github.tomasmendes94.everything.core.ui.Tile
+import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.Weight
 import io.github.tomasmendes94.everything.feature.diet.domain.formatKg
@@ -44,6 +52,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import kotlinx.coroutines.flow.map
 
 private const val CHART_DAYS = 90L
 
@@ -60,24 +69,28 @@ internal fun WeightTab(repository: DietRepository, today: LocalDate, add: Boolea
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "summary") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                weights.lastOrNull()?.let {
-                    Text(formatKg(it.kg), style = MaterialTheme.typography.headlineMedium)
-                    Text(it.date.relative(today), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } ?: Text(if (weighing == null) "Loading…" else "No weights yet.")
-                Button(onClick = { editing = today }) { Text("Add weight") }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(Modifier.widthIn(max = FORM_WIDTH).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            item(key = "summary") {
+                Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Tile(Modifier.fillMaxWidth()) {
+                        weights.lastOrNull()?.let {
+                            Text(it.date.relative(today), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatKg(it.kg), style = MaterialTheme.typography.displayMedium)
+                        } ?: Text(if (weighing == null) "Loading…" else "No weights yet.")
+                        val recent = weights.filter { it.date > today.minusDays(CHART_DAYS) }
+                        if (recent.size >= 2) WeightChart(recent)
+                    }
+                    Button(onClick = { editing = today }, Modifier.fillMaxWidth().height(54.dp)) { Text("Add weight", style = MaterialTheme.typography.titleMedium) }
+                    if (weights.isNotEmpty()) SectionHeader("All weights")
+                }
             }
-        }
-        val recent = weights.filter { it.date > today.minusDays(CHART_DAYS) }
-        if (recent.size >= 2) item(key = "chart") { WeightChart(recent) }
-        items(weights.asReversed(), key = { it.date.toString() }) { weight ->
-            ListItem(
-                headlineContent = { Text(formatKg(weight.kg)) },
-                overlineContent = { Text(weight.date.relative(today)) },
-                modifier = Modifier.clickable { editing = weight.date },
-            )
+            itemsIndexed(weights.asReversed(), key = { _, weight -> weight.date.toString() }) { index, weight ->
+                GroupRow(groupShape(index, weights.size), onClick = { editing = weight.date }) {
+                    Text(weight.date.relative(today), Modifier.weight(1f))
+                    Text(formatKg(weight.kg), style = MaterialTheme.typography.titleMedium)
+                }
+            }
         }
     }
     editing?.let { start -> WeightDialog(weights, start, today, repository, onDismiss = { editing = null }) }
@@ -120,8 +133,8 @@ internal fun WeightDialog(weights: List<Weight>, start: LocalDate, today: LocalD
 /** The list under it has the same figures, so the chart only shows the course and its lowest and highest line. */
 @Composable
 private fun WeightChart(weights: List<Weight>) {
-    val line = MaterialTheme.colorScheme.primary
-    val surface = MaterialTheme.colorScheme.surface
+    val line = Tone.Violet.strong
+    val surface = MaterialTheme.colorScheme.surfaceContainer
     val grid = MaterialTheme.colorScheme.outlineVariant
     val label = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val measurer = rememberTextMeasurer()
@@ -153,10 +166,10 @@ private fun WeightChart(weights: List<Weight>) {
             moveTo(points[0].x, points[0].y)
             points.drop(1).forEach { lineTo(it.x, it.y) }
         }
-        drawPath(path, line, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(path, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         points.last().let {
-            drawCircle(surface, 6.dp.toPx(), it)
-            drawCircle(line, 4.dp.toPx(), it)
+            drawCircle(surface, 9.dp.toPx(), it)
+            drawCircle(line, 6.dp.toPx(), it)
         }
     }
 }

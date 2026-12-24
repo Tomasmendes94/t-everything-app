@@ -12,9 +12,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +26,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
+import kotlinx.coroutines.launch
 
 /** The photo of the meal, and what you want to tell the AI about it. */
 @Composable
@@ -39,7 +40,7 @@ internal fun PhotoSection(vm: MealViewModel) {
         )
     }
     if (vm.fromPhoto) {
-        OutlinedTextField(
+        TTextField(
             vm.note, { vm.note = it }, Modifier.fillMaxWidth(), enabled = !vm.estimating,
             label = { Text("Note for the AI (optional)") }, placeholder = { Text("Fried in butter") },
         )
@@ -55,7 +56,7 @@ internal fun PhotoButtons(vm: MealViewModel, photos: MealPhotos) {
 
     Column {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            FilledTonalButton(
                 enabled = !vm.estimating,
                 onClick = {
                     focus.clearFocus() // or the keyboard comes back over the photo
@@ -66,7 +67,7 @@ internal fun PhotoButtons(vm: MealViewModel, photos: MealPhotos) {
                     }
                 },
             ) { Text("Take a photo") }
-            OutlinedButton(
+            FilledTonalButton(
                 enabled = !vm.estimating,
                 onClick = {
                     focus.clearFocus()

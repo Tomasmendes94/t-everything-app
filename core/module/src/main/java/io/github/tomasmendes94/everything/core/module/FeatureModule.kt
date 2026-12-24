@@ -2,27 +2,29 @@ package io.github.tomasmendes94.everything.core.module
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** What every feature gives the app. A feature may use `core`, never another feature. */
 interface FeatureModule {
     /** Short and stable, e.g. "diet". Prefix the module's navigation routes with it. */
     val id: String
     val title: String
-    val icon: ImageVector
 
     /** Adds the module's screens to the app's navigation. */
     fun NavGraphBuilder.screens(nav: NavController)
 
-    /** Content of the module's card on the Today screen. The app draws the card, icon and title. */
+    /** The module's part of the Today screen, with its own header. */
     @Composable
     fun TodayCard(nav: NavController)
+
+    /** What belongs at the very top of the Today screen, above the white sheet: the figures of the day. */
+    @Composable
+    fun TodayTop(nav: NavController) = Unit
 
     /** What you can start straight from the home screen of the device. */
     val shortcuts: List<Shortcut> get() = emptyList()

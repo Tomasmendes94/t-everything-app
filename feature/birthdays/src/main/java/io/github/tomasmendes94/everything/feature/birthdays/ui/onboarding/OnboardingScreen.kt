@@ -1,7 +1,9 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.onboarding
 
 import android.Manifest
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,19 +11,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,13 +38,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.reminders.SystemAccess
 import io.github.tomasmendes94.everything.core.reminders.reminders
+import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.TintedPage
+import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
+import io.github.tomasmendes94.everything.feature.birthdays.R
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.contactsAllowed
-import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private enum class Step { WELCOME, CONTACTS, NOTIFICATIONS, EXACT_ALARMS, BATTERY }
@@ -82,15 +91,15 @@ fun OnboardingScreen(repository: BirthdayRepository, onDone: () -> Unit) {
     }
     val requestNotifications = rememberPermissionRequest(Manifest.permission.POST_NOTIFICATIONS) { next() }
 
-    Scaffold { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+    TintedPage(Tint.Birthdays) {
+        Column(Modifier.systemBarsPadding().fillMaxSize()) {
             LinearProgressIndicator(
                 progress = { (index + 1f) / steps.size },
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             )
             when (steps[index]) {
                 Step.WELCOME -> StepPage(
-                    icon = Icons.Default.Star,
+                    icon = ImageVector.vectorResource(R.drawable.ic_cake),
                     title = "Never miss a birthday",
                     body = "Birthdays lists your contacts' birthdays, reminds you on the day and helps you send " +
                         "a WhatsApp message.\n\nWhat you set here is saved in your own Google Cloud and shows up on your other device. The next screens ask for the " +
@@ -163,13 +172,15 @@ private fun StepPage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+        Box(Modifier.size(112.dp).background(Tone.Pink.soft, CircleShape), Alignment.Center) {
+            Icon(icon, contentDescription = null, Modifier.size(56.dp), tint = Tone.Pink.ink)
+        }
         Spacer(Modifier.height(24.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        Text(body, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Text(body, Modifier.widthIn(max = 480.dp), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(32.dp))
-        Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth()) { Text(primary) }
+        Button(onClick = onPrimary, modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().height(54.dp)) { Text(primary) }
         if (onSkip != null) {
             TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
         }

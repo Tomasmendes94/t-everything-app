@@ -1,7 +1,7 @@
 package io.github.tomasmendes94.everything.feature.diet.ui
 
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -9,8 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.feature.diet.data.Measured
 import java.time.LocalDate
 
@@ -27,7 +27,7 @@ internal fun ActivityDialog(date: LocalDate, today: LocalDate, plan: String?, on
         onDismissRequest = onDismiss,
         title = { Text("Activity, ${date.relative(today)}") },
         text = {
-            OutlinedTextField(
+            TTextField(
                 text, { text = it }, label = { Text("Plan") }, placeholder = { Text("Run 5 km") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
