@@ -1,7 +1,9 @@
 # T: The Everything App - plan
 
-Draft 6, 2026-12-23. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
+Draft 7, 2026-12-24. Phases 0 and 1 are done: phone and tablet both updated from 0.3 to
 0.4 without a PC. Phase 2, Birthdays, is out as 0.5; checking it on the phone and tablet is still to do.
+Phases 3 to 5, the Health module, are built and tested on emulators, but not released yet. What only the real
+devices can show is in the "Done when" column of section 7.
 
 ## 1. The shape of it
 
@@ -57,6 +59,7 @@ interface FeatureModule {
     @Composable fun TodayCard(nav: NavController)        // its card on the home screen
     suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder>
     val remindersChanged: Flow<Unit>
+    suspend fun answer(id: String, text: String): ReminderReply   // typed in the reminder itself
     suspend fun refresh()                                // fetch what changed outside T
 }
 
@@ -136,6 +139,14 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
 - **The weight trend is the real check.** If the balance says you are losing and the scale disagrees over
   three weeks, the calorie figures are off.
 - Photos stay on the device that took them. Only a reduced copy goes to the AI function, which does not store it.
+- **Checking the estimates.** T keeps the AI's own total next to your corrected one. Weigh a meal, correct the
+  grams and turn on "I weighed the food"; the Health settings then compare the two over your weighed meals.
+
+**In the app** the module is called Health, with four tabs: Day, Week, Balance and Weight.
+
+**Data.** Everything is under `modules/diet` in Firestore. What grows with time (meals, weights, days) is read by
+date range, because Google charges per document read. Planned meals and the meal eaten from them share one ID, so
+logging or copying twice, even on two devices that are offline, never gives a meal twice.
 
 ### Google Fit, not Google Feed - and really Health Connect
 
@@ -150,6 +161,9 @@ The replacement is **Health Connect**, Android's on-device store for health data
 - Its data stays on the device. So the phone reads it and saves a daily summary to Firestore, and the tablet
   shows that.
 
+Health Connect only totals steps and exercise from apps on its priority list. An app gets on it when you give it
+access on Health Connect's own screen.
+
 If no source supplies calories burned, T estimates them from your height, age, sex, weight and steps, and
 labels the figure as an estimate.
 
@@ -162,27 +176,28 @@ POST /ai/meal-estimate   photo + note     -> foods, grams, kcal, range
 POST /ai/weekly-tip      14-day summary   -> one tip
 ```
 
-The function maps each task to a provider and model in its settings:
+The function maps each task to a provider and model. The defaults are in `backend/ai/tasks.mjs`, and the setting
+`T_MODELS` on the service replaces them:
 
-```yaml
-meal-estimate: { provider: vertex, model: gemini-helium, thinking: LOW }
-weekly-tip:    { provider: vertex, model: gemini-helium, thinking: LOW }
+```json
+{"meal-estimate": {"provider": "vertex", "model": "gemini-helium", "thinking": "LOW"}}
 ```
 
 There is one adapter per provider: Vertex now, OpenRouter when you want it. Switching changes that setting and
-needs no app update. The answer format is fixed and checked in the function, so the app sees the same thing
+needs no app update. The function runs on Cloud Run in Madrid, one instance at most (`backend/ai/README.md`). The answer format is fixed and checked in the function, so the app sees the same thing
 from any model. The function accepts calls only from your Google account; otherwise anyone who found the
 address could spend your money.
 
 ### Cost
 
-Assumes 5 photos a day, and per photo 1,120 image tokens [4], 600 prompt tokens and 1,000 output tokens. The
-last two are my assumptions, to be measured in phase 4.
+Assumes 5 photos a day. Measured on 2026-12-23 with one real meal photo, sent twice: about 1,560 input tokens, 350
+output tokens and up to 500 thinking tokens, which are billed as output; the answer took 4 to 7 s. A weekly tip
+took 1,264 input and 864 output tokens, so about $0.01 a week.
 
 | Model on Vertex | Per 1M tokens, in / out | Per photo | Per month |
 |---|---|---|---|
-| Gemini Helium | $1.50 / $7.50 | about $0.010 | about $1.50 |
-| Gemini 3.5 Flash-Lite | $0.30 / $2.50 | about $0.003 | about $0.45 |
+| Gemini Helium | $1.50 / $7.50 | about $0.009 | about $1.30 |
+| Gemini 3.5 Flash-Lite | $0.30 / $2.50 | about $0.003, if it uses as many tokens | about $0.40 |
 
 At this volume Firebase and the function should fit in their free allowances. The function requires the
 pay-as-you-go plan (a billing account).
@@ -266,6 +281,8 @@ Decided on 2026-12-23:
 Still open:
 
 1. **Which app the watch records to.** That app has to share its data with Health Connect.
+2. **How far "fitness" goes.** Built now: one planned activity per day, and steps, exercise minutes and calories
+   from Health Connect. Workouts with exercises, sets and weights are not in the plan.
 
 ## Sources
 

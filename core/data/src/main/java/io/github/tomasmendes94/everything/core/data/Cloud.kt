@@ -2,6 +2,7 @@ package io.github.tomasmendes94.everything.core.data
 
 import android.content.Context
 import android.util.Log
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldPath
@@ -9,6 +10,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.tasks.await
+import java.time.LocalDate
 
 /** T's data in your Google Cloud. Firestore keeps a copy on the device and syncs it by itself. */
 class Cloud(context: Context) {
@@ -28,11 +31,17 @@ class Cloud(context: Context) {
     private val db = FirebaseFirestore.getInstance()
     val account = Account(FirebaseAuth.getInstance())
 
+    /** Of the Google Cloud project. It is part of the address of T's cloud function. */
+    val projectNumber: String get() = checkNotNull(FirebaseApp.getInstance().options.gcmSenderId)
+
     /** A module's own part of the database: `modules/<id>` and the collections under it. */
     fun module(id: String) = ModuleStore(db, account, db.document("modules/$id"))
 }
 
 typealias Fields = Map<String, Any?>
+
+/** A stretch of days, both included. */
+data class Days(val from: LocalDate, val to: LocalDate)
 
 class ModuleStore internal constructor(
     private val db: FirebaseFirestore,
@@ -46,9 +55,13 @@ class ModuleStore internal constructor(
         }
     }
 
-    /** Every document of [collection] by ID, live. Null while signed out. */
-    fun documents(collection: String): Flow<Map<String, Fields>?> = whileSignedIn { emit, fail ->
-        root.collection(collection).addSnapshotListener { snapshot, error ->
+    /**
+     * Every document of [collection] by ID, live. Null while signed out. With [days], only the documents
+     * whose field `date` (such as "2027-01-04") is in it: use that for anything that grows every day,
+     * because Google counts every document that is read.
+     */
+    fun documents(collection: String, days: Days? = null): Flow<Map<String, Fields>?> = whileSignedIn { emit, fail ->
+        query(collection, days).addSnapshotListener { snapshot, error ->
             if (error != null) fail(error) else emit(snapshot?.documents.orEmpty().associate { it.id to it.data.orEmpty() })
         }
     }
@@ -62,16 +75,26 @@ class ModuleStore internal constructor(
      */
     fun save(collection: String, id: String, fields: Map<List<String>, Any?>) = root.collection(collection).document(id).save(fields)
 
-    /** Sends and fetches what is waiting. Suspends for as long as there is no connection. */
-    suspend fun sync(vararg collections: String) {
+    /** Works without a connection too, like [save]. */
+    fun delete(collection: String, id: String) {
+        root.collection(collection).document(id).delete()
+            .addOnFailureListener { Log.w(TAG, "The cloud refused a change", it) }
+    }
+
+    /** Sends and fetches what is waiting. Suspends for as long as there is no connection. [days] as in [documents]. */
+    suspend fun sync(vararg collections: String, days: Days? = null) {
         if (account.email.value == null) return
         try {
             root.get(Source.SERVER).await()
-            collections.forEach { root.collection(it).get(Source.SERVER).await() }
+            collections.forEach { query(it, days).get(Source.SERVER).await() }
             db.waitForPendingWrites().await()
         } catch (e: FirebaseFirestoreException) {
             Log.i(TAG, "Not synced: ${e.code}")
         }
+    }
+
+    private fun query(collection: String, days: Days?): Query = root.collection(collection).let {
+        if (days == null) it else it.whereGreaterThanOrEqualTo("date", days.from.toString()).whereLessThanOrEqualTo("date", days.to.toString())
     }
 
     private fun DocumentReference.save(fields: Map<List<String>, Any?>) {

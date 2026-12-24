@@ -34,6 +34,9 @@ interface FeatureModule {
      * the background, and before a reminder is shown. It may be cut short after a few seconds.
      */
     suspend fun refresh() = Unit
+
+    /** You typed [text] in the notification of the reminder [id], which has a [Reminder.input]. */
+    suspend fun answer(id: String, text: String): ReminderReply = ReminderReply("Open T for this.", accepted = false)
 }
 
 /** One notification a module wants shown. [id] is unique and stable within the module. */
@@ -50,7 +53,14 @@ data class Reminder(
     /** Label of a button that also opens [route]. */
     val action: String? = null,
     val pictureUri: String? = null,
+    /** Lets you type the answer in the notification; it goes to [FeatureModule.answer]. */
+    val input: ReminderInput? = null,
 )
+
+data class ReminderInput(val button: String, val hint: String)
+
+/** What the notification says after you typed in it. If it was not [accepted], you can type again. */
+data class ReminderReply(val text: String, val accepted: Boolean)
 
 /** A kind of reminder whose sound you can change in Android's settings. */
 data class ReminderChannel(

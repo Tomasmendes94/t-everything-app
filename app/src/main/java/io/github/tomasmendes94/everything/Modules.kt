@@ -1,12 +1,15 @@
 package io.github.tomasmendes94.everything
 
 import android.content.Context
+import io.github.tomasmendes94.everything.core.ai.Ai
 import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.feature.birthdays.BirthdaysModule
+import io.github.tomasmendes94.everything.feature.diet.DietModule
 import kotlinx.coroutines.CoroutineScope
 
 /** The only place that lists modules. Today, navigation and reminders pick them up from here. */
 fun createModules(context: Context, cloud: Cloud, scope: CoroutineScope): List<FeatureModule> = listOf(
+    DietModule(context, cloud, Ai(cloud), scope),
     BirthdaysModule(context, cloud, scope),
 )

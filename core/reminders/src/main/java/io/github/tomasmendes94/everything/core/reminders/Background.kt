@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -15,16 +16,19 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /** goAsync() tells Android the receiver still works after onReceive returns. It allows about 10 s. */
-private fun BroadcastReceiver.refreshReminders(context: Context) {
+private fun BroadcastReceiver.inBackground(work: suspend () -> Unit) {
     val pending = goAsync()
     CoroutineScope(Dispatchers.Default).launch {
         try {
-            context.reminders.refreshAndSync(patienceMillis = 4_000)
+            work()
         } finally {
             pending.finish()
         }
     }
 }
+
+private fun BroadcastReceiver.refreshReminders(context: Context) =
+    inBackground { context.reminders.refreshAndSync(patienceMillis = 4_000) }
 
 /** Target of the single exact alarm. Not exported: only our own PendingIntent can trigger it. */
 class AlarmReceiver : BroadcastReceiver() {
@@ -52,6 +56,15 @@ class SystemEventsReceiver : BroadcastReceiver() {
 class DismissReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) =
         NotificationManagerCompat.from(context).cancel(intent.getStringExtra(Notifier.TAG), 0)
+}
+
+/** Gets what you typed in a reminder's notification. */
+class AnswerReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra(Notifier.TAG) ?: return
+        val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(Notifier.INPUT)?.toString() ?: return
+        inBackground { context.reminders.answer(id, text) }
+    }
 }
 
 /**

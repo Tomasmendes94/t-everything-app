@@ -81,11 +81,13 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:ai"))
     implementation(project(":core:data"))
     implementation(project(":core:module"))
     implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
     implementation(project(":feature:birthdays"))
+    implementation(project(":feature:diet"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -100,4 +102,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.uiautomator)
+    androidTestImplementation(libs.androidx.health.connect)
 }

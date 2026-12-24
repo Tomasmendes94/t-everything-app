@@ -3,7 +3,9 @@
 # Uses the debug app and the Firebase emulators, never real data.
 #
 # Before it: `npm run emulators` in firebase/, a phone emulator on port 5554, any other one on 5556, and
-# `./gradlew assembleDebug assembleDebugAndroidTest`. It replaces all contacts on those two emulators.
+# `./gradlew assembleDebug assembleDebugAndroidTest`; for diet also `npm run dev` in backend/ai. It replaces all contacts on those two emulators.
+#
+# `scripts/sync-test.sh` tests every module; `scripts/sync-test.sh diet` only that one.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
@@ -11,7 +13,7 @@ ADB="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}/platform-tools/adb"
 APP=io.github.tomasmendes94.everything.debug
 OUT=build/sync-test
 phone=5554 tablet=5556
-failed=0
+failed=0 checks=0
 
 on() { local port=$1; shift; "$ADB" -s "emulator-$port" "$@"; }
 
@@ -21,16 +23,21 @@ play() {
   log=$(on "$port" shell am instrument -w -e steps "$(base64 -w0)" $APP.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
   grep -q 'OK (1 test)' <<< "$log" && return
   grep -E 'Step failed|Caused by|Process crashed' <<< "$log" | sort -u | sed "s/^/  emulator-$port: /"
-  mkdir -p $OUT && on "$port" exec-out cat "/sdcard/Android/data/$APP/files/failed.png" > "$OUT/$port-failed.png"
+  mkdir -p $OUT && on "$port" exec-out cat "/sdcard/Android/data/$APP/files/failed.png" > "$OUT/$checks-$port-failed.png"
   return 1
 }
 
 # check <what> <phone steps> <tablet steps>: both at the same time
 check() {
+  checks=$((checks + 1))
   play $phone <<< "$2" & local a=$!
   play $tablet <<< "$3" & local b=$!
   local ok=0; wait $a || ok=1; wait $b || ok=1
-  if [ $ok = 0 ]; then echo "PASS  $1"; else echo "FAIL  $1"; failed=1; fi
+  if [ $ok = 0 ]; then echo "PASS  $checks. $1"; else
+    echo "FAIL  $checks. $1"; failed=1
+    # The steps may have stopped while a device was offline.
+    for port in $phone $tablet; do on $port shell cmd connectivity airplane-mode disable; done
+  fi
 }
 
 # contact <port> <account type> <Google's ID> <first name> <last name> <birthday> <number>
@@ -54,10 +61,17 @@ prepare() {
     content delete --uri 'content://com.android.contacts/raw_contacts?caller_is_syncadapter=true'" > /dev/null 2>&1
 }
 
-setup() {
+# set_clock <port> <milliseconds>, and back to the real time
+set_clock() { on "$1" shell "settings put global auto_time 0; cmd alarm set-time $2" > /dev/null; }
+real_clock() { on "$1" shell "cmd alarm set-time $(date +%s)000; settings put global auto_time 1" > /dev/null; }
+
+forget_cloud() { curl -s -X DELETE 'http://localhost:8080/emulator/v1/projects/demo-t/databases/(default)/documents' > /dev/null; }
+
+test_birthdays() {
+  # The birthday reminder comes at 9:00, so it has to be later than that.
+  set_clock $phone $(( $(date -u -d 'today 10:00' +%s) * 1000 ))
   local today; today=$(on $phone shell date +%m-%d | tr -d '\r')
-  curl -s -X DELETE 'http://localhost:8080/emulator/v1/projects/demo-t/databases/(default)/documents' > /dev/null
-  on $tablet shell 'wm size 1600x2560; wm density 320'
+  forget_cloud
   (
     prepare $phone
     contact $phone com.google a1 Ana Costa "1990-$today" 912345678
@@ -74,10 +88,8 @@ setup() {
     contact $tablet com.google a1 Ana Costa "1990-$today" 912345678
   ) &
   wait
-}
 
-setup
-start='open
+local start='open
 tap Sign in with Google
 tap Set up
 tap Get started'
@@ -86,7 +98,7 @@ tap Not now
 see Upcoming (2)" "$start
 see Upcoming (2)"
 
-all='open
+local all='open
 tap All birthdays'
 check 'tablet marks a birthday as sent: the phone shows it, and its reminder goes away' "open
 shade
@@ -171,6 +183,179 @@ wait 12" "$all
 tap [Settings]
 see Off
 see 3 days before"
+  real_clock $phone
+}
 
+test_diet() {
+  forget_cloud
+  prepare $phone & prepare $tablet & wait
+  local today; today=$(on $phone shell date '+%a_%-d_%b' | tr -d '\r' | tr _ ' ')
+  local monday=$(( $(date -u -d 'next monday 07:59:40' +%s) * 1000 ))
+
+local home='open
+tap Open'
+check 'phone logs a meal: the tablet shows it' "open
+tap Sign in with Google
+tap Log a meal
+type 0=Lentil soup
+type 1=320
+tap =Save
+see 320 kcal eaten
+wait 3" "open
+tap Sign in with Google
+see 320 kcal eaten
+tap Open
+see Lentil soup"
+
+check 'tablet plans a meal from its foods: the phone logs it as eaten, and the tablet sees that' "$home
+see Grilled hake
+see Planned · 355 kcal
+tap Grilled hake
+see 675 kcal
+wait 4" "$home
+tap Week
+tap [Plan Dinner, $today]
+type 0=Grilled hake
+tap Enter each food separately
+type 1=Hake
+type 2=200
+type 3=160
+tap Add a food
+type 4=Rice
+type 5=150
+type 6=195
+see Total: 355 kcal
+tap =Save
+see Grilled hake
+tap Day
+see 675 kcal"
+
+check 'copying the week before on both devices, one of them offline, gives each meal once' "$home
+tap Week
+tap [Week after]
+wait 3
+shell cmd connectivity airplane-mode enable
+wait 2
+tap Copy the week before
+see 1 item copied
+scroll Grilled hake
+see Grilled hake
+wait 12
+shell cmd connectivity airplane-mode disable
+wait 12
+once Grilled hake" "$home
+tap Week
+tap [Week after]
+wait 7
+tap Copy the week before
+see 1 item copied
+see Grilled hake
+wait 20
+once Grilled hake"
+
+check 'a weight from the phone is on the tablet, which deletes it again' "$home
+tap =Weight
+tap Add weight
+type 0=80,4
+tap =Save
+see *80.4 kg
+gone *80.4 kg" "$home
+tap =Weight
+see *80.4 kg
+wait 4
+tap Add weight
+tap =Delete
+gone *80.4 kg
+wait 3"
+
+check 'an activity planned on the tablet is on the phone' "$home
+scroll Planned: Run 5 km
+see Planned: Run 5 km" "$home
+tap [Plan activity]
+type 0=Run 5 km
+tap =Save
+see Planned: Run 5 km
+wait 3"
+
+  # A screenshot is as good as a photo: the AI here gives a made-up answer.
+  on $phone shell 'mkdir -p /sdcard/Pictures; rm -f /sdcard/Pictures/meal*.png; screencap -p /sdcard/Pictures/meal$(date +%s).png; content call --uri content://media --method scan_volume --arg external_primary' > /dev/null
+check 'a meal from a photo: the phone corrects the estimate, and the tablet shows the result' "$home
+tap [Add to Breakfast]
+tap Choose a photo
+tap [Photo taken
+type 1=with butter
+tap Estimate calories
+see Estimate again
+type 3=75
+scroll Total: 447 kcal
+see Total: 447 kcal
+scroll =Save
+tap =Save
+see Grilled chicken with rice
+wait 3" "open
+wait 20
+tap Open
+see Grilled chicken with rice
+see 447 kcal"
+
+  # Health Connect is part of Android from version 14 on, so only the phone has it here, as in real life.
+  # Access is given on its own screen, because it leaves out the steps of an app that got access through adb.
+check 'steps from Health Connect on the phone are on the tablet' "shell am start -a android.health.connect.action.MANAGE_HEALTH_PERMISSIONS --es android.intent.extra.PACKAGE_NAME $APP
+maybe =Get started
+tap Allow all
+wait 2
+health steps=8123 minutes=35
+open
+wait 3
+tap Open
+tap Balance
+see 8,123
+wait 3" "open
+wait 25
+tap Open
+tap Balance
+see 8,123"
+
+  node scripts/seed-diet.mjs
+check 'the tip of the week comes by itself; read on the phone, it is gone on the tablet' "open
+see Tip of the week
+wait 6
+tap Got it
+gone Tip of the week
+wait 3" "open
+see Tip of the week
+gone Tip of the week"
+
+# At 7:59 on a Monday, with the clock set by hand: the reminder has to come at 8:00.
+check 'a weight typed in the phone'"'"'s notification is on the tablet, and the reminder goes away' "home
+shell settings put global auto_time 0
+shell cmd alarm set-time $monday
+open
+see *kcal eaten
+home
+wait 25
+shade
+see Time to weigh yourself
+tap Enter weight
+type 0=a lot
+tap [Send]
+see *is not a weight
+tap Enter weight
+type 0=79,8
+tap [Send]
+see Saved: 79.8 kg
+gone Time to weigh yourself
+open
+see Weight: 79.8 kg
+wait 3" "home
+wait 35
+$home
+tap =Weight
+see *79.8 kg"
+  real_clock $phone
+}
+
+on $tablet shell 'wm size 1600x2560; wm density 320'
+for module in ${@:-birthdays diet}; do "test_$module"; done
 on $tablet shell 'wm size reset; wm density reset'
 exit $failed

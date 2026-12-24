@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Firebase emulators on the PC speak plain HTTP. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For tests, which play the part of a step counter and a watch. The real T only reads. -->
+    <uses-permission android:name="android.permission.health.WRITE_STEPS" />
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+
+    <!-- The Firebase emulators on the PC speak plain HTTP. -->
     <application android:usesCleartextTraffic="true" />
 </manifest>

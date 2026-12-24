@@ -3,6 +3,10 @@ package io.github.tomasmendes94.everything
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Base64
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -10,11 +14,13 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Plays the steps it is given, like a person using T. scripts/sync-test.sh runs it on two emulators
@@ -43,40 +49,65 @@ class PlaySteps {
 
     private fun play(verb: String, what: String) {
         when (verb) {
-            "open" -> app.startActivity(
-                app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK),
-            )
+            "open" -> {
+                device.executeShellCommand("cmd statusbar collapse")
+                app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
             "tap" -> press(what) { it.click() }
+            "maybe" -> if (waitUntil(4_000) { device.hasObject(selector(what)) }) press(what) { it.click() } // a screen that comes only once
             "hold" -> press(what) { it.click(1_000) }
             "see" -> find(what)
             "gone" -> check(waitUntil(PATIENCE) { !device.hasObject(selector(what)) }) { "Still there" }
+            "once" -> check(waitUntil(5_000) { device.findObjects(selector(what)).size == 1 }) { "Not there exactly once" }
             "never" -> check(!waitUntil(4_000) { device.hasObject(selector(what)) }) { "Appeared" }
             "scroll" -> repeat(8) {
                 if (!device.hasObject(selector(what))) device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.6f)
             }
-            "type" -> device.wait(Until.findObjects(By.clazz("android.widget.EditText")), PATIENCE)[what.substringBefore("=").toInt()].text = what.substringAfter("=")
+            "type" -> retrying {
+                val field = what.substringBefore("=").toInt()
+                var fields = emptyList<UiObject2>()
+                waitUntil(PATIENCE) { device.findObjects(By.clazz("android.widget.EditText")).also { fields = it }.size > field }
+                fields[field].text = what.substringAfter("=")
+            }
             "back" -> device.pressBack()
             "home" -> device.pressHome()
             "shade" -> device.openNotification()
             "wait" -> Thread.sleep(what.toLong() * 1_000)
             "shell" -> device.executeShellCommand(what)
+            "health" -> writeHealth(what.split(" ").associate { it.substringBefore("=") to it.substringAfter("=").toLong() })
             "shot" -> screenshot(what)
             else -> error("Unknown step")
         }
         device.waitForIdle(500)
     }
 
+    /** `health steps=8000 minutes=35`: what a step counter and a watch would have saved yesterday. */
+    private fun writeHealth(values: Map<String, Long>) = runBlocking {
+        val zone = ZoneId.systemDefault()
+        val start = LocalDate.now().minusDays(1).atTime(10, 0).atZone(zone).toInstant()
+        val end = start.plusSeconds(60 * values.getValue("minutes"))
+        val offset = zone.rules.getOffset(start)
+        HealthConnectClient.getOrCreate(app).insertRecords(
+            listOf(
+                StepsRecord(start, offset, end, offset, values.getValue("steps"), Metadata.manualEntry()),
+                ExerciseSessionRecord(start, offset, end, offset, Metadata.manualEntry(), ExerciseSessionRecord.EXERCISE_TYPE_RUNNING),
+            ),
+        )
+    }
+
     /** Again when the screen was redrawn just after the text was found, as in a list that is still filling. */
-    private fun press(what: String, press: (UiObject2) -> Unit) {
+    private fun retrying(action: () -> Unit) {
         repeat(5) {
             try {
-                return press(find(what))
+                return action()
             } catch (_: StaleObjectException) {
                 device.waitForIdle(1_000)
             }
         }
-        press(find(what))
+        action()
     }
+
+    private fun press(what: String, press: (UiObject2) -> Unit) = retrying { press(find(what)) }
 
     private fun find(what: String): UiObject2 {
         var found: UiObject2? = null
@@ -98,10 +129,10 @@ class PlaySteps {
         }
     }
 
-    /** `Hel` finds a text that starts with it, `*ello` one that contains it, `=Hello` only exactly that, `[Back]` an icon. */
+    /** `Hel` finds a text that starts with it, `*ello` one that contains it, `=Hello` only exactly that, `[Back]` an icon, `[Photo` one whose description starts with it. */
     private fun selector(what: String) = when (what.first()) {
         '=' -> By.text(what.drop(1))
-        '[' -> By.desc(what.trim('[', ']'))
+        '[' -> if (what.endsWith("]")) By.desc(what.trim('[', ']')) else By.descStartsWith(what.drop(1))
         '*' -> By.textContains(what.drop(1))
         else -> By.textStartsWith(what)
     }

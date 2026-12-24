@@ -38,5 +38,9 @@
         <receiver
             android:name=".DismissReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".AnswerReceiver"
+            android:exported="false" />
     </application>
 </manifest>

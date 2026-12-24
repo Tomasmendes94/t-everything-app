@@ -1,12 +1,14 @@
 package io.github.tomasmendes94.everything.core.data
 
 import android.content.Context
+import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
+import java.io.IOException
 
 /** The Google account whose data T shows. You sign in once per device; after that it works offline too. */
 class Account internal constructor(private val auth: FirebaseAuth) {
@@ -31,6 +33,13 @@ class Account internal constructor(private val auth: FirebaseAuth) {
     }
 
     fun signOut() = auth.signOut()
+
+    /** Proves to T's cloud function who is asking. Null while signed out. Needs a connection about once an hour. */
+    suspend fun idToken(): String? = try {
+        auth.currentUser?.getIdToken(false)?.await()?.token
+    } catch (e: FirebaseException) {
+        throw IOException("Could not renew the sign-in", e)
+    }
 
     internal fun onRefused() {
         _refused.value = true

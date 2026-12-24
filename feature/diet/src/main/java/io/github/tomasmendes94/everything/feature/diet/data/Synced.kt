@@ -1,0 +1,182 @@
+package io.github.tomasmendes94.everything.feature.diet.data
+
+import io.github.tomasmendes94.everything.core.data.Fields
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
+
+// What is synced, and how it is written in Firestore:
+//   modules/diet               the settings
+//   modules/diet/meals/<id>    a meal you ate. One logged from the plan has the ID of the planned meal.
+//   modules/diet/planned/<id>  a meal you plan to eat
+//   modules/diet/saved/<id>    a meal you keep to use again
+//   modules/diet/weights/<day> your weight on that day, e.g. "2027-01-04"
+//   modules/diet/days/<day>    the activity you planned, and what Health Connect measured on the phone
+//   modules/diet/tips/<day>    the tip of that week
+
+enum class Slot(val title: String) { BREAKFAST("Breakfast"), LUNCH("Lunch"), DINNER("Dinner"), SNACK("Snacks") }
+
+data class Food(
+    val name: String,
+    val grams: Int? = null,
+    val kcal: Int? = null,
+    /** How far off [kcal] can be, when it comes from a photo. */
+    val low: Int? = null,
+    val high: Int? = null,
+) {
+    /** The same food in another amount: the calories go along. */
+    fun withGrams(newGrams: Int?): Food {
+        if (newGrams == null || grams == null || grams == 0) return copy(grams = newGrams)
+        fun Int.scaled() = Math.round(toDouble() * newGrams / grams).toInt()
+        return copy(grams = newGrams, kcal = kcal?.scaled(), low = low?.scaled(), high = high?.scaled())
+    }
+
+    fun fields(): Fields =
+        mapOf("name" to name, "grams" to grams, "kcal" to kcal, "low" to low, "high" to high).filterValues { it != null }
+
+    companion object {
+        fun from(fields: Map<*, *>): Food? = (fields["name"] as? String)?.let { name ->
+            Food(
+                name, fields["grams"].amount(), fields["kcal"].amount(),
+                fields["low"].amount(), fields["high"].amount(),
+            )
+        }
+    }
+}
+
+/** A meal you ate, planned or saved. */
+data class Meal(
+    val id: String,
+    val date: LocalDate,
+    val slot: Slot,
+    val name: String,
+    /** The calories you gave for the whole meal. Not used when it has [foods]. */
+    val ownKcal: Int? = null,
+    val foods: List<Food> = emptyList(),
+    /** The total the AI first gave, before you corrected anything. */
+    val estimate: Int? = null,
+    /** You put the foods on a scale, so this meal shows how good [estimate] was. */
+    val weighed: Boolean = false,
+    /** When it was entered, in milliseconds. Only for the order on screen. */
+    val added: Long = 0,
+) {
+    /** Null when the calories of the meal, or of one of its foods, are not known. */
+    val kcal: Int?
+        get() = if (foods.isEmpty()) ownKcal else foods.map { it.kcal }.takeIf { null !in it }?.sumOf { it ?: 0 }
+
+    /** Null unless a part of it is an estimate. */
+    val range: IntRange?
+        get() = kcal?.takeIf { foods.any { it.low != null || it.high != null } }
+            ?.let { foods.sumOf { it.low ?: it.kcal ?: 0 }..foods.sumOf { it.high ?: it.kcal ?: 0 } }
+
+    fun fields(): Fields = mapOf(
+        "date" to date.toString(),
+        "slot" to slot.name,
+        "name" to name,
+        "kcal" to ownKcal.takeIf { foods.isEmpty() },
+        "foods" to foods.takeIf { it.isNotEmpty() }?.map { it.fields() },
+        "estimate" to estimate,
+        "weighed" to true.takeIf { weighed },
+        "added" to added,
+    )
+
+    companion object {
+        /** Null for what is not a complete meal, such as the rest of one that the other device deleted. */
+        fun from(id: String, fields: Fields): Meal? {
+            return Meal(
+                id = id,
+                date = fields["date"].date() ?: return null,
+                slot = Slot.entries.firstOrNull { it.name == fields["slot"] } ?: return null,
+                name = fields["name"] as? String ?: return null,
+                ownKcal = fields["kcal"].amount(),
+                foods = (fields["foods"] as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.let(Food::from) },
+                estimate = fields["estimate"].amount(),
+                weighed = fields["weighed"] == true,
+                added = (fields["added"] as? Number)?.toLong() ?: 0,
+            )
+        }
+    }
+}
+
+data class Weight(val date: LocalDate, val kg: Double) {
+    companion object {
+        fun from(fields: Fields): Weight? {
+            return Weight(fields["date"].date() ?: return null, (fields["kg"] as? Number)?.toDouble() ?: return null)
+        }
+    }
+}
+
+/** What Health Connect knows about one day. Null for what no app measured. */
+data class Measured(val steps: Int? = null, val exerciseMinutes: Int? = null, val activeKcal: Int? = null, val totalKcal: Int? = null) {
+    fun fields(): Fields = mapOf(STEPS to steps, "exerciseMinutes" to exerciseMinutes, "activeKcal" to activeKcal, "totalKcal" to totalKcal)
+
+    companion object {
+        private const val STEPS = "steps"
+
+        fun from(fields: Fields) =
+            Measured(fields[STEPS].amount(), fields["exerciseMinutes"].amount(), fields["activeKcal"].amount(), fields["totalKcal"].amount())
+    }
+}
+
+data class ActivityDay(val date: LocalDate, val plan: String?, val measured: Measured) {
+    companion object {
+        const val PLAN = "plan"
+
+        fun from(fields: Fields): ActivityDay? =
+            fields["date"].date()?.let { ActivityDay(it, fields[PLAN] as? String, Measured.from(fields)) }
+    }
+}
+
+data class Tip(val date: LocalDate, val text: String, val dismissed: Boolean) {
+    companion object {
+        fun from(fields: Fields): Tip? {
+            return Tip(fields["date"].date() ?: return null, fields["text"] as? String ?: return null, fields["dismissed"] == true)
+        }
+    }
+}
+
+/** Only used to estimate what you burn. */
+data class Profile(val heightCm: Int? = null, val birthYear: Int? = null, val male: Boolean? = null)
+
+data class DietSettings(
+    val weightDays: Set<DayOfWeek> = setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+    val weightMinuteOfDay: Int = 8 * 60,
+    val profile: Profile = Profile(),
+) {
+    val weightTime: LocalTime get() = LocalTime.of(weightMinuteOfDay / 60, weightMinuteOfDay % 60)
+
+    companion object {
+        const val WEIGHT_DAYS = "weightDays"
+        const val WEIGHT_MINUTE = "weightMinute"
+        const val HEIGHT = "heightCm"
+        const val BIRTH_YEAR = "birthYear"
+        const val MALE = "male"
+
+        fun from(fields: Fields): DietSettings {
+            val defaults = DietSettings()
+            return DietSettings(
+                weightDays = (fields[WEIGHT_DAYS] as? List<*>)
+                    ?.mapNotNullTo(HashSet()) { day -> day.int()?.takeIf { it in 1..7 }?.let(DayOfWeek::of) }
+                    ?: defaults.weightDays,
+                weightMinuteOfDay = fields[WEIGHT_MINUTE].int()?.takeIf { it in 0 until 24 * 60 } ?: defaults.weightMinuteOfDay,
+                profile = Profile(
+                    fields[HEIGHT].int()?.takeIf { it in 100..250 },
+                    fields[BIRTH_YEAR].int()?.takeIf { it in 1900..2100 },
+                    fields[MALE] as? Boolean,
+                ),
+            )
+        }
+    }
+}
+
+/** Firestore returns every whole number as a Long. */
+internal fun Any?.int(): Int? = (this as? Number)?.toInt()
+
+private fun Any?.amount(): Int? = int()?.takeIf { it >= 0 }
+
+private fun Any?.date(): LocalDate? = try {
+    (this as? String)?.let(LocalDate::parse)
+} catch (_: DateTimeParseException) {
+    null
+}

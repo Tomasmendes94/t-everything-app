@@ -4,8 +4,12 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.content.edit
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.module.ReminderReply
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -100,10 +104,7 @@ class Reminders(
             }
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
-            // Back far enough for reminders that can still be shown late, ahead far enough for the next one.
-            val planned = modules.flatMap { module ->
-                module.reminders(today.minusDays(CATCH_UP_DAYS), today.plusYears(1)).map { it.copy(id = "${module.id}|${it.id}") }
-            }
+            val planned = modules.flatMap { planned(it, today) }
             notifier.createChannels(planned.map { it.channel }.distinct())
             // Marked as sent, rescheduled or hidden since, maybe on the other device.
             notifier.cancelExcept(planned.mapTo(HashSet()) { it.id })
@@ -116,6 +117,29 @@ class Reminders(
             if (due.isNotEmpty()) forgetShownBefore(today.minusDays(2 * CATCH_UP_DAYS))
             armAlarm(nextAlarm(planned, now))
         }
+    }
+
+    /** Back far enough for reminders that can still be shown late, ahead far enough for the next one. */
+    private suspend fun planned(module: FeatureModule, today: LocalDate): List<Reminder> =
+        module.reminders(today.minusDays(CATCH_UP_DAYS), today.plusYears(1)).map { it.copy(id = "${module.id}|${it.id}") }
+
+    /** Hands what you typed in the notification [id] to its module, and shows the module's reply there. */
+    internal suspend fun answer(id: String, text: String) {
+        val module = modules.firstOrNull { id.startsWith("${it.id}|") } ?: return
+        mutex.withLock {
+            // Asked before the answer is saved, because after it the reminder no longer applies.
+            val reminder = planned(module, LocalDate.now()).firstOrNull { it.id == id }
+            val reply = try {
+                module.answer(id.substringAfter('|'), text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Reminders", "Answer not saved", e)
+                ReminderReply("That was not saved. Open T and try it there.", accepted = false)
+            }
+            if (reminder != null) notifier.show(reminder, reply) else notifier.cancel(id)
+        }
+        refreshAndSync(patienceMillis = 4_000) // sends it
     }
 
     /** The screen a tapped reminder asks for, if [intent] comes from one. */
