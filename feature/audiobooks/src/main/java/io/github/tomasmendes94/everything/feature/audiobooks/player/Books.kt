@@ -2,6 +2,7 @@ package io.github.tomasmendes94.everything.feature.audiobooks.player
 
 import io.github.tomasmendes94.everything.feature.audiobooks.library.Audiobook
 import io.github.tomasmendes94.everything.feature.audiobooks.library.Chapter
+import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,6 +37,21 @@ fun List<Audiobook>.inOrder(progress: Map<String, BookProgress>, current: String
         .thenByDescending { progress[it.id]?.playedAt ?: 0L }
         .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title },
 )
+
+/** The books that have every word of [query] in the title, the author, or the names of the files and their folders. */
+fun List<Audiobook>.matching(query: String): List<Audiobook> {
+    val words = plain(query).split(' ').filter { it.isNotEmpty() }
+    if (words.isEmpty()) return this
+    return filter { book ->
+        val text = plain((listOfNotNull(book.title, book.author) + book.files.map { it.path.substringBeforeLast('.') }).joinToString(" "))
+        words.all { it in text }
+    }
+}
+
+private val marks = Regex("\\p{M}+")
+
+/** Without capitals and accents: "eca" finds "Eça". */
+private fun plain(text: String) = marks.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
 
 /** The book you played last and did not finish. */
 fun List<Audiobook>.lastPlayed(progress: Map<String, BookProgress>): Audiobook? =

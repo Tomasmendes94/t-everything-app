@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -32,16 +36,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.ui.IconBadge
 import io.github.tomasmendes94.everything.core.ui.TScreen
+import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
@@ -71,6 +78,7 @@ fun BooksScreen(
         player.forgetProblem()
     }
     val ready = found as? LibraryState.Ready
+    var query by rememberSaveable { mutableStateOf("") }
 
     TScreen(
         "Audiobooks", Tint.Audiobooks, onBack,
@@ -78,6 +86,7 @@ fun BooksScreen(
         actions = { if (ready != null) BooksMenu(onOrganise, onChooseFolder, onRescan = { scope.launch { library.rescan() } }) },
         snackbar = snackbar,
         bottomBar = { state.book?.let { MiniPlayer(player, state, it, all?.get(it.id) ?: BookProgress(), onOpen = { onOpen(it.id) }) } },
+        header = if (ready?.books.isNullOrEmpty()) null else ({ SearchField(query) { query = it } }),
     ) {
         val progress = all
         when (val library = found) {
@@ -92,11 +101,23 @@ fun BooksScreen(
             is LibraryState.Ready -> when {
                 library.books.isEmpty() && library.scanning -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(24.dp))
                 library.books.isEmpty() -> Explain("No audiobooks here", "T found no audio files in “${library.folder}”.", "Choose another folder", onChooseFolder)
-                progress != null -> BookGrid(library.books, progress, state, player, onOpen)
+                progress != null -> BookGrid(library.books, query, progress, state, player, onOpen)
             }
         }
     }
 }
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) = TTextField(
+    query, onChange, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    placeholder = { Text("Search audiobooks") },
+    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+    trailingIcon = {
+        if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
+    },
+    singleLine = true,
+    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+)
 
 @Composable
 private fun BooksMenu(onOrganise: () -> Unit, onChooseFolder: () -> Unit, onRescan: () -> Unit) {
@@ -125,15 +146,24 @@ private fun Explain(title: String, body: String, action: String, onAction: () ->
 }
 
 @Composable
-private fun BookGrid(books: List<Audiobook>, progress: Map<String, BookProgress>, state: PlayerState, player: Player, onOpen: (String) -> Unit) {
+private fun BookGrid(
+    books: List<Audiobook>, query: String, progress: Map<String, BookProgress>, state: PlayerState, player: Player, onOpen: (String) -> Unit,
+) {
     val current = (state.book ?: books.lastPlayed(progress))?.id
     // Only again when you start another book, not every second that one plays.
     val order = remember(books, current, progress.mapValues { it.value.finished }) { books.inOrder(progress, current) }
+    val shown = remember(order, query) { order.matching(query) }
+    if (shown.isEmpty()) {
+        Text("No audiobooks match your search.", Modifier.fillMaxWidth().padding(24.dp), MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        return
+    }
+    // From the top for every other search, but where you were when you come back from a book.
+    val scroll = rememberSaveable(query, saver = LazyGridState.Saver) { LazyGridState() }
     LazyVerticalGrid(
-        GridCells.Adaptive(330.dp), contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 24.dp),
+        GridCells.Adaptive(330.dp), state = scroll, contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 24.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(order, key = { it.id }, span = { GridItemSpan(if (it.id == current) maxLineSpan else 1) }) { book ->
+        items(shown, key = { it.id }, span = { GridItemSpan(if (it.id == current) maxLineSpan else 1) }) { book ->
             val playing = state.playing && state.book?.id == book.id
             BookTile(book, progress[book.id] ?: BookProgress(), big = book.id == current, playing, onToggle = { player.toggle(book.id) }, onOpen = { onOpen(book.id) })
         }

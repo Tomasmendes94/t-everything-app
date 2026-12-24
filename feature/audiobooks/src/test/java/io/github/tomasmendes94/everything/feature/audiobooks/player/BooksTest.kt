@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.feature.audiobooks.player
 
+import io.github.tomasmendes94.everything.feature.audiobooks.library.AudioFile
 import io.github.tomasmendes94.everything.feature.audiobooks.library.Chapter
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -38,6 +39,18 @@ class BooksTest {
         assertEquals(listOf("current", "recent", "old", "New a", "new b", "done"), books.inOrder(progress, "current").map { it.id })
         assertEquals("recent", books.lastPlayed(progress)?.id)
         assertNull(books.lastPlayed(emptyMap()))
+    }
+
+    @Test
+    fun searchLooksAtTitleAuthorAndFileNames() {
+        fun of(title: String, author: String?, path: String) = book(title).copy(author = author, files = listOf(AudioFile(path, "", 1, 1)))
+        val books = listOf(of("Os Maias", "Eça de Queirós", "a.mp3"), of("Bobiverse", "Dennis E. Taylor", "Bobiverse/All These Worlds.m4b"), of("Hilldiggers", null, "b.mp3"))
+        fun find(query: String) = books.matching(query).map { it.title }
+        assertEquals(listOf("Os Maias"), find(" queiros MAIAS "))
+        assertEquals(listOf("Bobiverse"), find("these worlds"))
+        assertEquals(listOf("Hilldiggers"), find("dig"))
+        assertEquals("the kind of file says nothing", emptyList<String>(), find("mp3"))
+        assertEquals(books, books.matching("  "))
     }
 
     @Test
