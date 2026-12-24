@@ -33,9 +33,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
 
-/** Take or choose a photo, add a note, and let the AI fill in the foods. */
+/** Lets the AI fill in the foods, from what you typed or from a photo. A planned meal has no photo. */
 @Composable
-internal fun PhotoSection(vm: MealViewModel, photos: MealPhotos) {
+internal fun EstimateSection(vm: MealViewModel, photos: MealPhotos, withPhoto: Boolean) {
     var noCamera by remember { mutableStateOf(false) }
     val camera = rememberLauncherForActivityResult(TakePicture()) { taken -> if (taken) vm.usePhoto(photos.cameraFile) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> uri?.let(vm::usePhoto) }
@@ -47,7 +47,8 @@ internal fun PhotoSection(vm: MealViewModel, photos: MealPhotos) {
                 modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(12.dp)),
             )
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!vm.fromPhoto && vm.offersEstimate) EstimateButton(vm, "Working it out…")
+        if (withPhoto) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 enabled = !vm.estimating,
                 onClick = {
@@ -63,20 +64,25 @@ internal fun PhotoSection(vm: MealViewModel, photos: MealPhotos) {
                 onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
             ) { Text("Choose a photo") }
         }
-        if (vm.canEstimate || vm.estimating) {
+        if (vm.fromPhoto) {
             OutlinedTextField(
                 vm.note, { vm.note = it }, Modifier.fillMaxWidth(), enabled = !vm.estimating,
                 label = { Text("Note for the AI (optional)") }, placeholder = { Text("Fried in butter") },
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = vm::estimate, enabled = vm.canEstimate) { Text(if (vm.hasEstimate) "Estimate again" else "Estimate calories") }
-                if (vm.estimating) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                    Text("Looking at your photo…")
-                }
-            }
+            EstimateButton(vm, "Looking at your photo…")
         }
         val problem = vm.problem ?: "This device has no camera app.".takeIf { noCamera }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun EstimateButton(vm: MealViewModel, busy: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = vm::estimate, enabled = vm.canEstimate) { Text(if (vm.hasEstimate) "Estimate again" else "Estimate calories") }
+        if (vm.estimating) {
+            CircularProgressIndicator(Modifier.size(24.dp))
+            Text(busy)
+        }
     }
 }

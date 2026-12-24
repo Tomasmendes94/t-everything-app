@@ -51,6 +51,14 @@ test('the owner gets an estimate, and the note reaches the model', async () => {
   assert.match(asked.prompt, /fried in butter/);
 });
 
+test('a typed meal goes to the model without a photo', async () => {
+  answer = meal;
+  const { status, body } = await post('/ai/meal-estimate', { typed: '150g arroz, 1 "ovo"' }, await token());
+  assert.deepEqual([status, body], [200, meal]);
+  assert.equal(asked.image, undefined);
+  assert.ok(asked.prompt.includes('"150g arroz, 1 \\"ovo\\""'));
+});
+
 test('nobody else gets in, and no model is asked', async () => {
   const unsigned = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${(await token()).split('.')[1]}.`;
   const refused = {
@@ -72,7 +80,7 @@ test('nobody else gets in, and no model is asked', async () => {
 });
 
 test('bad requests are refused before a model is asked', async () => {
-  for (const body of ['not json', {}, { photo: 5 }, { photo: 'data:image/jpeg;base64,AAAA' }]) {
+  for (const body of ['not json', {}, { typed: ' ' }, { typed: 5 }, { photo: 5 }, { photo: 5, typed: 'rice' }, { photo: 'data:image/jpeg;base64,AAAA' }]) {
     assert.equal((await post('/ai/meal-estimate', body, await token())).status, 400);
     assert.equal(asked, undefined);
   }

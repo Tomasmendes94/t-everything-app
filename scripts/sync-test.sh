@@ -298,6 +298,24 @@ tap Open
 see Grilled chicken with rice
 see 447 kcal"
 
+check 'a meal typed in shorthand: the phone estimates it, and the tablet shows the result' "$home
+tap [Add to Snacks]
+type 0=150g chicken, rice, olive oil
+tap Estimate calories
+see Estimate again
+scroll Total: 572 kcal
+see Total: 572 kcal
+scroll =Save
+tap =Save
+scroll 150g chicken
+see 150g chicken, rice, olive oil
+wait 3" "open
+wait 20
+tap Open
+scroll 150g chicken
+see 150g chicken, rice, olive oil
+see *572 kcal"
+
   # Health Connect is part of Android from version 14 on, so only the phone has it here, as in real life.
   # Access is given on its own screen, because it leaves out the steps of an app that got access through adb.
 check 'steps from Health Connect on the phone are on the tablet' "shell am start -a android.health.connect.action.MANAGE_HEALTH_PERMISSIONS --es android.intent.extra.PACKAGE_NAME $APP

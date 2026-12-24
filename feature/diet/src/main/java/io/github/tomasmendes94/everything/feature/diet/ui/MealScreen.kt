@@ -77,10 +77,11 @@ internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: C
                 "Meal", vm.slot, Slot.entries, display = { it.title }, onSelect = { vm.slot = it }, modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                vm.name, { vm.name = it }, Modifier.fillMaxWidth(), label = { Text("What") }, singleLine = true,
+                vm.name, { vm.name = it }, Modifier.fillMaxWidth(), label = { Text("What") }, maxLines = 4,
+                supportingText = { Text("Short is fine: 200g chicken, rice, 1 egg") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            if (!ref.planned) PhotoSection(vm, photos)
+            EstimateSection(vm, photos, withPhoto = !ref.planned)
             val suggestions = saved.filter { it.name.contains(vm.name.trim(), ignoreCase = true) && it.name != vm.name }.take(SUGGESTIONS)
             if (suggestions.isNotEmpty()) {
                 Text("Saved meals", style = MaterialTheme.typography.labelLarge)
@@ -96,9 +97,10 @@ internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: C
                 vm.foods.forEach { food -> FoodRow(food, onRemove = { vm.foods.remove(food) }) }
                 Text("Total: ${kcalText(vm.total)}", style = MaterialTheme.typography.titleMedium)
                 vm.range?.let {
-                    Text("${rangeText(it)}. A photo does not show hidden oil or how deep the plate is, so correct what you know.", style = MaterialTheme.typography.bodySmall)
+                    val why = if (vm.hasPhotoEstimate) "A photo does not show hidden oil or how deep the plate is" else "Amounts you left out are a guess"
+                    Text("${rangeText(it)}. $why, so correct what you know.", style = MaterialTheme.typography.bodySmall)
                 }
-                if (vm.hasEstimate) {
+                if (vm.hasPhotoEstimate) {
                     LabeledRow("I weighed the food", supporting = "Correct the grams first. T uses this meal to check the estimates.") {
                         Switch(vm.weighed, { vm.weighed = it })
                     }

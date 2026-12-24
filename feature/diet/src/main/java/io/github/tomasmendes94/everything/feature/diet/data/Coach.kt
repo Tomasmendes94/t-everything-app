@@ -26,4 +26,8 @@ class Coach(private val ai: Ai) {
     suspend fun estimateMeal(jpeg: ByteArray, note: String): MealEstimate = MealEstimate.from(
         ai.ask("meal-estimate", JSONObject().put("photo", Base64.getEncoder().encodeToString(jpeg)).put("note", note.trim())),
     )
+
+    /** [typed] can be shorthand: "200g frango, arroz, 1 ovo". */
+    suspend fun estimateMeal(typed: String): MealEstimate =
+        MealEstimate.from(ai.ask("meal-estimate", JSONObject().put("typed", typed.trim())))
 }

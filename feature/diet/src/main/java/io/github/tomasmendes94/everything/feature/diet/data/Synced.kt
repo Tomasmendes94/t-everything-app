@@ -21,7 +21,7 @@ data class Food(
     val name: String,
     val grams: Int? = null,
     val kcal: Int? = null,
-    /** How far off [kcal] can be, when it comes from a photo. */
+    /** How far off [kcal] can be, when the AI estimated it. */
     val low: Int? = null,
     val high: Int? = null,
 ) {
@@ -54,7 +54,7 @@ data class Meal(
     /** The calories you gave for the whole meal. Not used when it has [foods]. */
     val ownKcal: Int? = null,
     val foods: List<Food> = emptyList(),
-    /** The total the AI first gave, before you corrected anything. */
+    /** The total the AI first gave for a photo, before you corrected anything. */
     val estimate: Int? = null,
     /** You put the foods on a scale, so this meal shows how good [estimate] was. */
     val weighed: Boolean = false,

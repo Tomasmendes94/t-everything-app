@@ -76,15 +76,21 @@ internal class MealViewModel(
     /** Photos stay on the device that took them, so a meal from the other device has none here. */
     var photo by mutableStateOf<Bitmap?>(null)
         private set
-    private var photoJpeg: ByteArray? = null
+    private var photoJpeg by mutableStateOf<ByteArray?>(null)
     var note by mutableStateOf("")
     var estimating by mutableStateOf(false)
         private set
     var problem by mutableStateOf<String?>(null)
         private set
-    val canEstimate: Boolean get() = photoJpeg != null && !estimating
+    val fromPhoto: Boolean get() = photoJpeg != null
+
+    /** The foods are the AI's, so it may replace them. Ones you typed yourself it leaves alone. */
+    private var foodsFromAi by mutableStateOf(false)
+    val offersEstimate: Boolean get() = fromPhoto || foods.isEmpty() || foodsFromAi
+    val canEstimate: Boolean get() = !estimating && (fromPhoto || name.isNotBlank())
     private var estimate by mutableStateOf<Int?>(null)
-    val hasEstimate: Boolean get() = estimate != null
+    val hasPhotoEstimate: Boolean get() = estimate != null
+    val hasEstimate: Boolean get() = hasPhotoEstimate || foodsFromAi
 
     val total: Int? get() = toMeal().kcal
     val range: IntRange? get() = toMeal().range
@@ -110,6 +116,7 @@ internal class MealViewModel(
         kcal = meal.ownKcal?.toString().orEmpty()
         foods.clear()
         foods += meal.foods.map(::FoodForm)
+        foodsFromAi = meal.foods.any { it.low != null }
     }
 
     fun usePhoto(source: Uri) = viewModelScope.launch {
@@ -123,22 +130,24 @@ internal class MealViewModel(
         }
     }
 
-    /** Fills in what the AI sees. You correct it and then save. */
+    /** Fills in the foods the AI sees in the photo, or reads in what you typed. You correct it and then save. */
     fun estimate() {
-        val jpeg = photoJpeg ?: return
+        val jpeg = photoJpeg
         viewModelScope.launch {
             estimating = true
             problem = null
             try {
-                val answer = coach.estimateMeal(jpeg, note)
+                val answer = if (jpeg != null) coach.estimateMeal(jpeg, note) else coach.estimateMeal(name)
                 if (answer.foods.isEmpty()) {
-                    problem = "The AI sees no food in this photo."
+                    problem = if (jpeg != null) "The AI sees no food in this photo." else "The AI finds no food in what you typed."
                 } else {
                     if (name.isBlank()) name = answer.name
                     kcal = ""
                     foods.clear()
                     foods += answer.foods.map(::FoodForm)
-                    estimate = answer.foods.sumOf { it.kcal ?: 0 }
+                    foodsFromAi = true
+                    // Only photos are checked against the meals you weigh.
+                    estimate = if (jpeg != null) answer.foods.sumOf { it.kcal ?: 0 } else null
                 }
             } catch (e: AiException) {
                 problem = e.message
@@ -180,7 +189,7 @@ internal class MealViewModel(
             id = ref.id ?: newId,
             date = ref.date,
             slot = slot,
-            name = name.trim().ifEmpty { foods.joinToString { it.name } }.ifEmpty { slot.title },
+            name = name.trim().replace(Regex("\\s*\\n\\s*"), ", ").ifEmpty { foods.joinToString { it.name } }.ifEmpty { slot.title },
             ownKcal = kcal.toIntOrNull(),
             foods = foods,
             estimate = estimate,

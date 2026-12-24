@@ -128,6 +128,7 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
 | Feature | How it works |
 |---|---|
 | Weekly planner | A 7-day grid with breakfast, lunch, dinner and snacks. Copy last week, reuse saved meals, tap a planned meal to log it as eaten. |
+| Typed calories | Type a meal the short way ("200g frango, arroz, 1 ovo"), in Portuguese or English, and the AI returns the same list as for a photo. It assumes a normal portion where you give no amount, with a wider range. Works for planned meals too. |
 | Photo calories | Take a photo, add an optional note ("fried in butter"). The AI returns each food with grams, kcal and a low-high range. You correct it, then save. |
 | Activity | Plan an activity per day; actual steps, exercise and calories come from Health Connect. |
 | Balance | Calories eaten against calories burned, per day and as a 7-day average. |
@@ -140,7 +141,8 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
   three weeks, the calorie figures are off.
 - Photos stay on the device that took them. Only a reduced copy goes to the AI function, which does not store it.
 - **Checking the estimates.** T keeps the AI's own total next to your corrected one. Weigh a meal, correct the
-  grams and turn on "I weighed the food"; the Health settings then compare the two over your weighed meals.
+  grams and turn on "I weighed the food"; the Health settings then compare the two over your weighed meals. This is for
+  photos only.
 
 **In the app** the module is called Health, with four tabs: Day, Week, Balance and Weight.
 
@@ -172,8 +174,8 @@ labels the figure as an estimate.
 The app asks for a **task**, never a model:
 
 ```
-POST /ai/meal-estimate   photo + note     -> foods, grams, kcal, range
-POST /ai/weekly-tip      14-day summary   -> one tip
+POST /ai/meal-estimate   photo + note, or a typed meal -> foods, grams, kcal, range
+POST /ai/weekly-tip      14-day summary                -> one tip
 ```
 
 The function maps each task to a provider and model. The defaults are in `backend/ai/tasks.mjs`, and the setting
@@ -192,7 +194,8 @@ address could spend your money.
 
 Assumes 5 photos a day. Measured on 2026-12-23 with one real meal photo, sent twice: about 1,560 input tokens, 350
 output tokens and up to 500 thinking tokens, which are billed as output; the answer took 4 to 7 s. A weekly tip
-took 1,264 input and 864 output tokens, so about $0.01 a week.
+took 1,264 input and 864 output tokens, so about $0.01 a week. A typed meal (ten tried on 2026-12-24) took about 620 input and
+150 output tokens, so about $0.002, and 2 to 4 s.
 
 | Model on Vertex | Per 1M tokens, in / out | Per photo | Per month |
 |---|---|---|---|
