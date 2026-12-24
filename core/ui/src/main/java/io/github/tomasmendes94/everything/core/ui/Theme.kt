@@ -39,6 +39,8 @@ object Tint {
     val App = Color(0xFFE3E7FF)
     val Health = Color(0xFFD3F3EA)
     val Birthdays = Color(0xFFFFE3EC)
+    val Audiobooks = Color(0xFFFFEBD2)
+    val Books = Color(0xFFE9E1FF)
 }
 
 private val Page = Color(0xFFF2F3FB)

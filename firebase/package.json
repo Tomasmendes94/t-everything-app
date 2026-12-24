@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "emulators": "firebase emulators:start --project demo-t",
-    "test": "firebase emulators:exec --project demo-t --only firestore \"node --test\""
+    "test": "firebase emulators:exec --project demo-t --only firestore,storage \"node --test\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

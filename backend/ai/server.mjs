@@ -28,7 +28,7 @@ export function aiServer({ isOwner, providers, models = defaultModels, timeout =
       model, thinking, schema, maxOutputTokens, ...input, signal: AbortSignal.timeout(timeout),
     });
     log(JSON.stringify({ task, model, ms: Date.now() - started, in: usage?.promptTokenCount, out: usage?.candidatesTokenCount, thought: usage?.thoughtsTokenCount }));
-    return [200, check(answer)];
+    return [200, check(answer, input)];
   }
 
   return createServer(async (request, response) => {

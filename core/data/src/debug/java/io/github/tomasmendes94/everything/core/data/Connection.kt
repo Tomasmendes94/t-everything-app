@@ -11,7 +11,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 internal fun connect(context: Context) {
     val pc = "10.0.2.2" // the PC, as seen from an Android emulator
-    val options = FirebaseOptions.Builder().setProjectId("demo-t").setApplicationId("1:1:android:1").setApiKey("demo").build()
+    val options = FirebaseOptions.Builder().setProjectId("demo-t").setApplicationId("1:1:android:1").setApiKey("demo")
+        .setStorageBucket("demo-t.firebasestorage.app").build()
     FirebaseApp.initializeApp(context, options)
     FirebaseAuth.getInstance().useEmulator(pc, 9099)
     FirebaseFirestore.getInstance().useEmulator(pc, 8080)

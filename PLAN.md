@@ -45,6 +45,8 @@ T/
   core/ui/             theme and shared components
   feature/birthdays/
   feature/diet/
+  feature/audiobooks/  the player and the organiser, section 9
+  feature/books/       the shelf and the reader, section 9
   backend/ai/          the cloud function
 ```
 
@@ -278,6 +280,8 @@ and declares the right permission [7]. Android can still ask, so T also handles 
 | 3. Diet basics | Planner, manual meal log, weight reminders | A meal logged on the phone appears on the tablet |
 | 4. Photo calories | AI function and photo screen | 10 meals you weighed are compared with the estimates |
 | 5. Activity and tips | Health Connect, balance, weekly tip | T's steps match the source app for a week |
+| 6. Audiobooks | Player for a folder on the phone | You switch between three books for a week and each resumes in the right place |
+| 7. Books | EPUB and PDF reader, files and page synced | A page read on the phone opens at the same passage on the tablet, and the other way round |
 
 Updates come before features because every later phase ships through them.
 
@@ -306,6 +310,41 @@ Still open:
    from Health Connect. Workouts with exercises, sets and weights are not in the plan.
 3. **A bottom bar** with Today, Health and Birthdays, as in Google Health. It saves going back to Today, but takes
    space on every screen. To decide after some days with 0.9.
+
+## 9. Books and audiobooks (built 2026-12-24, not released)
+
+Two modules.
+
+### Audiobooks
+
+Local only for now: the files and the progress stay on the phone.
+
+- **Finding the books.** You choose the audiobook folder once. A subfolder with audio files is one book, its files
+  in name order (2 before 10); a loose file is one book. Titles, authors, chapters and covers come from the files' own
+  tags and from pictures in the folder.
+- **Organising the folder.** On request, the AI gets the names, lengths and tags of the files (never the audio) and proposes
+  Author/Title folders. You check and change the proposal, and only then does T move files. It never deletes or replaces
+  one, and "Undo" puts all of them back. Loose parts that become one book keep their places, and get them back on an undo.
+- **Every book has its own position.** It is saved every few seconds while playing, and on every pause, jump and
+  change of book.
+- **A jump by mistake.** After any jump, "Back to 3:12:40" returns to where you were. An undone jump leaves no trace
+  in the position.
+- **What you really heard.** T records each uninterrupted stretch, from play to the next pause or jump, as a start
+  and an end in the book's own time. So ten minutes of the book count as ten minutes at any speed. The book's
+  bar shows the heard parts and the gaps, and a list of stretches lets you go back to the end of any of them.
+- **The rest:** speed per book, sleep timer, chapters, and controls on the lock screen and headphones. Playback uses Media3.
+
+### Books
+
+- **Reader:** Readium (BSD licence) for EPUB, Android's own PdfRenderer for PDF, both without copy protection. Readium stays
+  at 3.3.0: 3.4.0 needs a newer Android Gradle plugin, and its PDF part needs packages from outside Maven Central.
+  No shop and no recommendations.
+- **Files** go to Cloud Storage in T's own project, closed to everyone but the owner like Firestore. Each device
+  keeps a copy of the books you open, so they can be read offline.
+- **Position** is a place in the text, not a page number, because the number of pages depends on the screen and the
+  letter size. It is synced through Firestore. The newest place opens. T asks only when both
+  devices read on without knowing about each other, such as offline.
+- **Play Books** stays separate: T does not exchange its reading position with it. A book moves over once, as a file.
 
 ## Sources
 

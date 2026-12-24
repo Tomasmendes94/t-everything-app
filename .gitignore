@@ -20,4 +20,5 @@ token*.json
 *service-account*.json
 google-services.json
 /private/
+/.orchestrate/
 HANDOVER.md

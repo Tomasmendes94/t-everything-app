@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
@@ -43,6 +44,15 @@ typealias Fields = Map<String, Any?>
 /** A stretch of days, both included. */
 data class Days(val from: LocalDate, val to: LocalDate)
 
+/** The documents of a collection by ID, and how far to trust that one of them is gone. */
+class Answer(
+    val documents: Map<String, Fields>,
+    /** False for what this device remembers, which can be old or empty. */
+    val fromServer: Boolean,
+    /** Documents with a change from this device that the server has not accepted yet. */
+    val unsent: Set<String>,
+)
+
 class ModuleStore internal constructor(
     private val db: FirebaseFirestore,
     private val account: Account,
@@ -63,6 +73,23 @@ class ModuleStore internal constructor(
     fun documents(collection: String, days: Days? = null): Flow<Map<String, Fields>?> = whileSignedIn { emit, fail ->
         query(collection, days).addSnapshotListener { snapshot, error ->
             if (error != null) fail(error) else emit(snapshot?.documents.orEmpty().associate { it.id to it.data.orEmpty() })
+        }
+    }
+
+    /** [documents], for a caller that throws something away when a document is gone. */
+    fun answers(collection: String): Flow<Answer?> = whileSignedIn { emit, fail ->
+        root.collection(collection).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+            if (error != null) {
+                fail(error)
+            } else if (snapshot != null) {
+                emit(
+                    Answer(
+                        documents = snapshot.documents.associate { it.id to it.data.orEmpty() },
+                        fromServer = !snapshot.metadata.isFromCache,
+                        unsent = snapshot.documents.filter { it.metadata.hasPendingWrites() }.mapTo(HashSet()) { it.id },
+                    ),
+                )
+            }
         }
     }
 

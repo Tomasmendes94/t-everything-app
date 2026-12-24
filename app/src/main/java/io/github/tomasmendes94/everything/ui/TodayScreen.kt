@@ -78,7 +78,12 @@ fun TodayScreen(nav: NavController, app: TApp) {
                         if (email == null) {
                             SignInCard(app.cloud.account)
                         } else if (wide) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { app.modules.forEach { Column(Modifier.weight(1f)) { it.TodayCard(nav) } } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                // Two columns, filled left to right: the first module and the third on the left.
+                                app.modules.withIndex().groupBy({ it.index % 2 }, { it.value }).values.forEach { column ->
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) { column.forEach { Column { it.TodayCard(nav) } } }
+                                }
+                            }
                         } else {
                             app.modules.forEach { Column { it.TodayCard(nav) } }
                         }

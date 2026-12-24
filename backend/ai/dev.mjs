@@ -19,11 +19,27 @@ const madeUp = {
   },
 };
 
+/** Made-up books for the files that were sent: one per folder, or per file name up to its first number. */
+function madeUpBooks(files) {
+  const books = new Map();
+  for (const { id, path } of [...files].sort((a, b) => a.path.localeCompare(b.path, 'en', { numeric: true }))) {
+    const folders = path.split('/');
+    const name = folders.pop().replace(/\.\w+$/, '');
+    const title = folders.at(-1) ?? (name.split(/\d/)[0].replace(/[\s_.(-]+$/, '') || name);
+    const key = folders.join('/') || title;
+    if (!books.has(key)) books.set(key, { author: folders.at(-2) ?? null, title, files: [] });
+    books.get(key).files.push(id);
+  }
+  return { books: [...books.values()] };
+}
+
 aiServer({
   isOwner: async (jwt) => decodeJwt(jwt).email === 'owner@example.com',
   providers: {
     vertex: project && token
       ? vertex({ project, accessToken: async () => token })
-      : async ({ schema }) => ({ answer: Object.entries(madeUp).find(([field]) => field in schema.properties)[1] }),
+      : async ({ schema, files }) => ({
+          answer: files ? madeUpBooks(files) : Object.entries(madeUp).find(([field]) => field in schema.properties)[1],
+        }),
   },
 }).listen(8787, '127.0.0.1', () => console.log(`http://localhost:8787, ${project && token ? 'with the real AI' : 'with made-up answers'}`));

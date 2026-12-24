@@ -1,0 +1,7 @@
+<resources>
+    <item type="id" name="book_navigator" />
+    <style name="BookReaderTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

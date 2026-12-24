@@ -68,6 +68,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Readium, the book reader, does not build without it.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
@@ -83,16 +85,21 @@ kotlin {
 dependencies {
     implementation(project(":core:ai"))
     implementation(project(":core:data"))
+    implementation(project(":core:files"))
     implementation(project(":core:module"))
     implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
+    implementation(project(":feature:audiobooks"))
     implementation(project(":feature:birthdays"))
+    implementation(project(":feature:books"))
     implementation(project(":feature:diet"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work.runtime.ktx)
+
+    coreLibraryDesugaring(libs.desugar)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
