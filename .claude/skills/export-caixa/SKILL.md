@@ -6,7 +6,8 @@ description: Get the movements of the Caixa Geral de Depósitos (CGD) account as
 # Export from Caixa
 
 The way by hand, for as long as the automatic connection does not work. You drive a temporary Chrome with
-[caixa.mjs](caixa.mjs); the owner gives two codes. Worked on 2026-12-25, with 50 movements.
+[caixa.mjs](caixa.mjs); the owner gives two or three codes. Worked on 2026-12-25, for one month and for
+everything since 1 January 2024.
 
 ## Rules
 - **Only read and download.** No payment, no setting, no answer to a question about consent or data on the way.
@@ -25,7 +26,10 @@ Run `node .claude/skills/export-caixa/caixa.mjs <command>` from the root of the 
    Say beforehand that an SMS follows at once and lasts 2 minutes.
 3. The answer has `"sms": true`: ask for the 6 digits, then `sms <file>`. Say that it has to be the **newest** SMS.
    Too late or refused: `new-sms`, and ask again.
-4. `"inside": true` means you are in. `export` gives the file, the number of movements and the period.
+   Sometimes Caixa skips this SMS: then the login already answers `"inside": true`.
+4. `"inside": true` means you are in. `export` gives the last month: the file, the number of movements and the period.
+   For longer, `export 01-01-2024` (or `export <from> <to>`, as dd-mm-yyyy). Caixa then wants an SMS code for the period itself,
+   and the answer has `"sms": true`. Ask for that code, then `sms <file>`, then `save`. Do not run `export` again: that starts over.
 5. Copy the file to `private/money/caixa-<from>_<to>.csv`. Never overwrite an older one.
 6. `logout`, `close`, and delete the files with the codes. Do this also when something failed on the way.
 7. Check the file (below) and report the period, the number of movements and the last balance.
@@ -37,8 +41,8 @@ Run `node .claude/skills/export-caixa/caixa.mjs <command>` from the root of the 
   is not the code: the page keeps that in `login_password`. The script compares it before it sends anything.
 - After the login a warning about fraud lies over the SMS field. The script closes it with OK.
 - The button "Gravar em XLS" gives a CSV with semicolons in ISO-8859-1. That is the one T reads. "Gravar em TSV" also works, the PDF does not.
-- Without a choice you get the last month, and one export holds at most 3,000 movements. The page has a period and a date range
-  ("Intervalo de"), but **nobody has tried a longer period yet**. When you do, set it on the page before `export` and add the way to the script.
+- Without a choice you get the last month, and one export holds at most 3,000 movements. On 2026-12-25 the page took no day before
+  1 January 2024. Everything since then fitted in one export. If it ever does not, export per year.
 - Edge does not work on this PC: company policy blocks remote debugging there.
 
 ## Check

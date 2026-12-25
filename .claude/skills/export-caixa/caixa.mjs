@@ -71,7 +71,8 @@ async function click(element) {
 }
 const loaded = async () => { await sleep(1500); await until(`document.readyState === 'complete'`); await sleep(1000) }
 const shown = selector => `[...document.querySelectorAll('${selector}')].find(e => e.offsetParent)`
-const SMS = `document.getElementById('scaForm:smsTokenInputBox')`
+const SMS = `document.querySelector('input[id$=":smsTokenInputBox"]')` // after the login, and again for a long period
+const button = `document.querySelector('a[title="Gravar em XLS"]')`
 const POPUP = shown('input.botao_ok')
 
 function code(file, digits) {
@@ -99,10 +100,21 @@ async function enterCode(contract, digits) {
 
 /** Without private data: the page can show names, balances and movements. */
 async function where() {
-  const now = await page(`({ path: location.host + location.pathname, sms: !!${SMS}, popup: !!${POPUP}, inside: location.pathname.includes('/private/') && !${SMS},
-    error: [...document.querySelectorAll('.erroLoginMsg, #scaForm [class*=rro]')].filter(e => e.offsetParent).map(e => e.innerText.trim()).filter(Boolean).join(' | ') })`)
+  const now = await page(`({ path: location.host + location.pathname, sms: !!${SMS}, popup: !!${POPUP}, inside: location.pathname.includes('/private/') && !document.getElementById('scaForm:smsTokenInputBox'),
+    error: [...document.querySelectorAll('.erroLoginMsg, #scaForm [class*=rro], #consultaMovimentos [class*=rro]')].filter(e => e.offsetParent).map(e => e.innerText.trim()).filter(Boolean).join(' | ') })`)
   console.log(JSON.stringify(now, null, 1))
   return now
+}
+
+async function save() {
+  await click(button)
+  const file = path.join(downloads, 'comprovativo.csv')
+  for (let i = 0; i < 60 && !fs.existsSync(file); i++) await sleep(250)
+  if (!fs.existsSync(file)) throw Error('No file came. Look at the page with "shot".')
+  await sleep(500)
+  const dates = fs.readFileSync(file, 'latin1').split(/\r?\n/).map(line => /^(\d\d)-(\d\d)-(\d{4});/.exec(line)).filter(Boolean).map(([, d, m, y]) => `${y}-${m}-${d}`).sort()
+  if (!dates.length) throw Error(`${file} has no movements that this script knows.`)
+  console.log(JSON.stringify({ file, movements: dates.length, from: dates[0], to: dates.at(-1) }, null, 1))
 }
 
 const contract = () => /^\d+$/.test(args[0] ?? '') ? args[0] : stop('Give the contract number.')
@@ -133,29 +145,36 @@ try {
     }
     if (await page(`${SMS}.value`) !== digits) throw Error('The field holds something else. Nothing was sent.')
     fs.writeFileSync(lastSms, hash)
-    await click(`document.getElementById('scaForm:nextButton3')`)
+    await click(`document.getElementById('scaForm:nextButton3') ?? document.getElementById('consultaMovimentos:nextButton')`)
     await loaded()
     await where()
   } else if (command === 'new-sms') {
     if (await page(`!!${POPUP}`)) await click(POPUP)
-    await click(`[...document.querySelectorAll('#scaForm a')].find(a => /solicite aqui/.test(a.innerText) && /jsfcljs/.test(a.getAttribute('onclick') ?? ''))`)
+    await click(`[...document.querySelectorAll('#scaForm a, #consultaMovimentos a')].find(a => /solicite aqui/.test(a.innerText) && /jsfcljs/.test(a.getAttribute('onclick') ?? ''))`)
     await loaded()
     if (await page(`!!${POPUP}`)) await click(POPUP)
     await where()
   } else if (command === 'export') {
     // The menu link, not an address: the page belongs to a conversation with the server.
     await page(`[...document.querySelectorAll('a')].find(a => /contasaordem\\/consultaSaldosMovimentos/.test(a.href)).click()`)
-    const button = `document.querySelector('a[title="Gravar em XLS"]')`
     if (!await until(`location.pathname.includes('consultaSaldosMovimentos') && document.readyState === 'complete' && !!${button}`)) throw Error('The page with the movements changed or did not load.')
     await sleep(1000)
-    await click(button)
-    const file = path.join(downloads, 'comprovativo.csv')
-    for (let i = 0; i < 60 && !fs.existsSync(file); i++) await sleep(250)
-    if (!fs.existsSync(file)) throw Error('No file came. Look at the page with "shot".')
-    await sleep(500)
-    const dates = fs.readFileSync(file, 'latin1').split(/\r?\n/).map(line => /^(\d\d)-(\d\d)-(\d{4});/.exec(line)).filter(Boolean).map(([, d, m, y]) => `${y}-${m}-${d}`).sort()
-    if (!dates.length) throw Error(`${file} has no movements that this script knows.`)
-    console.log(JSON.stringify({ file, movements: dates.length, from: dates[0], to: dates.at(-1) }, null, 1))
+    if (args[0]) { // a period, as the page writes it: 01-01-2024
+      const to = args[1] ?? new Date().toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' }).replaceAll('/', '-')
+      if (![args[0], to].every(day => /^\d\d-\d\d-\d{4}$/.test(day))) throw Error('Write the days as dd-mm-yyyy.')
+      const days = `[...document.querySelectorAll('input[id^="consultaMovimentos:"][id$="_inputField"]')].filter(e => e.offsetParent)`
+      if (await page(`${days}.length`) !== 2) throw Error('The date range on the page changed.')
+      await page(`document.getElementById('consultaMovimentos:periodo').value = 'SELECT'; ${days}[0].value = '${args[0]}'; ${days}[1].value = '${to}'; window.beforeSearch = true`)
+      await click(`[...document.querySelectorAll('input[type=submit]')].find(e => e.offsetParent && e.value === 'Pesquisar')`)
+      if (!await until(`!window.beforeSearch && document.readyState === 'complete' && !!${button}`, 60_000)) throw Error('The search gave no page with movements. Look at it with "shot".')
+      await sleep(1000)
+      const kept = await page(`${days}.map(e => e.value).join(' ')`)
+      if (kept !== `${args[0]} ${to}`) throw Error(`The page did not keep the period, it says: ${kept}`)
+    }
+    if (await page(`!!${SMS}`)) await where() // a long period needs another SMS, then "save"
+    else await save()
+  } else if (command === 'save') { // what the page shows now
+    await save()
   } else if (command === 'where') {
     await where()
   } else if (command === 'shot') { // can show private data
@@ -176,7 +195,7 @@ try {
     }
     console.log(fs.existsSync(work) ? `Delete ${work} yourself.` : 'Chrome is closed and its data is deleted.')
   } else {
-    stop('start | test <contract> | login <contract> <file> | sms <file> | new-sms | export | where | shot | logout | close')
+    stop('start | test <contract> | login <contract> <file> | sms <file> | new-sms | export [from] [to] | save | where | shot | logout | close')
   }
 } catch (error) {
   stop(error.message)
