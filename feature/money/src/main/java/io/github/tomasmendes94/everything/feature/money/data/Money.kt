@@ -6,11 +6,15 @@ import io.github.tomasmendes94.everything.feature.money.domain.Balance
 import io.github.tomasmendes94.everything.feature.money.domain.Bill
 import io.github.tomasmendes94.everything.feature.money.domain.Budget
 import io.github.tomasmendes94.everything.feature.money.domain.Category
+import io.github.tomasmendes94.everything.feature.money.domain.Dismissed
 import io.github.tomasmendes94.everything.feature.money.domain.Entry
+import io.github.tomasmendes94.everything.feature.money.domain.Investments
+import io.github.tomasmendes94.everything.feature.money.domain.MonthPrices
 import io.github.tomasmendes94.everything.feature.money.domain.MonthView
-import io.github.tomasmendes94.everything.feature.money.domain.Portfolio
 import io.github.tomasmendes94.everything.feature.money.domain.Price
+import io.github.tomasmendes94.everything.feature.money.domain.Recent
 import io.github.tomasmendes94.everything.feature.money.domain.Statement
+import io.github.tomasmendes94.everything.feature.money.domain.Suggestion
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -20,14 +24,29 @@ interface Money {
     val budget: Flow<Budget?>
     val bills: Flow<List<Bill>?>
 
+    /** What you said is not a bill. */
+    val dismissed: Flow<List<Dismissed>?>
+
     /** The entries of [MonthView] are newest first. */
     fun month(month: YearMonth, today: LocalDate): Flow<MonthView?>
 
+    /** The months before [month]. Reads only those. */
+    fun recent(month: YearMonth, today: LocalDate): Flow<Recent?>
+
+    /** Every month since the first movement, oldest first. Reads everything, so only for a screen that needs it. */
+    fun history(today: LocalDate): Flow<List<MonthView>?>
+
     /** Of everything that was ever read. */
-    fun portfolio(today: LocalDate): Flow<Portfolio?>
+    fun investments(today: LocalDate): Flow<Investments?>
 
     /** The last known price per ISIN. Shares without one are missing. Never throws. */
     suspend fun prices(isins: Set<String>): Map<String, Price>
+
+    /**
+     * The prices at the end of past months, first as they are on this device and then, once, with what was missing. [after]
+     * has the ISINs, each with the last day that a price is needed for. One without an answer yet is missing. Never fails.
+     */
+    fun monthPrices(after: Map<String, LocalDate>): Flow<Map<String, MonthPrices>>
 
     /** Reads an export of a bank. [ImportException] when it is not one, or T cannot read it; then nothing was saved. */
     suspend fun import(file: Uri): Imported
@@ -38,9 +57,15 @@ interface Money {
     /** [always]: also for every other payment to the same merchant, earlier and later ones, that you gave no category yourself. */
     fun choose(entry: Entry, category: Category, always: Boolean)
 
+    /** For all payments with this [merchantKey] that you gave no category yourself. */
+    fun chooseShop(merchantKey: String, category: Category)
+
     fun saveBudget(budget: Budget)
     fun saveBill(bill: Bill)
     fun deleteBill(id: String)
+
+    /** It is not a bill, and T does not suggest it again. */
+    fun dismiss(suggestion: Suggestion)
     fun saveBalance(balance: Balance)
 }
 

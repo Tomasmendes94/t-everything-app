@@ -91,17 +91,23 @@ private val FOR_SECURITIES = setOf("PRIVATE_MARKET_BUY", "PRIVATE_MARKET_SELL", 
 /** A comma only after a spreadsheet saved the file: Trade Republic writes no thousands separator. */
 private fun number(text: String): BigDecimal? = text.replace(',', '.').toBigDecimalOrNull()
 
-/** From the code of the card networks for the kind of shop (MCC). Null for the ones that say too little. */
+/**
+ * From the code of the card networks for the kind of shop (MCC). Null for the ones that say too little: a bank (6012) or a
+ * charity (8398), and 5734, 5815, 5817, 5818 and 7372, under which subscriptions, games and software are mixed. There a clear name decides.
+ */
 private fun categoryOfShop(code: Int): Category? = when (code) {
-    5411, 5422, 5441, 5451, 5462, 5499 -> Category.GROCERIES
+    5411, 5422, 5441, 5451, 5462, 5499, 5921 -> Category.GROCERIES
     in 5811..5814 -> Category.EATING_OUT
-    4111, 4112, 4121, 4131, 4784, 4789, 5533, 5541, 5542, 5552, 7523, 7531, 7534, 7538, 7542 -> Category.TRANSPORT
-    in 3000..3999, 4411, 4511, 4722, 7011, 7012, 7032, 7033, 7512, 7513 -> Category.TRAVEL
-    in 4812..4816, 4900, 5960, 6300, 6513 -> Category.BILLS
+    4011, 4111, 4112, 4121, 4131, 4784, 4789, 5172, 5511, 5521, 5531, 5532, 5533, 5541, 5542, 5552, 5571, 7523, 7531, 7534, 7535, 7538, 7542, 7549 ->
+        Category.TRANSPORT
+    in 3000..3999, 4411, 4511, 4582, 4722, 5962, 7011, 7012, 7032, 7033, 7512, 7513, 7519 -> Category.TRAVEL
+    in 4812..4816, 4900, 5960, 6300, 6513, 9211, 9222, 9311, 9399 -> Category.BILLS
     4899, 5968 -> Category.SUBSCRIPTIONS
-    5912, 5975, 5976, in 8011..8099 -> Category.HEALTH
+    742, 4119, 5047, 5122, 5912, 5975, 5976, 7230, 7297, 7298, in 8011..8099 -> Category.HEALTH
     6010, 6011 -> Category.CASH
-    7829, 7832, 7841, in 7911..7999 -> Category.LEISURE
-    in 5200..5399, in 5611..5699, in 5712..5735, in 5931..5949, in 5970..5999 -> Category.SHOPPING
+    4457, 5816, 7829, 7832, 7841, in 7911..7999, 8641, 8699 -> Category.LEISURE
+    2741, 4215, 5021, 5039, 5044, 5045, 5046, 5065, 5072, 5074, 5085, 5094, 5099, 5111, 5131, 5137, 5139, 5192, 5193, 5198, 5199,
+    in 5200..5399, in 5611..5699, in 5712..5733, 5735, in 5931..5950, 5961, 5963, 5964, 5965, 5966, 5969, in 5970..5999,
+    7210, 7211, 7216, 7221, 7251, 7296, 7338, 7395, in 7622..7699, 9402 -> Category.SHOPPING
     else -> null
 }

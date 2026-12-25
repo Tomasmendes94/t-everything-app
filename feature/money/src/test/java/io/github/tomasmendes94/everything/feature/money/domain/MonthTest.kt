@@ -204,4 +204,39 @@ class MonthTest {
         val made = cable.copy(cents = -499, chosen = Category.SHOPPING)
         assertEquals("the payment that the bill was made from", DueState.PAID, month(day(9), made, bills = prime).dues.single().state)
     }
+
+    @Test fun `due soon, also after the end of the month`() {
+        val bills = listOf(
+            bill("Rent", 60000, day(1)), bill("Gym", 3000, day(28)), bill("Late", 1000, day(15)), bill("Water", 2000, day(12)),
+            bill("Phone", 1500, day(8)), bill("Far", 900, day(10)),
+        )
+        val paid = listOf(
+            caixa(day(1), -60000, "TRF P/ SENHORIO"), caixa(day(12), -2000, "DD AGUA"), caixa(day(8), -1500, "DD PHONE"), caixa(day(10), -900, "DD FAR"),
+        )
+        val view = month(day(25), *paid.toTypedArray(), bills = bills, balances = mapOf(Account.CAIXA to 100000))
+        assertEquals(
+            listOf("Late" to day(15), "Gym" to day(28), "Rent" to day(1, 9), "Phone" to day(8, 9)),
+            view.soon.map { it.bill.name to it.date },
+        )
+        assertEquals("the list of this month", bills.size, view.dues.size)
+        assertEquals("only what this month still has to pay counts", 70000L.coerceAtMost(100000L - 4000), view.leftCents)
+        assertEquals(emptyList<Due>(), month(day(25), bills = bills, month = YearMonth.of(2026, 7)).soon)
+
+        // Paid before the month begins: once, for September.
+        val early = month(day(30), *paid.toTypedArray(), caixa(day(29), -60000, "TRF P/ SENHORIO"), bills = bills.take(1))
+        assertEquals(emptyList<Due>(), early.soon)
+        assertEquals(listOf(day(1) to DueState.PAID), states(early))
+        assertEquals(day(1, 10), nextDue(bills[0], early, day(30)).date)
+
+        val september = month(day(2, 9), bills = listOf(bill("Rent", 60000, day(31))), balances = mapOf(Account.CAIXA to 1))
+        assertEquals("overdue since August, once", listOf(day(31) to DueState.OVERDUE), september.soon.map { it.date to it.state })
+    }
+
+    @Test fun `what is due next`() {
+        val yearly = bill("Car", 20000, day(3, 5)).copy(every = Every.YEAR)
+        val monthly = bill("Gym", 3000, day(28))
+        val new = bill("New", 100, day(15, 11))
+        val view = month(day(5), bills = listOf(yearly, monthly, new))
+        assertEquals(listOf(LocalDate.of(2027, 5, 3), day(28), day(15, 11)), listOf(yearly, monthly, new).map { nextDue(it, view, day(5)).date })
+    }
 }

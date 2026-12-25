@@ -90,6 +90,13 @@ class ReadExportTest {
         assertEquals(Category.INCOME, line("CASH", "BENEFITS_SAVEBACK", "3", symbol = "IE00TEST0010").hint)
         assertEquals(Category.OTHER, line("CASH", "CARD_TRANSACTION", "-3", mcc = "9999").hint)
         assertEquals(Category.GROCERIES, line("CASH", "CARD_TRANSACTION", "-3", mcc = "5411").hint)
+        mapOf(
+            "5965" to Category.SHOPPING, "5816" to Category.LEISURE, "5945" to Category.SHOPPING, "7230" to Category.HEALTH, "0742" to Category.HEALTH,
+            "4119" to Category.HEALTH, "5814" to Category.EATING_OUT, "9399" to Category.BILLS, "5310" to Category.SHOPPING,
+            // Too mixed, or not about a kind of shop: a name or you decide.
+            "5734" to Category.OTHER, "5815" to Category.OTHER, "5817" to Category.OTHER, "5818" to Category.OTHER, "7372" to Category.OTHER,
+            "6012" to Category.OTHER, "8398" to Category.OTHER,
+        ).forEach { (code, category) -> assertEquals(code, category, line("CASH", "CARD_TRANSACTION", "-3", mcc = code).hint) }
         assertEquals("never spending", Category.INVESTMENT, line("TRADING", "NEW_KIND_OF_ORDER", "-3", symbol = "IE00TEST0010").hint)
     }
 

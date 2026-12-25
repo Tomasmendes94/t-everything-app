@@ -31,14 +31,15 @@ internal fun monthView(
     fun sum(group: Group) = entries.filter { group(it) == group }.sumOf { it.movement.cents }
 
     val until = data.associate { it.account to it.until }
-    val dues = due.map { one ->
+    val everyDue = due.map { one ->
         val paidBy = payments[one]
         // While T has no data after the due date, it cannot know that a bill was not paid.
         val late = one.date < today && until[one.bill.account]?.isAfter(one.date) == true
         Due(one.bill, one.date, if (paidBy != null) DueState.PAID else if (late) DueState.OVERDUE else DueState.DUE, paidBy)
     }.filter { it.paidBy != null || it.date >= it.bill.anchor } // from before the bill was in T
-        .filter { it.date in first..last || current && it.paidBy == null && it.date < first && it.date.plusDays(LATE_DAYS) >= today }
+        .filter { it.date >= first || current && it.paidBy == null && it.date.plusDays(LATE_DAYS) >= today }
         .sortedBy { it.date }
+    val dues = everyDue.filter { it.date <= last }
     val unpaid = if (current) dues.filter { it.paidBy == null } else emptyList()
 
     val accounts = data.mapNotNull { one ->
@@ -69,11 +70,16 @@ internal fun monthView(
         byCategory = entries.filter { group(it) == Group.FLEXIBLE }.groupBy { it.category }
             .map { (category, them) -> category to -them.sumOf { it.movement.cents } }.filter { it.second != 0L }.sortedByDescending { it.second },
         fixedCents = -sum(Group.FIXED),
+        // Something else that pays a bill, such as a payment you called Health, is a bill here.
+        fixedByCategory = entries.filter { group(it) == Group.FIXED }.groupBy { if (it.category.group == Group.FIXED) it.category else Category.BILLS }
+            .map { (category, them) -> category to -them.sumOf { it.movement.cents } }.filter { it.second != 0L }.sortedByDescending { it.second },
         incomeCents = sum(Group.INCOME),
         investedCents = -entries.filter { it.category == Category.INVESTMENT }.sumOf { it.movement.cents },
         dues = dues,
         accounts = accounts,
         entries = entries,
+        soon = if (current) everyDue.filter { it.paidBy == null && it.date <= today.plusDays(SOON_DAYS) }.sortedBy { it.state != DueState.OVERDUE } else emptyList(),
+        paying = entries.mapNotNullTo(HashSet()) { entry -> entry.movement.id.takeIf { it in paidBill } },
     )
 }
 

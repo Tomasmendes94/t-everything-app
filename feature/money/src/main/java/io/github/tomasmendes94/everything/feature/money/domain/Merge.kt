@@ -63,7 +63,7 @@ internal fun merge(statement: Statement, stored: List<Stored>): Merged {
         val old = pairs[line]
         when {
             old == null -> save += Stored(line)
-            old.movement.source == statement.source -> Unit
+            old.movement.source == statement.source -> if (line.knowsMoreThan(old.movement)) save += old.copy(movement = old.movement.copy(hint = line.hint))
             statement.source == Source.FILE -> {
                 save += Stored(line.copy(chosen = old.movement.chosen), old.movement.run { SeenAs(id, date, text) })
                 if (old.movement.id != line.id) delete += old.movement
@@ -71,10 +71,15 @@ internal fun merge(statement: Statement, stored: List<Stored>): Merged {
             old.bank == null -> save += old.copy(bank = SeenAs(line.id, line.date, line.text))
         }
     }
-    return Merged(save, delete, added = lines.size - pairs.size, known = pairs.size)
+    // One can be there twice: joined, and with what this statement adds.
+    return Merged(save.associateBy { it.movement.id }.values.toList(), delete, added = lines.size - pairs.size, known = pairs.size)
 }
 
 internal const val MATCH_DAYS = 3L
+
+/** T learned what another code of a shop means since [old] was read. Investments have their own place, so those stay as they are. */
+private fun Movement.knowsMoreThan(old: Movement) =
+    hint != old.hint && hint != null && hint != Category.OTHER && !isInvestment && !old.isInvestment
 
 /** [stored], with one left of each movement that two devices saved from both sources while one of them was offline. */
 private fun joined(stored: List<Stored>, save: MutableList<Stored>, delete: MutableList<Movement>): List<Stored> {

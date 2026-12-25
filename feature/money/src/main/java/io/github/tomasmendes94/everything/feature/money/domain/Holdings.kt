@@ -13,13 +13,24 @@ internal fun portfolio(movements: List<Movement>, today: LocalDate): Portfolio {
     /** Paid for shares that come in a line of their own. */
     val prepaid = HashMap<String, BigDecimal>()
     var incomplete = false
+    var cameFree = false
+    val splits = ArrayList<Split>()
 
     fun of(isin: String) = lots.getOrPut(isin) { ArrayList() }
     fun leave(isin: String, shares: BigDecimal) {
         if (!of(isin).takeFirst(shares)) incomplete = true
     }
 
-    past.filter { it.trade != null }.sortedBy { it.date }.groupBy { it.date }.values.forEach { day ->
+    /** The same money, over another number of shares. */
+    fun split(isin: String, date: LocalDate, after: BigDecimal, before: BigDecimal) {
+        val have = of(isin)
+        val scaled = have.scaled(after, before)
+        have.clear()
+        have += scaled
+        splits += Split(isin, date, after.divide(before, MathContext.DECIMAL64))
+    }
+
+    past.filter { it.trade != null }.sortedBy { it.date }.groupBy { it.date }.forEach { (date, day) ->
         val trades = day.map { it.cents.toBigDecimal() to checkNotNull(it.trade) }
         trades.forEach { (_, trade) -> if (trade.name.isNotBlank()) names[trade.isin] = trade.name }
         // A file does not say what came first on a day. Buying first never sells what is not there yet.
@@ -51,25 +62,15 @@ internal fun portfolio(movements: List<Movement>, today: LocalDate): Portfolio {
                 val before = have.sumOf { it.shares }
                 if (cost != null || before.signum() == 0) {
                     have += Lot(shares, cost ?: BigDecimal.ZERO)
+                    if (cost == null) cameFree = true
                 } else {
-                    // A split: the same money, over more shares.
-                    val after = have.scaled(before + shares, before)
-                    have.clear()
-                    have += after
+                    split(isin, date, before + shares, before)
                 }
             }
             gone.forEach { isin ->
                 val shares = -changes.getValue(isin)
-                val have = of(isin)
-                val before = have.sumOf { it.shares }
-                if (shares < before - DUST) {
-                    // The other way round: fewer shares for the same money.
-                    val after = have.scaled(before - shares, before)
-                    have.clear()
-                    have += after
-                } else {
-                    leave(isin, shares)
-                }
+                val before = of(isin).sumOf { it.shares }
+                if (shares < before - DUST) split(isin, date, before - shares, before) else leave(isin, shares)
             }
         }
         paid.filter { (_, trade) -> trade.shares.signum() < 0 }.forEach { (_, trade) -> leave(trade.isin, -trade.shares) }
@@ -82,10 +83,15 @@ internal fun portfolio(movements: List<Movement>, today: LocalDate): Portfolio {
                 own.sumOf { it.cost }.setScale(0, RoundingMode.HALF_UP).toLong(),
             )
         }.sortedByDescending { it.costCents },
-        returnsThisYearCents = past.filter { it.date.year == today.year && (it.chosen ?: it.hint) == Category.RETURNS }.sumOf { it.cents },
+        returnsThisYearCents = past.filter { it.date.year == today.year && it.isReturn }.sumOf { it.cents },
         incomplete = incomplete,
+        free = cameFree,
+        splits = splits,
     )
 }
+
+/** Interest or a dividend. */
+internal val Movement.isReturn get() = (chosen ?: hint) == Category.RETURNS
 
 /** Shares that were bought together, and what is left of what they cost, in cents. */
 private class Lot(val shares: BigDecimal, val cost: BigDecimal)

@@ -20,6 +20,7 @@ import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.money.R
 import io.github.tomasmendes94.everything.feature.money.data.Money
 import io.github.tomasmendes94.everything.feature.money.domain.DueState
+import io.github.tomasmendes94.everything.feature.money.domain.SOON_DAYS
 import java.time.YearMonth
 
 @Composable
@@ -33,9 +34,10 @@ fun TodayMoney(money: Money, onOpen: (MoneyTab) -> Unit) {
             Detail("Loading…")
             return@Column
         }
-        val next = view.dues.filter { it.state != DueState.PAID }.minByOrNull { it.date }
+        // Nothing in the next days: then the next one of this month.
+        val soon = view.soon.ifEmpty { listOfNotNull(view.dues.filter { it.state != DueState.PAID }.minByOrNull { it.date }) }
         val warning = view.warnings().firstOrNull()
-        if (view.leftCents == null && next == null && warning == null) {
+        if (view.leftCents == null && soon.isEmpty() && warning == null) {
             GroupRow(groupShape(0, 1), open) {
                 IconBadge(painterResource(R.drawable.ic_wallet), Tone.Teal)
                 Text("Set a monthly limit to see what’s left", Modifier.weight(1f))
@@ -54,11 +56,12 @@ fun TodayMoney(money: Money, onOpen: (MoneyTab) -> Unit) {
                 }
             }
             view.limitCents?.let { Bar(view.spentCents, it, Tone.Orange, thin = true) }
-            next?.let {
-                Text("${it.bill.name} · ${it.bill.cents.euros()}", style = MaterialTheme.typography.titleMedium)
-                Detail(it.detail())
-            }
+            soon.take(FEW).forEach { DueLine(it) }
+            if (soon.size > FEW) Detail("${soon.size - FEW} more in the next $SOON_DAYS days")
             if (warning != null) Warning(warning)
         }
     }
 }
+
+/** More bills than this do not fit on the Today screen. */
+private const val FEW = 3

@@ -1,6 +1,7 @@
 package io.github.tomasmendes94.everything.feature.money
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -12,11 +13,16 @@ import io.github.tomasmendes94.everything.core.module.Shortcut
 import io.github.tomasmendes94.everything.feature.money.bank.EnableBankingLink
 import io.github.tomasmendes94.everything.feature.money.data.CloudMoney
 import io.github.tomasmendes94.everything.feature.money.data.Money
+import io.github.tomasmendes94.everything.feature.money.ui.BillsScreen
 import io.github.tomasmendes94.everything.feature.money.ui.MoneyScreen
 import io.github.tomasmendes94.everything.feature.money.ui.MoneySettingsScreen
 import io.github.tomasmendes94.everything.feature.money.ui.MoneyTab
+import io.github.tomasmendes94.everything.feature.money.ui.ShopScreen
+import io.github.tomasmendes94.everything.feature.money.ui.SortScreen
 import io.github.tomasmendes94.everything.feature.money.ui.TodayMoney
+import io.github.tomasmendes94.everything.feature.money.ui.TrendsScreen
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -26,7 +32,7 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
     override val title = "Money"
 
     private val store = cloud.module(id)
-    private val cloudMoney = CloudMoney(context.applicationContext, store)
+    private val cloudMoney = CloudMoney(context.applicationContext, store, cloud.account.email)
     val money: Money = cloudMoney
     val bank = EnableBankingLink(context.applicationContext, cloud, store, money, scope)
 
@@ -36,10 +42,23 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
                 money, bank,
                 startTab = MoneyTab.entries.firstOrNull { it.name == entry.arguments?.getString("tab") } ?: MoneyTab.MONTH,
                 onOpenSettings = { nav.navigate(SETTINGS) },
+                onTrends = { nav.navigate("money/trends?month=$it") },
+                onSort = { nav.navigate(SORT) },
+                onBills = { nav.navigate(BILLS) },
+                onShop = { nav.navigate(shop(it)) },
                 onBack = { nav.popBackStack() },
             )
         }
-        composable(SETTINGS) { MoneySettingsScreen(money, bank, onBack = { nav.popBackStack() }) }
+        composable(TRENDS) { entry ->
+            TrendsScreen(
+                money, start = entry.arguments?.getString("month")?.let(YearMonth::parse),
+                onShop = { nav.navigate(shop(it)) }, onBack = { nav.popBackStack() },
+            )
+        }
+        composable(SHOP) { entry -> ShopScreen(money, entry.arguments?.getString("key").orEmpty(), onBack = { nav.popBackStack() }) }
+        composable(SORT) { SortScreen(money, onBack = { nav.popBackStack() }) }
+        composable(BILLS) { BillsScreen(money, onBack = { nav.popBackStack() }) }
+        composable(SETTINGS) { MoneySettingsScreen(money, bank, onBills = { nav.navigate(BILLS) }, onBack = { nav.popBackStack() }) }
     }
 
     @Composable
@@ -58,5 +77,11 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
     private companion object {
         const val HOME = "money/home?tab={tab}"
         const val SETTINGS = "money/settings"
+        const val TRENDS = "money/trends?month={month}"
+        const val SHOP = "money/shop/{key}"
+        const val SORT = "money/sort"
+        const val BILLS = "money/bills"
+
+        fun shop(merchantKey: String) = "money/shop/${Uri.encode(merchantKey)}"
     }
 }

@@ -27,6 +27,35 @@ class MergeTest {
         }
     }
 
+    @Test fun `the same file, read when T knows more kinds of shops`() {
+        fun file(vararg hints: Category?) = statement(
+            Source.FILE, day(1), day(9), *hints.mapIndexed { index, it -> Line(day(5), -100L - index, "LOJA $index", "$index", it) }.toTypedArray(), account = Account.TRADE_REPUBLIC,
+        )
+        ledger.add(file(Category.OTHER, Category.SHOPPING, Category.SHOPPING, null, Category.INVESTMENT, Category.OTHER))
+        ledger.choose("LOJA 0", Category.TRAVEL)
+        val better = file(Category.HEALTH, Category.OTHER, null, Category.HEALTH, Category.HEALTH, Category.INVESTMENT)
+        val merged = ledger.add(better)
+        assertEquals("known, not new", 0 to 6, merged.added to merged.known)
+        assertEquals("not less than before, and nothing about investments", 2, merged.save.size)
+        assertEquals(
+            listOf(Category.HEALTH, Category.SHOPPING, Category.SHOPPING, Category.HEALTH, Category.INVESTMENT, Category.OTHER),
+            ledger.movements.sortedByDescending { it.cents }.map { it.hint },
+        )
+        assertEquals("what you chose stays", Category.TRAVEL, ledger.movements.single { it.text == "LOJA 0" }.chosen)
+        assertEquals("nothing to write", 0, ledger.add(better).run { save.size + delete.size })
+    }
+
+    @Test fun `a better hint for a line that was also joined is saved once`() {
+        val line = Line(day(3), -5871, "Loja", "a", Category.OTHER)
+        fun file(hint: Category) = statement(Source.FILE, day(1), day(9), line.copy(hint = hint), account = Account.TRADE_REPUBLIC)
+        val bank = statement(Source.BANK, day(1), day(9), line.copy(text = "LOJA PT", bankId = "b", hint = null), account = Account.TRADE_REPUBLIC)
+        val mixed = Ledger().apply { add(file(Category.OTHER)) }.stored + Ledger().apply { add(bank) }.stored
+        val merged = Ledger().apply { stored = mixed }.add(file(Category.HEALTH))
+        val saved = merged.save.single()
+        assertEquals(Category.HEALTH, saved.movement.hint)
+        assertEquals("LOJA PT", saved.bank?.text)
+    }
+
     @Test fun `overlapping files, in any order`() {
         val lines = arrayOf(coffee(1), coffee(5), coffee(5), coffee(6), Line(day(6), -500, "X"), coffee(9))
         val early = file(1, 6, *lines.take(5).toTypedArray())

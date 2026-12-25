@@ -5,6 +5,7 @@ import io.github.tomasmendes94.everything.feature.money.domain.Balance
 import io.github.tomasmendes94.everything.feature.money.domain.Bill
 import io.github.tomasmendes94.everything.feature.money.domain.Budget
 import io.github.tomasmendes94.everything.feature.money.domain.Category
+import io.github.tomasmendes94.everything.feature.money.domain.Dismissed
 import io.github.tomasmendes94.everything.feature.money.domain.Every
 import io.github.tomasmendes94.everything.feature.money.domain.KnownBalance
 import io.github.tomasmendes94.everything.feature.money.domain.Movement
@@ -13,6 +14,7 @@ import io.github.tomasmendes94.everything.feature.money.domain.Source
 import io.github.tomasmendes94.everything.feature.money.domain.Stored
 import io.github.tomasmendes94.everything.feature.money.domain.Trade
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
@@ -34,6 +36,12 @@ class SyncedTest {
         val settings = MoneySettings.from(mapOf(BUDGET to Budget(70000, 5000).fields(), RULES to mapOf("x" to "HEALTH", "y" to "GONE")))
         assertEquals(MoneySettings(Budget(70000, 5000), mapOf("x" to Category.HEALTH)), settings)
         assertEquals(MoneySettings(Budget(), emptyMap()), MoneySettings.from(emptyMap()))
+        val no = Dismissed(ruleId("SPOTIFY"), Every.MONTH, 999, day)
+        val other = no.copy(cents = 499)
+        val saved = MoneySettings.from(mapOf(DISMISSED to mapOf(no.id to no.fields(), other.id to other.fields(), "z" to mapOf("shop" to "x"))))
+        assertEquals("two of one shop, and one that is not complete", listOf(no, other), saved.dismissed)
+        assertEquals("dismissed on both devices", no.id, no.copy(date = day.plusMonths(1)).id)
+        assertNotEquals("another one of the same amount", no.id, no.copy(date = day.plusDays(9)).id)
         val balance = KnownBalance(Balance(Account.CAIXA, day, 100), -5)
         assertEquals(balance, accountDataFrom("CAIXA", balance.fields())?.balance)
         assertNull(accountDataFrom("CAIXA", mapOf(UNTIL to "2026-08-05"))?.balance)

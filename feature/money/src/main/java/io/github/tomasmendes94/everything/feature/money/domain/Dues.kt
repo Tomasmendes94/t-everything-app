@@ -63,3 +63,11 @@ private fun certainty(bill: Bill, entry: Entry): Int? {
         else -> 2.takeIf { paid == bill.cents && (entry.unsure || entry.category == bill.category || entry.category.group == Group.FIXED) }
     }
 }
+
+/** When [bill] has to be paid next, or should have been. [view] is the current month. */
+internal fun nextDue(bill: Bill, view: MonthView, today: LocalDate): Due {
+    (view.dues + view.soon).filter { it.bill.id == bill.id && it.paidBy == null }.minByOrNull { it.date }?.let { return it }
+    // What is due before that day and is not in the view was paid early.
+    val from = maxOf(bill.anchor, today.plusDays(SOON_DAYS + 1))
+    return Due(bill, occurrences(bill, from, from.plusMonths(bill.every.months + 1)).first().date, DueState.DUE, paidBy = null)
+}

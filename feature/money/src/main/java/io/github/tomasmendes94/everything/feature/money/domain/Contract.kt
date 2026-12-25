@@ -39,11 +39,33 @@ data class MonthView(
     val leftByCash: Boolean,
     val byCategory: List<Pair<Category, Long>>,
     val fixedCents: Long,
+    /** What [fixedCents] is made of. */
+    val fixedByCategory: List<Pair<Category, Long>>,
     val incomeCents: Long,
     val investedCents: Long,
     val dues: List<Due>,
     val accounts: List<AccountState>,
     val entries: List<Entry>,
+    /** Not paid yet and due in the next [SOON_DAYS], also after the end of the month. The overdue ones first. Only for the current month. */
+    val soon: List<Due>,
+    /** The IDs of the [entries] that pay a bill. */
+    val paying: Set<String> = emptySet(),
+) {
+    /** Where [entry] is counted. Something else that pays a bill, such as a payment you called Health, is a bill here. */
+    fun categoryOf(entry: Entry): Category = if (entry.category.group == Group.FLEXIBLE && entry.movement.id in paying) Category.BILLS else entry.category
+
+    /** Flexible spending and bills together. Positive. */
+    val allSpentCents: Long get() = spentCents + fixedCents
+
+    fun spent(category: Category): Long = (byCategory + fixedByCategory).filter { it.first == category }.sumOf { it.second }
+}
+
+/** The months before one, to compare it with. */
+data class Recent(
+    /** At most six, oldest first. */
+    val months: List<MonthView>,
+    /** From when each account is in them. */
+    val starts: Map<Account, LocalDate>,
 )
 
 data class Holding(
@@ -60,9 +82,13 @@ data class Portfolio(
     val returnsThisYearCents: Long,
     /** More shares were sold than T saw bought: older movements are missing, so the figures are not right. */
     val incomplete: Boolean,
+    /** Units came in without a price and without a purchase, so what they really cost is not known. */
+    val free: Boolean = false,
+    val splits: List<Split> = emptyList(),
 )
 
 /** A price in euro cents per share, possibly a fraction of a cent. */
 data class Price(val isin: String, val cents: BigDecimal, val date: LocalDate)
 
 const val STALE_DAYS = 10L
+const val SOON_DAYS = 14L

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,20 +26,16 @@ import io.github.tomasmendes94.everything.feature.money.bank.BankLink
 import io.github.tomasmendes94.everything.feature.money.data.Money
 import io.github.tomasmendes94.everything.feature.money.domain.Account
 import io.github.tomasmendes94.everything.feature.money.domain.Balance
-import io.github.tomasmendes94.everything.feature.money.domain.Bill
 import io.github.tomasmendes94.everything.feature.money.domain.Budget
-import io.github.tomasmendes94.everything.feature.money.domain.Every
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.UUID
 
 @Composable
-fun MoneySettingsScreen(money: Money, bank: BankLink, onBack: () -> Unit) {
+fun MoneySettingsScreen(money: Money, bank: BankLink, onBills: () -> Unit, onBack: () -> Unit) {
     val today = rememberToday()
     val budget by money.budget.collectAsStateWithLifecycle(null)
     val bills by money.bills.collectAsStateWithLifecycle(null)
     val month = monthView(money, YearMonth.from(today), today)
-    var editing by remember { mutableStateOf<Bill?>(null) }
     var balance by rememberSaveable { mutableStateOf<Account?>(null) }
 
     TScreen("Money settings", Tint.Money, onBack) {
@@ -50,17 +45,8 @@ fun MoneySettingsScreen(money: Money, bank: BankLink, onBack: () -> Unit) {
                     budget?.let { SpendingForm(it, money::saveBudget) } ?: Detail("Loading…")
                 }
                 SectionCard("Bills") {
-                    val list = bills
-                    if (list == null) Detail("Loading…")
-                    else {
-                        list.forEach { bill ->
-                            LabeledRow(bill.name, supporting = "${bill.cents.euros()} · ${bill.every.title} · ${bill.account.title}") {
-                                TextButton(onClick = { editing = bill }) { Text("Change") }
-                            }
-                        }
-                        FilledTonalButton(onClick = {
-                            editing = Bill(UUID.randomUUID().toString(), "", 0L, Account.CAIXA, today, Every.MONTH)
-                        }) { Text("Add bill") }
+                    LabeledRow(bills?.let { if (it.size == 1) "1 bill" else "${it.size} bills" } ?: "Loading…") {
+                        TextButton(onClick = onBills) { Text("Manage") }
                     }
                 }
                 SectionCard("Balances") {
@@ -77,12 +63,6 @@ fun MoneySettingsScreen(money: Money, bank: BankLink, onBack: () -> Unit) {
                 CaixaSection(bank, today)
             }
         }
-    }
-    editing?.let { draft ->
-        val delete: (() -> Unit)? = if (bills?.any { it.id == draft.id } == true) {
-            { money.deleteBill(draft.id); editing = null }
-        } else null
-        BillSheet(draft, onDismiss = { editing = null }, onSave = { money.saveBill(it); editing = null }, onDelete = delete)
     }
     balance?.let { account ->
         BalanceSheet(account, today, onDismiss = { balance = null }, onSave = { money.saveBalance(it); balance = null })

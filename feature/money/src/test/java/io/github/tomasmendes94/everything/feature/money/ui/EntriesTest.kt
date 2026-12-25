@@ -36,6 +36,33 @@ class EntriesTest {
         assertFalse(purchase.matches("unknown", null))
     }
 
+    private fun found(search: String, vararg cents: Long) = cents.filter { purchase.copy(movement = purchase.movement.copy(cents = it)).matches(search, null) }
+
+    @Test fun searchFindsAmounts() {
+        val some = longArrayOf(-600000, 600000, -600050, -6000, -600, -60000)
+        for (euros in listOf("6.000", "6000", "6.000 €")) assertEquals(euros, listOf(-600000L, 600000L, -600050L), found(euros, *some))
+        for (exact in listOf("6.000,00", "6000,00", "6000.00", "6.000.00")) assertEquals(exact, listOf(-600000L, 600000L), found(exact, *some))
+        for (exact in listOf("45,67", "45.67", " 45,67€")) assertEquals(exact, listOf(-4567L, 4567L), found(exact, -4567, 4567, -4500, -456700))
+        assertEquals("45,5 is 45,50", listOf(-4550L), found("45,5", -4550, -4505, -4500))
+        assertEquals("a comma that waits for the cents", listOf(-4567L), found("45,", -4567, -112))
+        for (out in listOf("-45,67", "−45,67", "- 45.67")) assertEquals(out, listOf(-4567L), found(out, -4567, 4567))
+        assertEquals(listOf(4567L), found("+45,67", -4567, 4567))
+        for (none in listOf("6.00.0", "1,234", "45,67,", "99999999999999999999", "-", "€")) assertEquals(none, emptyList<Long>(), found(none, -4567, -123400, -600000))
+    }
+
+    @Test fun aNumberCanAlsoBeInTheText() {
+        val shop = purchase.copy(movement = purchase.movement.copy(text = "COMPRA LOJA 24"))
+        assertTrue(shop.matches("24", null))
+        assertFalse(shop.matches("24", Category.HEALTH))
+        assertFalse(shop.matches("25", null))
+    }
+
+    @Test fun onlySpendingHasAPageForItsShop() {
+        assertTrue(purchase.hasShop())
+        assertTrue("a refund", purchase.copy(movement = purchase.movement.copy(cents = 500)).hasShop())
+        for (category in listOf(Category.TRANSFER, Category.INVESTMENT, Category.INCOME)) assertFalse(purchase.copy(category = category).hasShop())
+    }
+
     @Test fun pendingChoiceDoesNotOverwriteManualChoicesOrTransfers() {
         val another = purchase.copy(movement = purchase.movement.copy(id = "2"))
         val chosen = another.copy(movement = another.movement.copy(chosen = Category.HEALTH), category = Category.HEALTH, unsure = false)

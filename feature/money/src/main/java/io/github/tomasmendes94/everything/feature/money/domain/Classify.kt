@@ -40,7 +40,7 @@ private fun Movement.entry(category: Category?, otherwise: Category) =
 /** It touches investments. A rule for the shop Amazon says nothing about the share Amazon. */
 internal val Movement.isInvestment get() = trade != null || hint == Category.INVESTMENT || hint == Category.RETURNS
 
-private val SPENDING = setOf(Group.FLEXIBLE, Group.FIXED)
+internal val SPENDING = setOf(Group.FLEXIBLE, Group.FIXED)
 
 /** Money that came in other than by a transfer, so probably from a shop. */
 private fun Movement.mayBeRefund() = cents > 0 && !isInvestment &&
@@ -101,53 +101,3 @@ private fun samePerson(short: String, full: String): Boolean {
 
 private const val TRADE_REPUBLIC = "TRADEREPUBLIC"
 private const val TRANSFER_DAYS = 5L
-
-/** From the names of big Portuguese merchants and Caixa's own phrases. Null when T does not recognise it. */
-private fun wellKnown(movement: Movement): Category? {
-    val text = " ${plain(movement.text)} "
-    fun has(names: List<String>) = names.any { " $it " in text }
-    if (movement.cents > 0) {
-        if (has(PAY)) return Category.INCOME
-        if (has(listOf("JUROS"))) return Category.RETURNS
-    }
-    // A person can have the name of a shop.
-    if (isTransfer(movement.text)) return null
-    return WELL_KNOWN.firstOrNull { (_, names) -> has(names) }?.first
-}
-
-private fun list(names: String) = names.split(", ")
-
-private val PAY = list("SALARIO, SALARIOS, VENCIMENTO, VENC, ORDENADO, REMUNERACAO, PENSAO, SUBSIDIO")
-
-/** The first one that fits counts, so "UBER EATS" comes before "UBER". */
-private val WELL_KNOWN = listOf(
-    Category.CASH to list("LEVANTAMENTO, LEVANTAMENTOS"),
-    Category.EATING_OUT to list(
-        "UBER EATS, BOLT FOOD, GLOVO, MCDONALDS, BURGER KING, KFC, TELEPIZZA, STARBUCKS, H3, RESTAURANTE, PASTELARIA, PADARIA, CAFE, " +
-            "CAFETARIA, SNACK BAR, PIZZARIA, CERVEJARIA, CHURRASQUEIRA, TASCA",
-    ),
-    Category.SUBSCRIPTIONS to list(
-        "NETFLIX, SPOTIFY, DISNEY PLUS, DISNEYPLUS, HBO, HBO MAX, AMAZON PRIME, AMZN PRIME, PRIME VIDEO, YOUTUBE, YOUTUBEPREMIUM, GOOGLE ONE, " +
-            "ICLOUD, APPLE COM BILL, OPENAI, CHATGPT, ANTHROPIC, CLAUDE AI, DAZN, SPORT TV, PATREON, AUDIBLE",
-    ),
-    Category.LEISURE to list("CINEMA, CINEMAS, TICKETLINE, BLUETICKET, STEAM, STEAMGAMES, PLAYSTATION, NINTENDO, GINASIO, FITNESS, HOLMES PLACE, SOLINCA, TEATRO, MUSEU"),
-    Category.GROCERIES to list(
-        "CONTINENTE, PINGO DOCE, LIDL, ALDI, AUCHAN, MERCADONA, INTERMARCHE, MINIPRECO, MEU SUPER, AMANHECER, COVIRAN, SPAR, FROIZ, CELEIRO, " +
-            "SUPERMERCADO, SUPERMERCADOS, MINIMERCADO, TALHO",
-    ),
-    Category.BILLS to list(
-        "EDP, ENDESA, IBERDROLA, GOLDENERGY, GALP POWER, MEO, NOS, VODAFONE, NOWO, DIGI, EPAL, SMAS, SIMAS, INDAQUA, AGUAS DE, CONDOMINIO, RENDA, " +
-            "SEGURO, SEGUROS, FIDELIDADE, TRANQUILIDADE, AGEAS, ALLIANZ, COMISSAO, COMISSOES, IMPOSTO DO SELO, IMPOSTO SELO, IMP SELO, " +
-            "MANUTENCAO DE CONTA, CONTA PACOTE, CONTA CAIXA, ANUIDADE, PRESTACAO, CREDITO HABITACAO, JUROS",
-    ),
-    Category.TRANSPORT to list(
-        "GALP, REPSOL, BP, PRIO, CEPSA, MOEVE, UBER, BOLT, CP, COMBOIOS, METROPOLITANO, METRO, CARRIS, NAVEGANTE, FERTAGUS, TRANSTEJO, VIA VERDE, " +
-            "BRISA, EMEL, TELPARK, TAXI",
-    ),
-    Category.HEALTH to list("FARMACIA, WELLS, HOSPITAL, CUF, LUSIADAS, CLINICA, DENTISTA, MULTIOPTICAS, GERMANO DE SOUSA, JOAQUIM CHAVES"),
-    Category.TRAVEL to list("RYANAIR, TAP AIR, EASYJET, BOOKING, BOOKING COM, AIRBNB, HOTEL, HOSTEL, FLIXBUS, REDE EXPRESSOS"),
-    Category.SHOPPING to list(
-        "WORTEN, FNAC, IKEA, LEROY MERLIN, AMAZON, AMZN, ZARA, PRIMARK, DECATHLON, H&M, C&A, EL CORTE INGLES, RADIO POPULAR, MEDIA MARKT, " +
-            "ALIEXPRESS, TEMU, SHEIN, VINTED, BERTRAND",
-    ),
-)

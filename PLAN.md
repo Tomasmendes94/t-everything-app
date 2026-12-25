@@ -350,7 +350,7 @@ Local only for now: the files and the progress stay on the phone.
   devices read on without knowing about each other, such as offline.
 - **Play Books** stays separate: T does not exchange its reading position with it. A book moves over once, as a file.
 
-## 10. Money (released as 0.11 on 2026-12-25)
+## 10. Money (0.11 and 0.14, both released on 2026-12-25)
 
 What you can still spend this month, where the money went, and what you own at Trade Republic.
 
@@ -380,10 +380,35 @@ What you can still spend this month, where the money went, and what you own at T
 - **Categories** come from what you chose, then your rules ("always for this shop"), then what the bank says, then a list of well-known Portuguese
   names. What T does not recognise counts as spending and is listed under "To check".
 - **Investments:** units and cost, first in first out, with the last price from LS Exchange, where Trade Republic trades. That site sees which
-  securities T asks for, not how many you have. It has no official interface, so prices can stop; T then shows the last known ones with their date.
+  securities T asks for, not how many you have. For the value of past months (0.14) it is also asked for those you sold. It has no official interface, so prices can stop; T then shows the last known ones with their date.
+- **Past months** (0.12) are worked out by the same code as the Month tab, so the charts can never disagree with it. "Usually" is the median of the six
+  full months before, and only of months in which T has every account that pays that category; with fewer than three it says nothing.
+- **A shop** is what is left of the bank's text without numbers and towns. Branches with different names are different shops. An MB WAY transfer is known by
+  the partly hidden phone number.
+- **Sorting** what T does not recognise makes one rule per shop. A line that is imported again gets its better category from the shop code (MCC).
+- **Bills that come back** (0.13) are suggestions, found from the payments alone: the same shop, a regular distance and mostly the same amount. In doubt T
+  says nothing. You add one as a bill or say that it is not one. Monthly ones also show on the Month tab, quarterly and yearly ones only under Bills.
+  When a bill is paid with another amount, T says since when and offers to change it. "Due soon" is what has to be paid in the next days.
+- **Value over time** (0.14) uses the closing price at the end of each month, which LS Exchange gives back to before your first purchase, already
+  corrected for splits. A month in which a holding has no usable price has no value, instead of a wrong one.
+- **Return per year** is money-weighted (XIRR): when you put money in counts, and so do dividends and what you gained or lost on what you sold. T shows
+  it only from a year after the first purchase, and only when no purchase or price is missing.
 - **All sums are done in code**, in whole cents. No AI is used here.
 
-Not built: notifications, credit cards, split payments, taxes, reminders, suggestions for bills, return per year.
+Not built: notifications, credit cards, split payments, taxes, reminders.
+
+### Roadmap
+
+Agreed on 2026-12-25: everything up to 0.14, in this order.
+
+| Version | What it adds |
+|---|---|
+| 0.12 See your money (released in 0.14) | Spending and income per month as charts, each category against its usual level, a page per shop, search by amount, better categories, and a quick way to sort what T does not recognise |
+| 0.13 Bills find themselves (released in 0.14) | Suggested subscriptions and bills to confirm, price rises, what is due soon |
+| 0.14 Investments (released in 0.14) | Invested amount over time, return per year, dividends and interest per month, how the money is spread |
+
+Proposed for afterwards, not decided: 0.15 less exporting (the Caixa connection, Trade Republic payments from the phone's notifications);
+later a tax checklist per year, split payments, saving for yearly costs, credit cards.
 
 ## Sources
 

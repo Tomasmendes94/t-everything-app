@@ -7,12 +7,14 @@ import io.github.tomasmendes94.everything.feature.money.domain.Balance
 import io.github.tomasmendes94.everything.feature.money.domain.Bill
 import io.github.tomasmendes94.everything.feature.money.domain.Budget
 import io.github.tomasmendes94.everything.feature.money.domain.Category
+import io.github.tomasmendes94.everything.feature.money.domain.Dismissed
 import io.github.tomasmendes94.everything.feature.money.domain.Every
 import io.github.tomasmendes94.everything.feature.money.domain.KnownBalance
 import io.github.tomasmendes94.everything.feature.money.domain.Movement
 import io.github.tomasmendes94.everything.feature.money.domain.SeenAs
 import io.github.tomasmendes94.everything.feature.money.domain.Source
 import io.github.tomasmendes94.everything.feature.money.domain.Stored
+import io.github.tomasmendes94.everything.feature.money.domain.Suggestion
 import io.github.tomasmendes94.everything.feature.money.domain.Trade
 import io.github.tomasmendes94.everything.feature.money.domain.isInvestment
 import io.github.tomasmendes94.everything.feature.money.domain.shortHash
@@ -20,7 +22,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 // What is synced, and how it is written in Firestore:
-//   modules/money                    the settings: "budget", and "rules" with a category per merchant
+//   modules/money                    the settings: "budget", "rules" with a category per merchant, and "dismissed" with what is not a bill
 //   modules/money/movements/<id>     a line of an account
 //   modules/money/investments/<id>   the same, for what touches investments: the portfolio needs all of those, a month only its own
 //   modules/money/bills/<id>         what has to be paid again and again
@@ -108,7 +110,25 @@ internal const val RULES = "rules"
 
 internal fun Budget.fields(): Fields = mapOf("limit" to limitCents, "keep" to keepCents)
 
-internal data class MoneySettings(val budget: Budget, /** By [ruleId]. */ val rules: Map<String, Category>) {
+internal const val DISMISSED = "dismissed"
+
+internal fun Suggestion.dismissed() = Dismissed(ruleId(key), every, cents, latest.movement.date)
+
+/** One field for each, so that two devices do not overwrite each other. The same one from both is one, two of one amount at a shop are two. */
+internal val Dismissed.id: String get() = shortHash("$shop|$every|$cents|${date.dayOfMonth}")
+
+internal fun Dismissed.fields(): Fields = mapOf("shop" to shop, "every" to every.name, "cents" to cents, "date" to date.toString())
+
+private fun dismissedFrom(fields: Map<*, *>): Dismissed? {
+    return Dismissed(
+        shop = fields["shop"] as? String ?: return null,
+        every = fields["every"].entry<Every>() ?: return null,
+        cents = fields["cents"].cents() ?: return null,
+        date = fields["date"].date() ?: return null,
+    )
+}
+
+internal data class MoneySettings(val budget: Budget, /** By [ruleId]. */ val rules: Map<String, Category>, val dismissed: List<Dismissed> = emptyList()) {
     companion object {
         fun from(fields: Fields): MoneySettings {
             val budget = fields[BUDGET] as? Map<*, *>
@@ -117,6 +137,7 @@ internal data class MoneySettings(val budget: Budget, /** By [ruleId]. */ val ru
                 (fields[RULES] as? Map<*, *>).orEmpty().entries.mapNotNull { (id, category) ->
                     (id as? String)?.let { name -> category.entry<Category>()?.let { name to it } }
                 }.toMap(),
+                (fields[DISMISSED] as? Map<*, *>).orEmpty().values.mapNotNull { (it as? Map<*, *>)?.let(::dismissedFrom) },
             )
         }
     }

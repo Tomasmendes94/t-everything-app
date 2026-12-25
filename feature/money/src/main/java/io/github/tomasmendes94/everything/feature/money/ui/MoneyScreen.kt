@@ -45,13 +45,15 @@ import io.github.tomasmendes94.everything.feature.money.domain.Category
 import io.github.tomasmendes94.everything.feature.money.domain.MonthView
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlinx.coroutines.flow.flowOf
 
 enum class MoneyTab(val title: String) { MONTH("Month"), ACTIVITY("Activity"), INVESTMENTS("Investments") }
 
 @Composable
-fun MoneyScreen(money: Money, bank: BankLink, startTab: MoneyTab, onOpenSettings: () -> Unit, onBack: () -> Unit) {
+fun MoneyScreen(
+    money: Money, bank: BankLink, startTab: MoneyTab, onOpenSettings: () -> Unit,
+    onTrends: (YearMonth) -> Unit, onSort: () -> Unit, onBills: () -> Unit, onShop: (String) -> Unit, onBack: () -> Unit,
+) {
     var tab by rememberSaveable(startTab) { mutableStateOf(startTab) }
     var offset by rememberSaveable { mutableLongStateOf(0) }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
@@ -94,12 +96,19 @@ fun MoneyScreen(money: Money, bank: BankLink, startTab: MoneyTab, onOpenSettings
             }
             if (tab == MoneyTab.MONTH) {
                 val connection by bank.state.collectAsStateWithLifecycle(null)
-                MonthTab(view, today, connection, stepper, onOpenSettings) {
+                // The month itself first: the ones before it would slow it down.
+                val shown = view != null
+                val recent by key(money, month, today, shown) { remember { if (shown) money.recent(month, today) else flowOf(null) }.collectAsStateWithLifecycle(null) }
+                val bills by money.bills.collectAsStateWithLifecycle(null)
+                // The months that are read here anyway. The whole history would be read again each time.
+                val months = remember(view, recent, offset) { recent?.takeIf { offset == 0L && view != null }?.let { it.months + listOfNotNull(view) } }
+                val back = comingBack(money, months, today)
+                MonthTab(view, recent, bills.orEmpty(), back.takeIf { offset == 0L }, today, connection, stepper, onOpenSettings, onTrends, onSort, onBills) {
                     category = it
                     tab = MoneyTab.ACTIVITY
                 }
             } else {
-                ActivityTab(money, view, month, category, onClear = { category = null }, stepper, snackbar)
+                ActivityTab(money, view, month, today, category, onClear = { category = null }, stepper, snackbar, onSort, onShop)
             }
         }
         importer.status?.let { ImportSheet(it, onClose = importer::clear) }
@@ -120,14 +129,12 @@ internal fun monthView(money: Money, month: YearMonth, today: LocalDate): MonthV
     view
 }
 
-private val monthTitle = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
-
 @Composable
 private fun MonthStepper(month: YearMonth, offset: Long, onChange: (Long) -> Unit) {
     val soft = MaterialTheme.colorScheme.surfaceContainer
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f).then(if (offset != 0L) Modifier.clickable { onChange(0) } else Modifier)) {
-            Text(month.format(monthTitle), style = MaterialTheme.typography.headlineSmall)
+            Text(month.title(), style = MaterialTheme.typography.headlineSmall)
             if (offset != 0L) Text("This month", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
         RoundButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month", { onChange(offset - 1) }, soft)

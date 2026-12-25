@@ -3,6 +3,7 @@ package io.github.tomasmendes94.everything.feature.money.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,9 +57,26 @@ internal fun Warning(text: String) {
     }
 }
 
+/** Nothing while it is not known. */
+@Composable
+internal fun Usual(spent: Long, usual: Long?, running: Boolean) {
+    if (usual == null) return
+    val color = if (spent > usual) Tone.Orange.ink else MaterialTheme.colorScheme.onSurfaceVariant
+    Text(usualText(spent, usual, running), style = MaterialTheme.typography.bodyMedium, color = color)
+}
+
 @Composable
 internal fun Detail(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+internal fun DueLine(due: Due) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.weight(1f)) {
+        Text(due.bill.name, style = MaterialTheme.typography.bodyLarge)
+        Detail(due.detail())
+    }
+    Text(due.bill.cents.euros(), style = MaterialTheme.typography.titleMedium)
 }
 
 internal fun MonthView.warnings() = buildList {

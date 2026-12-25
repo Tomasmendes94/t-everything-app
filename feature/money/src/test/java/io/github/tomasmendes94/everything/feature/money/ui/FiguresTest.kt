@@ -1,7 +1,15 @@
 package io.github.tomasmendes94.everything.feature.money.ui
 
+import io.github.tomasmendes94.everything.feature.money.domain.Account
+import io.github.tomasmendes94.everything.feature.money.domain.Category
+import io.github.tomasmendes94.everything.feature.money.domain.Entry
+import io.github.tomasmendes94.everything.feature.money.domain.Every
 import io.github.tomasmendes94.everything.feature.money.domain.Holding
+import io.github.tomasmendes94.everything.feature.money.domain.Movement
 import io.github.tomasmendes94.everything.feature.money.domain.Price
+import io.github.tomasmendes94.everything.feature.money.domain.PriceChange
+import io.github.tomasmendes94.everything.feature.money.domain.Source
+import io.github.tomasmendes94.everything.feature.money.domain.Suggestion
 import java.time.LocalDate
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -21,6 +29,25 @@ class FiguresTest {
         } finally {
             Locale.setDefault(original)
         }
+    }
+
+    @Test fun aRunningMonthIsNotCalledCheap() {
+        assertEquals("Usually 100,00\u00a0€ in a whole month", usualText(4000, 10000, running = true))
+        assertEquals("Usually 100,00\u00a0€ in a whole month · already 20,00\u00a0€ more", usualText(12000, 10000, running = true))
+        assertEquals("Usually 100,00\u00a0€ · 60,00\u00a0€ less", usualText(4000, 10000, running = false))
+        assertEquals("Usually 100,00\u00a0€ · 20,00\u00a0€ more", usualText(12000, 10000, running = false))
+        assertEquals("Usually 100,00\u00a0€", usualText(10000, 10000, running = false))
+        assertEquals("Usually nothing", usualText(10000, 0, running = false))
+    }
+
+    @Test fun anAccountThatBeginsLaterIsNamed() {
+        val march = LocalDate.of(2025, 3, 9)
+        assertEquals("Caixa from 9 Mar 2025.", startsText(mapOf(Account.CAIXA to march)))
+        assertEquals("Trade Republic from 9 Mar 2025, Caixa from 20 Mar 2025.", startsText(mapOf(Account.CAIXA to march.withDayOfMonth(20), Account.TRADE_REPUBLIC to march)))
+        assertEquals(
+            "Trade Republic from 9 Mar 2025, Caixa from 9 Jun 2025. What you paid from Caixa before then is missing, so those months look cheaper than they were. Transfers to and from it can count as spending or income there.",
+            startsText(mapOf(Account.CAIXA to march.plusMonths(3), Account.TRADE_REPUBLIC to march)),
+        )
     }
 
     @Test fun inputsAcceptEitherSeparatorAndKeepEveryCent() {
@@ -67,5 +94,24 @@ class FiguresTest {
         assertNull(unpriced.dates)
         assertNull(percent(500L, 0L))
         assertEquals("−12,5%", percent(-1L, 8L))
+    }
+
+    @Test fun aSuggestionSaysWhy() {
+        val today = LocalDate.of(2026, 2, 10)
+        fun suggestion(steady: Boolean, vararg cents: Long) = Suggestion(
+            "LOJA EXEMPLO", Every.MONTH,
+            cents.mapIndexed { index, it ->
+                Entry(Movement("$index", Account.CAIXA, LocalDate.of(2026, 2, 5).minusMonths(index.toLong()), -it, "LOJA EXEMPLO", Source.FILE), "Loja Exemplo", Category.LEISURE, false)
+            },
+            steady, null,
+        )
+        assertEquals("4 payments about a month apart, always the same amount", suggestion(true, 500, 500, 500, 500).why())
+        assertEquals("3 payments about a month apart, with other amounts", suggestion(false, 500, 700, 600).why())
+        assertEquals("Last paid 5 Feb, 5 Jan, 5 Dec 2025", suggestion(true, 500, 500, 500, 500).lastPaid(today))
+        assertEquals("Went up from 9,99\u00a0€ to 11,99\u00a0€ on 3 Nov 2025", PriceChange(999, 1199, LocalDate.of(2025, 11, 3)).wentUp(today))
+        suggestion(true, 500, 500, 500).toBill().run {
+            assertEquals(listOf("Loja Exemplo", 500L, LocalDate.of(2026, 2, 5), Every.MONTH, "LOJA EXEMPLO"), listOf(name, cents, anchor, every, merchantKey))
+            assertEquals("the same on both devices", suggestion(true, 500, 500, 500, 500).toBill().id, id)
+        }
     }
 }
