@@ -350,7 +350,7 @@ Local only for now: the files and the progress stay on the phone.
   devices read on without knowing about each other, such as offline.
 - **Play Books** stays separate: T does not exchange its reading position with it. A book moves over once, as a file.
 
-## 10. Money (built on 2026-12-25, not released)
+## 10. Money (released as 0.11 on 2026-12-25)
 
 What you can still spend this month, where the money went, and what you own at Trade Republic.
 
