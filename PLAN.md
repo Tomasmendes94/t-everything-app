@@ -350,7 +350,7 @@ Local only for now: the files and the progress stay on the phone.
   devices read on without knowing about each other, such as offline.
 - **Play Books** stays separate: T does not exchange its reading position with it. A book moves over once, as a file.
 
-## 10. Money (0.11 and 0.14, both released on 2026-12-25)
+## 10. Money (0.11, 0.14 and 0.15, all released on 2026-12-25)
 
 What you can still spend this month, where the money went, and what you own at Trade Republic.
 
@@ -383,6 +383,7 @@ What you can still spend this month, where the money went, and what you own at T
   securities T asks for, not how many you have. For the value of past months (0.14) it is also asked for those you sold. It has no official interface, so prices can stop; T then shows the last known ones with their date.
 - **Past months** (0.12) are worked out by the same code as the Month tab, so the charts can never disagree with it. "Usually" is the median of the six
   full months before, and only of months in which T has every account that pays that category; with fewer than three it says nothing.
+- **Over time** (0.15) shows the last 12 months until you choose another From and To, because one very big payment flattens every other month.
 - **A shop** is what is left of the bank's text without numbers and towns. Branches with different names are different shops. An MB WAY transfer is known by
   the partly hidden phone number.
 - **Sorting** what T does not recognise makes one rule per shop. A line that is imported again gets its better category from the shop code (MCC).
@@ -406,8 +407,9 @@ Agreed on 2026-12-25: everything up to 0.14, in this order.
 | 0.12 See your money (released in 0.14) | Spending and income per month as charts, each category against its usual level, a page per shop, search by amount, better categories, and a quick way to sort what T does not recognise |
 | 0.13 Bills find themselves (released in 0.14) | Suggested subscriptions and bills to confirm, price rises, what is due soon |
 | 0.14 Investments (released in 0.14) | Invested amount over time, return per year, dividends and interest per month, how the money is spread |
+| 0.15 Over time for a period (released) | From and To, starting with the last 12 months |
 
-Proposed for afterwards, not decided: 0.15 less exporting (the Caixa connection, Trade Republic payments from the phone's notifications);
+Proposed for afterwards, not decided: 0.16 less exporting (the Caixa connection, Trade Republic payments from the phone's notifications);
 later a tax checklist per year, split payments, saving for yearly costs, credit cards.
 
 ## Sources
