@@ -8,11 +8,13 @@ import io.github.tomasmendes94.everything.feature.audiobooks.AudiobooksModule
 import io.github.tomasmendes94.everything.feature.birthdays.BirthdaysModule
 import io.github.tomasmendes94.everything.feature.books.BooksModule
 import io.github.tomasmendes94.everything.feature.diet.DietModule
+import io.github.tomasmendes94.everything.feature.money.MoneyModule
 import kotlinx.coroutines.CoroutineScope
 
 /** The only place that lists modules. Today, navigation and reminders pick them up from here. */
 fun createModules(context: Context, cloud: Cloud, scope: CoroutineScope): List<FeatureModule> = listOf(
     DietModule(context, cloud, Ai(cloud), scope),
+    MoneyModule(context, cloud, scope),
     AudiobooksModule(context, Ai(cloud), scope),
     BooksModule(context, cloud, scope),
     BirthdaysModule(context, cloud, scope),

@@ -9,6 +9,8 @@ import io.github.tomasmendes94.everything.feature.audiobooks.AudiobooksModule
 import io.github.tomasmendes94.everything.feature.audiobooks.player.AudiobooksHost
 import io.github.tomasmendes94.everything.feature.books.BooksModule
 import io.github.tomasmendes94.everything.feature.books.reader.BooksHost
+import io.github.tomasmendes94.everything.feature.money.MoneyHost
+import io.github.tomasmendes94.everything.feature.money.MoneyModule
 import io.github.tomasmendes94.everything.update.UpdateWorker
 import io.github.tomasmendes94.everything.update.Updater
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -17,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost {
+class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost, MoneyHost {
     /**
      * For work that must outlive a screen. A failure there is logged and does not close T: if T crashed
      * every time it starts, it could not install the update that fixes it.
@@ -32,6 +34,7 @@ class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost {
     override val reminders by lazy { Reminders(this, scope, modules) }
     override val audiobookPlayer get() = modules.filterIsInstance<AudiobooksModule>().single().player
     override val bookStore get() = modules.filterIsInstance<BooksModule>().single().store
+    override val money get() = modules.filterIsInstance<MoneyModule>().single()
 
     override fun onCreate() {
         super.onCreate()

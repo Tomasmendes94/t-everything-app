@@ -1,0 +1,40 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- An export that you share to T, or open with it. -->
+        <activity
+            android:name=".ui.ImportActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/MoneyTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/vnd.ms-excel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+            </intent-filter>
+        </activity>
+
+        <!-- Where the browser comes back after you gave permission at the bank. -->
+        <activity
+            android:name=".bank.BankReturnActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/MoneyTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:host="bank" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

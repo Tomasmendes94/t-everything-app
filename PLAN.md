@@ -47,7 +47,8 @@ T/
   feature/diet/
   feature/audiobooks/  the player and the organiser, section 9
   feature/books/       the shelf and the reader, section 9
-  backend/ai/          the cloud function
+  feature/money/       spending, bills and investments, section 10
+  backend/ai/          the cloud function: the AI, and the bank connection
 ```
 
 Every module implements one contract:
@@ -282,6 +283,7 @@ and declares the right permission [7]. Android can still ask, so T also handles 
 | 5. Activity and tips | Health Connect, balance, weekly tip | T's steps match the source app for a week |
 | 6. Audiobooks | Player for a folder on the phone | You switch between three books for a week and each resumes in the right place |
 | 7. Books | EPUB and PDF reader, files and page synced | A page read on the phone opens at the same passage on the tablet, and the other way round |
+| 8. Money | Caixa and Trade Republic in one place | Four weeks in which T's balances agree with those in the two bank apps |
 
 Updates come before features because every later phase ships through them.
 
@@ -348,9 +350,44 @@ Local only for now: the files and the progress stay on the phone.
   devices read on without knowing about each other, such as offline.
 - **Play Books** stays separate: T does not exchange its reading position with it. A book moves over once, as a file.
 
+## 10. Money (built on 2026-12-25, not released)
+
+What you can still spend this month, where the money went, and what you own at Trade Republic.
+
+### How the data gets in
+
+| Bank | Way | Your work |
+|---|---|---|
+| Caixa | Automatic, through Enable Banking, a licensed Finnish service that reads accounts through the interface European law makes banks offer. Free for your own accounts [10], and it lists Caixa, as a beta [11] | One set-up of about half an hour (`backend/ai/README.md`), then permission again every 180 days |
+| Caixa, as a fallback and for older history | The file from Caixadirecta's website, shared to T | A few minutes per export |
+| Trade Republic | Its own transaction export: card payments, trades, dividends and interest in one file | About a minute each time; share the file to T |
+
+- **Trade Republic is not automatic on purpose.** The bank interface gives only dates and amounts, according to users. The
+  tools that read everything use Trade Republic's private interface, need approval in its app about once a day, and its
+  customer agreement forbids them and allows it to close the account [12].
+- **Export as often as you like, with any period.** T recognises what it already has, also when the same payment comes from the file and from
+  the connection. Two equal coffees on one day stay two.
+- **The key for the bank connection** is only in the cloud function. T keeps the session in Firestore, which is useless without the key.
+  Enable Banking and the function see the movements while they pass them on; neither the function nor its log keeps them.
+
+### What it does with it
+
+- **One monthly limit** for flexible spending, instead of a budget per category. Bills are apart, and there is an amount to keep. "Left to
+  spend" is what is left of the limit, or of the money in the accounts after the bills, whichever is lower. If a balance is missing or older than
+  10 days, only the limit counts and T says so.
+- **Moving money is not spending.** Transfers between Caixa and Trade Republic, and investments, are recognised and left out. A refund lowers
+  the spending on the same shop.
+- **Categories** come from what you chose, then your rules ("always for this shop"), then what the bank says, then a list of well-known Portuguese
+  names. What T does not recognise counts as spending and is listed under "To check".
+- **Investments:** units and cost, first in first out, with the last price from LS Exchange, where Trade Republic trades. That site sees which
+  securities T asks for, not how many you have. It has no official interface, so prices can stop; T then shows the last known ones with their date.
+- **All sums are done in code**, in whole cents. No AI is used here.
+
+Not built: notifications, credit cards, split payments, taxes, reminders, suggestions for bills, return per year.
+
 ## Sources
 
-Read on 2026-12-23.
+1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25.
 
 1. https://developer.android.com/health-and-fitness/health-connect/migration/fit
 2. https://support.google.com/fit/answer/12830119 (seen in search results, page not opened)
@@ -362,3 +399,6 @@ Read on 2026-12-23.
 7. https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams#setRequireUserAction(int)
 8. https://developer.android.com/blog/posts/android-developer-verification-2027
 9. https://support.google.com/android-developer-console/answer/17131204
+10. https://enablebanking.com/terms/ ; https://enablebanking.com/docs/api/linked-accounts/
+11. https://enablebanking.com/api/aspsps ; https://enablebanking.com/docs/markets/pt/
+12. https://assets.traderepublic.com/assets/files/CA_PT-en.pdf , clause 1.3

@@ -1,7 +1,9 @@
 // For debug builds of T and the tests on emulators: `npm run dev`. Listens on this PC only, accepts the
 // unsigned tokens of the Firebase Auth emulator, and answers without an AI. With T_PROJECT and T_ACCESS_TOKEN
-// (gcloud auth print-access-token) it asks the real one.
+// (gcloud auth print-access-token) it asks the real one. The bank is always made up.
+import { generateKeyPairSync } from 'node:crypto';
 import { decodeJwt } from 'jose';
+import { enableBanking } from './bank.mjs';
 import { aiServer } from './server.mjs';
 import { vertex } from './vertex.mjs';
 
@@ -33,7 +35,62 @@ function madeUpBooks(files) {
   return { books: [...books.values()] };
 }
 
+/**
+ * A made-up Enable Banking, so that the whole connection can be tried on an emulator. There is no page of a
+ * bank: the permission page is the return page itself, as the emulator sees this PC.
+ */
+async function madeUpBank(url, { body } = {}) {
+  const { pathname, searchParams } = new URL(url);
+  const day = (back) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+  if (pathname === '/aspsps') {
+    return Response.json({ aspsps: [{ name: 'Caixa Geral de Depósitos', maximum_consent_validity: 180 * 86_400, required_psu_headers: ['Psu-Ip-Address'] }] });
+  }
+  if (pathname === '/auth') {
+    const { redirect_url: redirect, state } = JSON.parse(body);
+    return Response.json({ url: `${redirect}?${new URLSearchParams({ code: 'made-up', state })}` });
+  }
+  if (pathname === '/sessions') {
+    return Response.json({
+      session_id: 'made-up-session',
+      access: { valid_until: `${day(-180)}T12:00:00Z` },
+      accounts: ['one', 'two'].map((uid) => ({ uid, currency: 'EUR', cash_account_type: 'CACC', product: `Made-up account ${uid}` })),
+    });
+  }
+  const [, , account, what] = pathname.split('/');
+  if (what === 'balances') {
+    const amount = account === 'one' ? '1432.18' : '250.00';
+    return Response.json({ balances: [{ balance_type: 'CLBD', reference_date: day(0), balance_amount: { currency: 'EUR', amount } }] });
+  }
+  if (what !== 'transactions') return Response.json({}); // the permission was taken back
+  // The second account only gets a little, so that the two add up.
+  const lines = account === 'two' ? [[12, '100.00', 'CRDT', 'TRF MB WAY DE AMIGO INVENTADO']] : [
+    [1, '42.75', 'DBIT', 'COMPRA 0000 CONTINENTE LOJA'], [2, '1.10', 'DBIT', 'COMPRA 0000 CAFE DA ESQUINA'],
+    [2, '1.10', 'DBIT', 'COMPRA 0000 CAFE DA ESQUINA'], [4, '18.30', 'DBIT', 'COMPRA 0000 PINGO DOCE'],
+    [9, '27.94', 'DBIT', 'COMPRA 0000 LIDL'], [16, '54.20', 'DBIT', 'COMPRA 0000 CONTINENTE LOJA'],
+    ...[0, 30, 60].flatMap((back) => [
+      [back + 5, '1850.00', 'CRDT', 'TRF ORDENADO EMPRESA INVENTADA'],
+      [back + 6, '300.00', 'DBIT', 'TRF PARA TRADE REPUBLIC'],
+      [back + 7, '39.99', 'DBIT', 'DD OPERADORA INVENTADA'],
+    ]),
+  ];
+  const from = searchParams.get('date_from') ?? '';
+  return Response.json({
+    transactions: lines.filter(([back]) => day(back) >= from).map(([back, amount, sign, text]) => ({
+      status: 'BOOK',
+      booking_date: day(back),
+      transaction_amount: { currency: 'EUR', amount },
+      credit_debit_indicator: sign,
+      remittance_information: [text],
+    })),
+  });
+}
+
+const { privateKey } = generateKeyPairSync('rsa', {
+  modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' },
+});
+
 aiServer({
+  bank: enableBanking({ appId: 'made-up', key: privateKey, redirect: 'http://10.0.2.2:8787/bank/return', fetch: madeUpBank }),
   isOwner: async (jwt) => decodeJwt(jwt).email === 'owner@example.com',
   providers: {
     vertex: project && token

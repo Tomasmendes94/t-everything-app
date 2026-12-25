@@ -1,0 +1,8 @@
+Conta ;0000000000000 - EUR - Conta Extracto ;
+Data de inicio ;01-07-2026 ;
+
+Data mov. ;Data valor ;Descrição ;Débito ;Crédito ;Saldo contabilístico ;Saldo disponível ;Categoria ;
+02-07-2026 ;02-07-2026 ;LEVANTAMENTO ALMADA ;40,00 ; ;1.060,00 ;1.060,00 ;Outros ;
+01-07-2026 ;01-07-2026 ;DEVOLUÇÃO LOJA EXEMPLO ; ;1.100,00 ;1.100,00 ;1.100,00 ;Outros ;
+31-06-2026 ;01-07-2026 ;LINHA ESTRAGADA ;5,00 ; ;0,00 ;0,00 ;Outros ;
+ ; ; ;Totais ;45,00 ;1.100,00 ; ; ;

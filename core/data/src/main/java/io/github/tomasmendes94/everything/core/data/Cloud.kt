@@ -53,6 +53,9 @@ class Answer(
     val unsent: Set<String>,
 )
 
+/** One document to [ModuleStore.save], or to delete when [fields] is null. */
+class Change(val collection: String, val id: String, val fields: Map<List<String>, Any?>?)
+
 class ModuleStore internal constructor(
     private val db: FirebaseFirestore,
     private val account: Account,
@@ -93,7 +96,10 @@ class ModuleStore internal constructor(
         }
     }
 
-    fun saveSettings(vararg fields: Pair<String, Any?>) = root.save(fields.associate { (name, value) -> listOf(name) to value })
+    fun saveSettings(vararg fields: Pair<String, Any?>) = saveSettings(fields.associate { (name, value) -> listOf(name) to value })
+
+    /** For a field within a field, as in [save]. */
+    fun saveSettings(fields: Map<List<String>, Any?>) = root.save(fields)
 
     /**
      * Replaces the given fields of one document and leaves its other fields alone, so two devices can
@@ -106,6 +112,16 @@ class ModuleStore internal constructor(
     fun delete(collection: String, id: String) {
         root.collection(collection).document(id).delete()
             .addOnFailureListener { Log.w(TAG, "The cloud refused a change", it) }
+    }
+
+    /** Many at once: whoever is listening gets one answer and not one for each. All or none, for every [MOST_AT_ONCE] of them. */
+    fun change(changes: List<Change>) = changes.chunked(MOST_AT_ONCE).forEach { some ->
+        val batch = db.batch()
+        some.forEach { change ->
+            val document = root.collection(change.collection).document(change.id)
+            if (change.fields == null) batch.delete(document) else batch.set(document, data(change.fields), merging(change.fields))
+        }
+        batch.commit().addOnFailureListener { Log.w(TAG, "The cloud refused a change", it) }
     }
 
     /** Sends and fetches what is waiting. Suspends for as long as there is no connection. [days] as in [documents]. */
@@ -125,14 +141,19 @@ class ModuleStore internal constructor(
     }
 
     private fun DocumentReference.save(fields: Map<List<String>, Any?>) {
+        set(data(fields), merging(fields)).addOnFailureListener { Log.w(TAG, "The cloud refused a change", it) }
+    }
+
+    private fun merging(fields: Map<List<String>, Any?>) = SetOptions.mergeFieldPaths(fields.keys.map { FieldPath.of(*it.toTypedArray()) })
+
+    private fun data(fields: Map<List<String>, Any?>): Map<String, Any> {
         val data = HashMap<String, Any>()
         for ((path, value) in fields) {
             @Suppress("UNCHECKED_CAST")
             val parent = path.dropLast(1).fold(data) { map, name -> map.getOrPut(name) { HashMap<String, Any>() } as HashMap<String, Any> }
             parent[path.last()] = value ?: FieldValue.delete()
         }
-        set(data, SetOptions.mergeFieldPaths(fields.keys.map { FieldPath.of(*it.toTypedArray()) }))
-            .addOnFailureListener { Log.w(TAG, "The cloud refused a change", it) }
+        return data
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -154,5 +175,6 @@ class ModuleStore internal constructor(
 
     private companion object {
         const val TAG = "Cloud"
+        const val MOST_AT_ONCE = 500
     }
 }

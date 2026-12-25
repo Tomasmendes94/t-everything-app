@@ -93,6 +93,7 @@ dependencies {
     implementation(project(":feature:birthdays"))
     implementation(project(":feature:books"))
     implementation(project(":feature:diet"))
+    implementation(project(":feature:money"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

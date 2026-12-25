@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "T"
-include(":app", ":core:ai", ":core:data", ":core:files", ":core:module", ":core:reminders", ":core:ui", ":feature:audiobooks", ":feature:birthdays", ":feature:books", ":feature:diet")
+include(":app", ":core:ai", ":core:data", ":core:files", ":core:module", ":core:reminders", ":core:ui", ":feature:audiobooks", ":feature:birthdays", ":feature:books", ":feature:diet", ":feature:money")
