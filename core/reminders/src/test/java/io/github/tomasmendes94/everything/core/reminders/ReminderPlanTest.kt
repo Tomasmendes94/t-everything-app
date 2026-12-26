@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.core.reminders
 
+import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import org.junit.Assert.assertEquals
@@ -12,7 +13,7 @@ class ReminderPlanTest {
     private val midnight = nine.toLocalDate().plusDays(1).atStartOfDay()
 
     private fun reminder(id: String, at: LocalDateTime, until: LocalDateTime) =
-        Reminder(id, at, until, "Title", "Text", ReminderChannel("c", "C", "", urgent = true), route = "x")
+        Reminder(id, at, until, "Title", "Text", ReminderChannel("c", "C", "", Priority.HIGH), route = "x")
 
     private val today = reminder("today", nine, midnight)
     private val later = reminder("later", nine.plusDays(3), midnight.plusDays(3))

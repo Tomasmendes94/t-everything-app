@@ -39,12 +39,15 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  ai-function:
+  backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      matrix:
+        service: [ai, agent]
     defaults:
       run:
-        working-directory: backend/ai
+        working-directory: backend/${{ matrix.service }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: npm ci

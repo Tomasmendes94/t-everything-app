@@ -89,6 +89,7 @@ dependencies {
     implementation(project(":core:module"))
     implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
+    implementation(project(":feature:alerts"))
     implementation(project(":feature:audiobooks"))
     implementation(project(":feature:birthdays"))
     implementation(project(":feature:books"))

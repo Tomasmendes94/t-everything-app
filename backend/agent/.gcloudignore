@@ -1,0 +1,5 @@
+node_modules/
+*.test.mjs
+dev.mjs
+README.md
+deploy.sh

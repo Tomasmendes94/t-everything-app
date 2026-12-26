@@ -7,6 +7,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.content.edit
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderReply
 import kotlinx.coroutines.CancellationException
@@ -48,6 +49,12 @@ class Reminders(
     private val modules: List<FeatureModule>,
 ) {
     private val mutex = Mutex()
+
+    /** Apart from [mutex], which a sync holds while it waits for the modules: a pushed alarm cannot wait for that. */
+    private val showing = Mutex()
+
+    /** Pushed while a sync was asking the modules, so it may not know them yet. Only used within [showing]. */
+    private val pushedMeanwhile = HashSet<String>()
     private val notifier = Notifier(context)
     private val prefs = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
 
@@ -104,24 +111,62 @@ class Reminders(
             }
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
+            showing.withLock { pushedMeanwhile.clear() }
             val planned = modules.flatMap { planned(it, today) }
-            notifier.createChannels(planned.map { it.channel }.distinct())
-            // Marked as sent, rescheduled or hidden since, maybe on the other device.
-            notifier.cancelExcept(planned.mapTo(HashSet()) { it.id })
-
-            val due = dueNow(planned, now, shown.all.keys)
-            for (reminder in due) {
-                // Blocked notifications are tried again on the next sync.
-                if (notifier.show(reminder)) shown.edit(commit = true) { putLong(reminder.id, today.toEpochDay()) }
+            showing.withLock {
+                // Marked as sent, rescheduled or hidden since, maybe on the other device.
+                notifier.cancelExcept(planned.mapTo(HashSet(pushedMeanwhile)) { it.id })
+                showDue(planned, now)
             }
-            if (due.isNotEmpty()) forgetShownBefore(today.minusDays(2 * CATCH_UP_DAYS))
             armAlarm(nextAlarm(planned, now))
         }
     }
 
+    /**
+     * For news that was pushed to this device: shows the ones of [reminders] that are due, without asking any module.
+     * The module [moduleId] has to give them in its own [FeatureModule.reminders] too, or the next sync takes them down.
+     */
+    suspend fun showNow(moduleId: String, reminders: List<Reminder>) = showing.withLock {
+        withContext(Dispatchers.IO) {
+            if (!enabled.value) return@withContext
+            val news = reminders.map { it.of(moduleId) }
+            pushedMeanwhile += news.map { it.id }
+            showDue(news, LocalDateTime.now())
+        }
+    }
+
+    private fun showDue(planned: List<Reminder>, now: LocalDateTime) {
+        notifier.createChannels(planned.map { it.channel }.distinct())
+        val today = now.toLocalDate()
+        val due = dueNow(planned, now, shown.all.keys)
+        for (reminder in due) {
+            // Blocked notifications are tried again on the next sync.
+            if (!notifier.show(reminder)) continue
+            shown.edit(commit = true) { putLong(reminder.id, today.toEpochDay()) }
+            if (reminder.channel.priority == Priority.ALARM) stopRingingLater(reminder.id)
+        }
+        if (due.isNotEmpty()) forgetShownBefore(today.minusDays(2 * CATCH_UP_DAYS))
+    }
+
+    private fun stopRingingLater(id: String) {
+        val intent = Intent(context, StopRingingReceiver::class.java).putExtra(Notifier.TAG, id)
+        val pending = PendingIntent.getBroadcast(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        wakeAt(System.currentTimeMillis() + RING_MILLIS, pending)
+    }
+
+    /** Nobody stopped the alarm [id]: from now on it is a notification like any other. */
+    internal suspend fun stopRinging(id: String) = mutex.withLock {
+        val module = modules.firstOrNull { id.startsWith("${it.id}|") } ?: return@withLock
+        if (!notifier.isShown(id)) return@withLock
+        val reminder = planned(module, LocalDate.now()).firstOrNull { it.id == id }
+        if (reminder != null) notifier.show(reminder, ring = false) else notifier.cancel(id)
+    }
+
     /** Back far enough for reminders that can still be shown late, ahead far enough for the next one. */
     private suspend fun planned(module: FeatureModule, today: LocalDate): List<Reminder> =
-        module.reminders(today.minusDays(CATCH_UP_DAYS), today.plusYears(1)).map { it.copy(id = "${module.id}|${it.id}") }
+        module.reminders(today.minusDays(CATCH_UP_DAYS), today.plusYears(1)).map { it.of(module.id) }
+
+    private fun Reminder.of(moduleId: String) = copy(id = "$moduleId|$id")
 
     /** Hands what you typed in the notification [id] to its module, and shows the module's reply there. */
     internal suspend fun answer(id: String, text: String) {
@@ -159,7 +204,11 @@ class Reminders(
             alarmManager.cancel(pending)
             return
         }
-        val triggerAt = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        wakeAt(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pending)
+    }
+
+    private fun wakeAt(triggerAt: Long, pending: PendingIntent) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
         // RTC_WAKEUP = wall-clock time, wakes the device. "AllowWhileIdle" = also fires in Doze.
         try {
             if (SystemAccess.canScheduleExactAlarms(context)) {
@@ -176,5 +225,6 @@ class Reminders(
     private companion object {
         const val ENABLED = "this_device_sends_reminders"
         const val CATCH_UP_DAYS = 14L
+        const val RING_MILLIS = 5 * 60_000L
     }
 }

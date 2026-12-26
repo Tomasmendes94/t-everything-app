@@ -58,6 +58,14 @@ class DismissReceiver : BroadcastReceiver() {
         NotificationManagerCompat.from(context).cancel(intent.getStringExtra(Notifier.TAG), 0)
 }
 
+/** An alarm has rung long enough. */
+class StopRingingReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra(Notifier.TAG) ?: return
+        inBackground { context.reminders.stopRinging(id) }
+    }
+}
+
 /** Gets what you typed in a reminder's notification. */
 class AnswerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

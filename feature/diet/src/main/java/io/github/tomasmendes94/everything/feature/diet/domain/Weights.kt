@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.feature.diet.domain
 
+import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import io.github.tomasmendes94.everything.core.module.ReminderInput
@@ -8,7 +9,7 @@ import io.github.tomasmendes94.everything.feature.diet.data.Weight
 import java.time.LocalDate
 import java.util.Locale
 
-private val CHANNEL = ReminderChannel("weight", "Weight reminders", "On the mornings you chose", urgent = false)
+private val CHANNEL = ReminderChannel("weight", "Weight reminders", "On the mornings you chose", Priority.NORMAL)
 
 /** "80,4", "80.4" or "80.4 kg". Null when it cannot be a person's weight. */
 internal fun parseKg(text: String): Double? =

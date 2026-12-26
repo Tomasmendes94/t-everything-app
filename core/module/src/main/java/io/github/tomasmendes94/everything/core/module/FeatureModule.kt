@@ -76,6 +76,20 @@ data class ReminderChannel(
     val id: String,
     val name: String,
     val description: String,
-    /** Pops up on screen instead of only appearing in the list. */
-    val urgent: Boolean,
+    val priority: Priority,
 )
+
+/** How much a notification may disturb you. Android keeps what you change about it in its own settings. */
+enum class Priority {
+    /** Silent, only in the list. */
+    LOW,
+
+    /** Makes a sound. */
+    NORMAL,
+
+    /** Makes a sound and pops up on screen. */
+    HIGH,
+
+    /** Rings like an alarm clock until you stop it, for a few minutes at most. Also when the phone is on silent. */
+    ALARM,
+}

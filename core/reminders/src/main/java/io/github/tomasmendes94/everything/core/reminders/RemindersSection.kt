@@ -69,7 +69,7 @@ fun RemindersSection(reminders: Reminders) {
     }
 
     SectionCard("Reminders") {
-        LabeledRow("This device sends reminders", supporting = "Leave it on for one device only, or every reminder arrives twice.") {
+        LabeledRow("This device sends reminders", supporting = "Alerts too. Leave it on for one device only, or everything arrives twice.") {
             Switch(checked = enabled, onCheckedChange = reminders::setEnabled)
         }
         if (enabled) {
@@ -86,6 +86,13 @@ fun RemindersSection(reminders: Reminders) {
                 okText = "Excluded: reminders stay reliable",
                 problem = "Android may stop T in the background and cancel its reminders.",
                 fix = { SystemAccess.open(context, SystemAccess.batteryOptimizationRequest(context)) },
+            )
+            // There is no such setting before Android 14, and then it is always allowed.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) StatusRow(
+                ok = access.alarmScreen,
+                label = "Alarms on the locked screen",
+                problem = "An alarm rings, but the screen stays off.",
+                fix = { SystemAccess.open(context, SystemAccess.alarmScreenSettings(context)) },
             )
             TextButton(onClick = { SystemAccess.open(context, SystemAccess.notificationSettings(context)) }) {
                 Text("Notification sounds & channels")

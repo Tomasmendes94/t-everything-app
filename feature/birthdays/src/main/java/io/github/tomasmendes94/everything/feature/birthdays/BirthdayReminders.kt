@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.feature.birthdays
 
+import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
@@ -14,10 +15,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-private val ON_THE_DAY = ReminderChannel("birthday", "Birthday reminders", "On the day of a birthday", urgent = true)
-private val IN_ADVANCE = ReminderChannel("advance", "Advance reminders", "Some days before a birthday", urgent = false)
+private val ON_THE_DAY = ReminderChannel("birthday", "Birthday reminders", "On the day of a birthday", Priority.HIGH)
+private val IN_ADVANCE = ReminderChannel("advance", "Advance reminders", "Some days before a birthday", Priority.NORMAL)
 private val MESSAGE = ReminderChannel(
-    "scheduled_message", "Scheduled messages", "When it's time to send a scheduled birthday message", urgent = true,
+    "scheduled_message", "Scheduled messages", "When it's time to send a scheduled birthday message", Priority.HIGH,
 )
 
 private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEEE, d MMM")

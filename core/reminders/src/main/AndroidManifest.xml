@@ -15,7 +15,24 @@
     <!-- Lets us show the system "stop optimizing battery for this app?" dialog directly. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- An alarm turns on the screen of a locked phone. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application>
+        <activity
+            android:name=".AlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
+        <receiver
+            android:name=".StopRingingReceiver"
+            android:exported="false" />
+
         <!-- Fired by our single exact alarm (explicit PendingIntent, so it needn't be exported). -->
         <receiver
             android:name=".AlarmReceiver"

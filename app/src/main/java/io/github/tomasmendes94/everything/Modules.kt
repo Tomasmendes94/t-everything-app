@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.tomasmendes94.everything.core.ai.Ai
 import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.feature.alerts.AlertsModule
 import io.github.tomasmendes94.everything.feature.audiobooks.AudiobooksModule
 import io.github.tomasmendes94.everything.feature.birthdays.BirthdaysModule
 import io.github.tomasmendes94.everything.feature.books.BooksModule
@@ -18,4 +19,5 @@ fun createModules(context: Context, cloud: Cloud, scope: CoroutineScope): List<F
     AudiobooksModule(context, Ai(cloud), scope),
     BooksModule(context, cloud, scope),
     BirthdaysModule(context, cloud, scope),
+    AlertsModule(context, cloud, scope),
 )

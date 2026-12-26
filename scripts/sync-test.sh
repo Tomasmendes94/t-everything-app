@@ -3,7 +3,7 @@
 # Uses the debug app and the Firebase emulators, never real data.
 #
 # Before it: `npm run emulators` in firebase/, a phone emulator on port 5554, any other one on 5556, and
-# `./gradlew assembleDebug assembleDebugAndroidTest`; for diet also `npm run dev` in backend/ai. It replaces all contacts on those two emulators.
+# `./gradlew assembleDebug assembleDebugAndroidTest`; for diet also `npm run dev` in backend/ai, for alerts in backend/agent. It replaces all contacts on those two emulators.
 #
 # `scripts/sync-test.sh` tests every module; `scripts/sync-test.sh diet` only that one.
 set -uo pipefail
@@ -370,7 +370,80 @@ see *79.8 kg"
   real_clock $phone
 }
 
+# agent <tool> <JSON>: what an agent does, without MCP
+agent() { curl -s -m 15 -X POST "http://localhost:8788/$1" -H 'authorization: Bearer read' -d "$2"; }
+
+# that <what> <command>: for what cannot be seen on a screen
+that() {
+  local what=$1; shift; checks=$((checks + 1))
+  if "$@"; then echo "PASS  $checks. $what"; else echo "FAIL  $checks. $what"; failed=1; fi
+}
+# Android writes down for each notification whether it vibrated, made a sound and lit up. Counts the alerts with a sound.
+sounds() { on $phone shell logcat -d -b events | grep notification_alert | grep 'alerts|' | grep -cE ',[01],1,[01],[0-9]+,[0-9]+\]'; }
+# Without the test app, because Android stops T, and with it an alarm, when that starts.
+screen() { on $phone shell 'uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml'; }
+stop_alarm() {
+  local at; at=$(screen | grep -oE 'text="Stop"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | grep -oE '[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+' | tr -c '0-9\n' ' ')
+  [ -n "$at" ] && set -- $at && on $phone shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) && sleep 3
+}
+ringing() { on $phone shell dumpsys notification | grep -q 'flags=INSISTENT'; }
+
+test_alerts() {
+  forget_cloud
+  prepare $phone & prepare $tablet & wait
+  on $phone shell "setprop debug.t.device emulator-$phone; appops set $APP USE_FULL_SCREEN_INTENT allow"
+check 'sign in: there are no alerts yet' 'open
+tap Sign in with Google
+see Meals today
+scroll All alerts
+see None in the last 30 days
+wait 5' 'open
+tap Sign in with Google
+see Meals today
+wait 3'
+
+  on $phone shell "logcat -b events -c; am start -n $APP/io.github.tomasmendes94.everything.MainActivity > /dev/null; sleep 5; input keyevent HOME; am kill $APP"
+  that 'only the phone gets a push message' grep -q '"devices":1,' <<< "$(agent send_alert '{"title":"Disk nearly full","text":"3 GB left","source":"PC check"}')"
+  sleep 8
+  that 'it makes a sound, with T closed' eval '[ "$(sounds)" = 1 ]'
+check 'an alert reaches the phone while T is closed, and the tablet shows it without a notification' 'shade
+see Disk nearly full' 'open
+see Disk nearly full
+shade
+never *3 GB left
+back'
+
+  on $phone shell "logcat -b events -c; am start -n $APP/io.github.tomasmendes94.everything.MainActivity > /dev/null; sleep 5; input keyevent HOME"
+  agent send_alert '{"title":"Report is ready","priority":"low"}' > /dev/null; sleep 5
+  that 'a low one makes no sound' eval '[ "$(sounds)" = 0 ] && on $phone shell dumpsys notification --noredact | grep -q "Report is ready"'
+
+  on $phone shell "cmd audio set-ringer-mode SILENT; cmd notification set_dnd priority; input keyevent SLEEP"
+  agent send_alert '{"title":"Server is down","text":"No answer for 10 minutes","priority":"alarm","link":"https://example.com/status"}' > /dev/null; sleep 6
+  that 'an alarm rings, with the phone on silent and Do Not Disturb' eval '[ "$(sounds)" = 1 ] && ringing'
+  that 'the alarm is on the screen of the sleeping phone' eval 'screen | grep -q "Server is down.*No answer for 10 minutes"'
+  that 'Stop ends it' eval 'stop_alarm && ! ringing'
+
+  agent send_alert '{"title":"Water leak","priority":"alarm"}' > /dev/null; sleep 6
+  on $phone shell "am broadcast -n $APP/io.github.tomasmendes94.everything.core.reminders.StopRingingReceiver --es reminder_id '$(on $phone shell dumpsys notification --noredact | grep 'flags=INSISTENT\|NotificationRecord(' | grep -m1 INSISTENT | grep -oE 'tag=[^ ]+' | cut -d= -f2)'" > /dev/null; sleep 4
+  that 'after five minutes the alarm is an ordinary notification' eval '! ringing && on $phone shell dumpsys notification --noredact | grep -q "Water leak"'
+  on $phone shell "cmd audio set-ringer-mode NORMAL; cmd notification set_dnd off"
+
+check 'opened on the tablet: they are not new on the phone, and its notifications go away' 'home
+shade
+wait 12
+gone Water leak
+gone Disk nearly full
+open
+see Meals today
+never Water leak' 'open
+tap Water leak
+see New
+see Open example.com
+wait 6'
+  that 'an agent reads the alerts back, newest first' grep -qE '"title":"Water leak".*"seen":true.*"title":"Disk nearly full"|"seen":true.*"title":"Water leak".*"title":"Disk nearly full"' <<< "$(agent read_data '{"module":"alerts","collection":"alerts","from":"2026-01-01"}')"
+}
+
 on $tablet shell 'wm size 1600x2560; wm density 320'
-for module in ${@:-birthdays diet}; do "test_$module"; done
+for module in ${@:-birthdays diet alerts}; do "test_$module"; done
 on $tablet shell 'wm size reset; wm density reset'
 exit $failed

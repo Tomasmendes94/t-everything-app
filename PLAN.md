@@ -7,7 +7,7 @@ typed calories as 0.7; quicker screens as 0.8; the new look as 0.9; amounts in p
 
 ## 1. The shape of it
 
-One native Android app, in Kotlin and Jetpack Compose like Birthday Boy, plus one small cloud function.
+One native Android app, in Kotlin and Jetpack Compose like Birthday Boy, plus two small cloud functions.
 
 ```
  Phone (T)                          Tablet (T)
@@ -33,6 +33,8 @@ One native Android app, in Kotlin and Jetpack Compose like Birthday Boy, plus on
 | A new Google Cloud project | Keeps T's data, billing and permissions apart from the existing Email Digest project. |
 | One function for AI | Keeps provider keys out of the APK and makes the provider a server setting. |
 
+A second function, `backend/agent`, is how agents reach T: it sends alerts and can read T's data (section 11).
+
 ## 2. Modules
 
 ```
@@ -48,7 +50,9 @@ T/
   feature/audiobooks/  the player and the organiser, section 9
   feature/books/       the shelf and the reader, section 9
   feature/money/       spending, bills and investments, section 10
+  feature/alerts/      what your agents want you to know, section 11
   backend/ai/          the cloud function: the AI, and the bank connection
+  backend/agent/       the MCP server for agents, section 11
 ```
 
 Every module implements one contract:
@@ -412,9 +416,31 @@ Agreed on 2026-12-25: everything up to 0.14, in this order.
 Proposed for afterwards, not decided: 0.16 less exporting (the Caixa connection, Trade Republic payments from the phone's notifications);
 later a tax checklist per year, split payments, saving for yearly costs, credit cards.
 
+## 11. Alerts and access for agents (released as 0.16 on 2026-12-26)
+
+An agent or a script sends an alert, and the phone shows it within seconds, also when T is closed. `backend/agent` is an MCP
+server on Cloud Run that only runs while somebody calls it, so it stays within the free allowance [13]. Push messages are free [14].
+
+| Priority | What the phone does |
+|---|---|
+| low | Shows it in the list of notifications, silently |
+| normal | Makes a sound |
+| high | Makes a sound and pops up |
+| alarm | Rings like an alarm clock until you stop it, for 5 minutes at most, and turns on the screen. Also on silent, and in Do Not Disturb as long as that lets alarms through |
+
+- **The four priorities are for every module.** They are in `core/module` (`Priority`), and birthday and weight reminders use them too.
+- **An alert is saved before it is pushed.** If the push message gets lost, T finds the alert when it looks for changes, about once an hour.
+  An alarm that comes more than an hour late does not ring any more; it pops up.
+- **Which device:** the ones with "This device sends reminders" on. Every device shows the list, and opening it on one takes the
+  notifications down on the other.
+- **Two keys.** One can only send alerts. The other can also read, and only what `backend/agent/data.mjs` lists. Nothing can be changed
+  through it. Reading is off unless the service is deployed with `T_READ=1`.
+- **Each notification is its own group.** Android 16 otherwise bundles all of T's, and then only the first makes a sound. That was
+  also so for two birthdays at the same moment.
+
 ## Sources
 
-1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25.
+1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 and 14 on 2026-12-26.
 
 1. https://developer.android.com/health-and-fitness/health-connect/migration/fit
 2. https://support.google.com/fit/answer/12830119 (seen in search results, page not opened)
@@ -429,3 +455,5 @@ later a tax checklist per year, split payments, saving for yearly costs, credit 
 10. https://enablebanking.com/terms/ ; https://enablebanking.com/docs/api/linked-accounts/
 11. https://enablebanking.com/api/aspsps ; https://enablebanking.com/docs/markets/pt/
 12. https://assets.traderepublic.com/assets/files/CA_PT-en.pdf , clause 1.3
+13. https://cloud.google.com/run/pricing
+14. https://firebase.google.com/pricing

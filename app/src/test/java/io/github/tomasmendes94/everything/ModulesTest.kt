@@ -5,6 +5,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import java.time.LocalDate
@@ -33,7 +34,7 @@ class ModulesTest {
             listOf(
                 Reminder(
                     "sample-$from", from.atTime(9, 0), to.atTime(23, 0), "Sample", "Text",
-                    ReminderChannel("sample", "Sample", "", urgent = false), route = "sample/home",
+                    ReminderChannel("sample", "Sample", "", Priority.NORMAL), route = "sample/home",
                 ),
             )
     }

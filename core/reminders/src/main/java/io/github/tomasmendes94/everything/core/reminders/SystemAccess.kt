@@ -6,8 +6,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationManagerCompat
 
 /** Checks for system settings reminders depend on, and intents to fix them. */
@@ -17,12 +19,14 @@ object SystemAccess {
         val notifications: Boolean,
         val exactAlarms: Boolean,
         val batteryUnrestricted: Boolean,
+        val alarmScreen: Boolean,
     )
 
     fun snapshot(context: Context) = Snapshot(
         notifications = notificationsAllowed(context),
         exactAlarms = canScheduleExactAlarms(context),
         batteryUnrestricted = isIgnoringBatteryOptimizations(context),
+        alarmScreen = canShowAlarmScreen(context),
     )
 
     /** Covers both the Android 13+ runtime permission and the user switching notifications off. */
@@ -34,6 +38,14 @@ object SystemAccess {
 
     fun isIgnoringBatteryOptimizations(context: Context): Boolean =
         context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+
+    /** Whether an alarm may turn on the screen of a locked phone. Before Android 14 it always may. */
+    fun canShowAlarmScreen(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || NotificationManagerCompat.from(context).canUseFullScreenIntent()
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun alarmScreenSettings(context: Context) =
+        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", context.packageName, null))
 
     fun appSettings(context: Context) =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
