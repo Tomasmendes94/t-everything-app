@@ -34,7 +34,7 @@ class BankReturnActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         lightEdgeToEdge()
         super.onCreate(savedInstanceState)
-        model.finish((application as MoneyHost).money.bank, intent.data)
+        model.finish((application as MoneyHost).money.banks, intent.data)
         setContent {
             TTheme {
                 Scaffold { insets ->
@@ -70,12 +70,12 @@ internal class ReturnViewModel : ViewModel() {
         private set
     private var started = false
 
-    fun finish(bank: EnableBankingLink, returned: Uri?) {
+    fun finish(banks: List<EnableBankingLink>, returned: Uri?) {
         if (started) return
         started = true
         viewModelScope.launch {
             result = try {
-                if (returned == null) "Nothing came back from the bank." else connected(bank.finish(returned))
+                if (returned == null) "Nothing came back from the bank." else connected((banks.firstOrNull { it.asked(returned) } ?: banks.first()).finish(returned))
             } catch (e: BankException) {
                 e.message
             }

@@ -22,6 +22,7 @@ import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.feature.money.bank.BankException
 import io.github.tomasmendes94.everything.feature.money.bank.BankLink
 import io.github.tomasmendes94.everything.feature.money.bank.BankState
+import io.github.tomasmendes94.everything.feature.money.domain.Account
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -32,7 +33,9 @@ import kotlinx.coroutines.launch
 private val syncTime = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
 
 @Composable
-internal fun CaixaSection(bank: BankLink, today: LocalDate) {
+internal fun BankSection(bank: BankLink, today: LocalDate) {
+    val name = bank.account.title
+    val balanceOnly = bank.account != Account.CAIXA
     val context = LocalContext.current
     val state by bank.state.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
@@ -51,16 +54,16 @@ internal fun CaixaSection(bank: BankLink, today: LocalDate) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ActivityNotFoundException) {
-                problem = "Install a browser to connect Caixa."
+                problem = "Install a browser to connect $name."
             } catch (e: Exception) {
-                problem = (e as? BankException)?.message ?: "Couldn’t reach Caixa. Try again."
+                problem = (e as? BankException)?.message ?: "Couldn’t reach $name. Try again."
             } finally {
                 busy = false
             }
         }
     }
 
-    SectionCard("Caixa") {
+    SectionCard(name) {
         val link = state
         val connected = link as? BankState.Connected
         val expired = connected != null && today > connected.until
@@ -69,6 +72,7 @@ internal fun CaixaSection(bank: BankLink, today: LocalDate) {
             BankState.NotConnected -> {
                 Text("Not connected")
                 Detail("Give Enable Banking permission to read your account. T never sees your bank password.")
+                if (balanceOnly) Detail("T only gets the cash balance this way. Keep adding exports for what you spent and invested.")
             }
             is BankState.Connected -> {
                 Text(if (expired) "Permission ended ${link.until.full()}" else "Connected until ${link.until.full()}")
@@ -83,12 +87,12 @@ internal fun CaixaSection(bank: BankLink, today: LocalDate) {
                 if (connected == null || expired) {
                     FilledTonalButton(enabled = !busy, onClick = {
                         runAction { context.startActivity(Intent(Intent.ACTION_VIEW, bank.start())) }
-                    }) { Text(if (expired) "Reconnect" else "Connect Caixa") }
+                    }) { Text(if (expired) "Reconnect" else "Connect $name") }
                 } else {
                     FilledTonalButton(enabled = !busy, onClick = {
                         runAction {
                             result = when (val added = bank.sync()) {
-                                0 -> "Up to date"
+                                null, 0 -> "Up to date"
                                 1 -> "1 new entry"
                                 else -> "$added new entries"
                             }
@@ -102,8 +106,8 @@ internal fun CaixaSection(bank: BankLink, today: LocalDate) {
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Disconnect Caixa?") },
-            text = { Text("T will stop updating this account. Entries already in T will stay.") },
+            title = { Text("Disconnect $name?") },
+            text = { Text(if (balanceOnly) "T will stop updating this balance. The last one stays in T." else "T will stop updating this account. Entries already in T will stay.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false

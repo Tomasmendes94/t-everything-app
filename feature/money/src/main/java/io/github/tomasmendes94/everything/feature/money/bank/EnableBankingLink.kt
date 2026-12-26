@@ -11,6 +11,7 @@ import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.data.ModuleStore
 import io.github.tomasmendes94.everything.feature.money.data.ImportException
 import io.github.tomasmendes94.everything.feature.money.data.Money
+import io.github.tomasmendes94.everything.feature.money.domain.Account
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -30,8 +31,12 @@ import java.util.UUID
 /**
  * The bank connection through T's cloud function, which has the key. Fetching runs in [scope], so that it
  * goes on when you leave the screen, and one at a time.
+ *
+ * Trade Republic only gives a day and an amount for each movement, so of that one T takes the balance. The
+ * movements come from its export.
  */
 class EnableBankingLink(
+    override val account: Account,
     context: Context,
     cloud: Cloud,
     private val store: ModuleStore,
@@ -43,24 +48,31 @@ class EnableBankingLink(
     private val prefs = context.getSharedPreferences("money_bank", Context.MODE_PRIVATE)
     private val lock = Mutex()
 
+    // Caixa was the only one at first, and its names stay.
+    private val field = if (account == Account.CAIXA) "bank" else "bank${account.name}"
+    private val stateKey = if (account == Account.CAIXA) "state" else "state${account.name}"
+
     override val state: Flow<BankState?> =
-        store.settings.map { settings -> settings?.let { bankState(Saved.read(it[FIELD]), today()) } }
+        store.settings.map { settings -> settings?.let { bankState(Saved.read(it[field]), today()) } }
 
     override suspend fun start(): Uri {
         // Comes back with the answer of the bank, so that no other link can connect T to an account.
         // It begins with the app's ID: the return page opens that app, which in a debug build ends in ".debug".
         val state = "$app~${UUID.randomUUID()}"
-        prefs.edit { putString(STATE, state) }
-        return read { call("start", JSONObject().put("state", state)).getString("url") }.toUri()
+        prefs.edit { putString(stateKey, state) }
+        return read { call("start", JSONObject().put("state", state).put("bank", account.name)).getString("url") }.toUri()
     }
 
-    /** What the browser came back with: connects and fetches all the history. Returns how many movements were added. */
-    suspend fun finish(returned: Uri): Int = alone {
-        val expected = prefs.getString(STATE, null)
+    /** Whether [returned] answers what this bank was asked last. */
+    fun asked(returned: Uri): Boolean = prefs.getString(stateKey, null).let { it != null && it == returned.getQueryParameter("state") }
+
+    /** What the browser came back with: connects and fetches all the history. Returns the same as [sync]. */
+    suspend fun finish(returned: Uri): Int? = alone {
+        val expected = prefs.getString(stateKey, null)
         if (expected == null || returned.getQueryParameter("state") != expected) {
             throw BankException("This answer from the bank was used already, or is not for this device. Start again in T.")
         }
-        prefs.edit { remove(STATE) }
+        prefs.edit { remove(stateKey) }
         val code = returned.getQueryParameter("code") ?: throw BankException(
             if (returned.getQueryParameter("error") == "access_denied") {
                 "You did not give permission."
@@ -79,7 +91,7 @@ class EnableBankingLink(
         }
     }
 
-    override suspend fun sync(): Int = alone {
+    override suspend fun sync(): Int? = alone {
         fetch(saved() ?: throw BankException("Connect the bank first."), present = true)
     }
 
@@ -103,7 +115,7 @@ class EnableBankingLink(
         val saved = saved() ?: return@alone
         try {
             call("disconnect", JSONObject().put("session", saved.session))
-            store.saveSettings(FIELD to null)
+            store.saveSettings(field to null)
         } catch (e: BankException) {
             // Forgetting it here would leave the permission at the bank with no way to take it back.
             save(saved.copy(problem = "Could not take back the permission. ${e.message}"))
@@ -111,16 +123,10 @@ class EnableBankingLink(
     }
 
     /** [present]: you are using T now, so the bank's limit on fetches does not count. */
-    private suspend fun fetch(saved: Saved, present: Boolean): Int {
+    private suspend fun fetch(saved: Saved, present: Boolean): Int? {
         try {
             if (saved.expired(today())) throw BankException(PERMISSION_AGAIN)
-            val from = saved.from()
-            val accounts = saved.accounts.map { account ->
-                val input = JSONObject().put("account", account.uid).put("from", (from ?: today()).toString())
-                    .put("all", from == null).put("present", present)
-                read { fetched(call("movements", input)) }
-            }
-            val added = money.add(statement(accounts, from)).added
+            val added = if (account == Account.CAIXA) movements(saved, present) else balance(saved, present)
             record(saved) { it.copy(lastSync = Instant.now(), lastTry = Instant.now(), problem = null) }
             return added
         } catch (e: CancellationException) {
@@ -140,6 +146,26 @@ class EnableBankingLink(
         }
     }
 
+    private suspend fun movements(saved: Saved, present: Boolean): Int {
+        val from = saved.from()
+        val accounts = saved.accounts.map { account ->
+            val input = JSONObject().put("account", account.uid).put("from", (from ?: today()).toString())
+                .put("all", from == null).put("present", present)
+            read { fetched(call("movements", input)) }
+        }
+        return money.add(statement(accounts, from)).added
+    }
+
+    /** Leaves alone until when T has movements: a balance does not say what you spent. */
+    private suspend fun balance(saved: Saved, present: Boolean): Int? {
+        val balances = saved.accounts.map { one ->
+            val input = JSONObject().put("account", one.uid).put("bank", account.name).put("present", present)
+            read { balance(account, call("balance", input)) } ?: throw BankException("${account.title} gave no balance. Try again later.")
+        }
+        money.saveBalance(total(balances))
+        return null
+    }
+
     private suspend fun call(step: String, input: JSONObject): JSONObject = try {
         ai.bank(step, input)
     } catch (e: AiException) {
@@ -155,9 +181,9 @@ class EnableBankingLink(
         throw BankException(UNUSABLE, e)
     }
 
-    private suspend fun saved(): Saved? = store.settings.first()?.let { Saved.read(it[FIELD]) }
+    private suspend fun saved(): Saved? = store.settings.first()?.let { Saved.read(it[field]) }
 
-    private fun save(saved: Saved) = store.saveSettings(FIELD to saved.fields())
+    private fun save(saved: Saved) = store.saveSettings(field to saved.fields())
 
     /** Not when the other device connected again or disconnected in the meantime. */
     private suspend fun record(used: Saved, change: (Saved) -> Saved) {
@@ -173,8 +199,6 @@ class EnableBankingLink(
 
     private companion object {
         const val TAG = "Bank"
-        const val FIELD = "bank"
-        const val STATE = "state"
         const val UNUSABLE = "The bank connection gave no usable answer. Try again."
     }
 }

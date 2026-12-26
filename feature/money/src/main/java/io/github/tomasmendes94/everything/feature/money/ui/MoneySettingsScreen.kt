@@ -31,7 +31,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun MoneySettingsScreen(money: Money, bank: BankLink, onBills: () -> Unit, onBack: () -> Unit) {
+fun MoneySettingsScreen(money: Money, banks: List<BankLink>, onBills: () -> Unit, onBack: () -> Unit) {
     val today = rememberToday()
     val budget by money.budget.collectAsStateWithLifecycle(null)
     val bills by money.bills.collectAsStateWithLifecycle(null)
@@ -50,7 +50,7 @@ fun MoneySettingsScreen(money: Money, bank: BankLink, onBills: () -> Unit, onBac
                     }
                 }
                 SectionCard("Balances") {
-                    Detail("Trade Republic exports have no balance. Enter the closing balance for a day you know.")
+                    Detail("Trade Republic exports have no balance. Connect it below, or enter the closing balance for a day you know.")
                     if (month == null) Detail("Loading…")
                     else Account.entries.forEach { account ->
                         val state = month.accounts.firstOrNull { it.account == account }
@@ -60,7 +60,7 @@ fun MoneySettingsScreen(money: Money, bank: BankLink, onBills: () -> Unit, onBac
                         }
                     }
                 }
-                CaixaSection(bank, today)
+                banks.forEach { BankSection(it, today) }
             }
         }
     }

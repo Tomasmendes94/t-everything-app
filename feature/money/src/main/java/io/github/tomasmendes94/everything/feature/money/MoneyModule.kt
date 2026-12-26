@@ -13,6 +13,7 @@ import io.github.tomasmendes94.everything.core.module.Shortcut
 import io.github.tomasmendes94.everything.feature.money.bank.EnableBankingLink
 import io.github.tomasmendes94.everything.feature.money.data.CloudMoney
 import io.github.tomasmendes94.everything.feature.money.data.Money
+import io.github.tomasmendes94.everything.feature.money.domain.Account
 import io.github.tomasmendes94.everything.feature.money.ui.BillsScreen
 import io.github.tomasmendes94.everything.feature.money.ui.MoneyScreen
 import io.github.tomasmendes94.everything.feature.money.ui.MoneySettingsScreen
@@ -34,12 +35,13 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
     private val store = cloud.module(id)
     private val cloudMoney = CloudMoney(context.applicationContext, store, cloud.account.email)
     val money: Money = cloudMoney
-    val bank = EnableBankingLink(context.applicationContext, cloud, store, money, scope)
+    /** Caixa first. */
+    val banks = Account.entries.map { EnableBankingLink(it, context.applicationContext, cloud, store, money, scope) }
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(HOME) { entry ->
             MoneyScreen(
-                money, bank,
+                money, banks.first(),
                 startTab = MoneyTab.entries.firstOrNull { it.name == entry.arguments?.getString("tab") } ?: MoneyTab.MONTH,
                 onOpenSettings = { nav.navigate(SETTINGS) },
                 onTrends = { nav.navigate("money/trends?month=$it") },
@@ -58,7 +60,7 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
         composable(SHOP) { entry -> ShopScreen(money, entry.arguments?.getString("key").orEmpty(), onBack = { nav.popBackStack() }) }
         composable(SORT) { SortScreen(money, onBack = { nav.popBackStack() }) }
         composable(BILLS) { BillsScreen(money, onBack = { nav.popBackStack() }) }
-        composable(SETTINGS) { MoneySettingsScreen(money, bank, onBills = { nav.navigate(BILLS) }, onBack = { nav.popBackStack() }) }
+        composable(SETTINGS) { MoneySettingsScreen(money, banks, onBills = { nav.navigate(BILLS) }, onBack = { nav.popBackStack() }) }
     }
 
     @Composable
@@ -70,7 +72,7 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
 
     override suspend fun refresh() {
         // On its own: the bank can take longer than a refresh may last.
-        scope.launch { bank.syncIfDue() }
+        banks.forEach { scope.launch { it.syncIfDue() } }
         cloudMoney.syncCloud()
     }
 

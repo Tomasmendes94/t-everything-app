@@ -354,7 +354,7 @@ Local only for now: the files and the progress stay on the phone.
   devices read on without knowing about each other, such as offline.
 - **Play Books** stays separate: T does not exchange its reading position with it. A book moves over once, as a file.
 
-## 10. Money (0.11, 0.14 and 0.15, all released on 2026-12-25)
+## 10. Money (0.11, 0.14 and 0.15 released on 2026-12-25, 0.17 on 2026-12-26)
 
 What you can still spend this month, where the money went, and what you own at Trade Republic.
 
@@ -364,9 +364,11 @@ What you can still spend this month, where the money went, and what you own at T
 |---|---|---|
 | Caixa | Automatic, through Enable Banking, a licensed Finnish service that reads accounts through the interface European law makes banks offer. Free for your own accounts [10], and it lists Caixa, as a beta [11] | One set-up of about half an hour (`backend/ai/README.md`), then permission again every 180 days |
 | Caixa, as a fallback and for older history | The file from Caixadirecta's website, shared to T | A few minutes per export |
-| Trade Republic | Its own transaction export: card payments, trades, dividends and interest in one file | About a minute each time; share the file to T |
+| Trade Republic, the cash balance | Automatic, also through Enable Banking | Permission again every 90 days |
+| Trade Republic, everything else | Its own transaction export: card payments, trades, dividends and interest in one file | About a minute each time; share the file to T |
 
-- **Trade Republic is not automatic on purpose.** The bank interface gives only dates and amounts, according to users. The
+- **From Trade Republic only the balance is automatic, on purpose.** For movements the bank interface gives only dates and amounts (seen on
+  2026-12-26: 100 movements, none with a text), so T could not tell what they were. The
   tools that read everything use Trade Republic's private interface, need approval in its app about once a day, and its
   customer agreement forbids them and allows it to close the account [12].
 - **Export as often as you like, with any period.** T recognises what it already has, also when the same payment comes from the file and from
@@ -378,7 +380,7 @@ What you can still spend this month, where the money went, and what you own at T
 
 - **One monthly limit** for flexible spending, instead of a budget per category. Bills are apart, and there is an amount to keep. "Left to
   spend" is what is left of the limit, or of the money in the accounts after the bills, whichever is lower. If a balance is missing or older than
-  10 days, only the limit counts and T says so.
+  10 days, only the limit counts and T says so. A balance can be newer than the movements: then it counts, and T still says that movements are missing.
 - **Moving money is not spending.** Transfers between Caixa and Trade Republic, and investments, are recognised and left out. A refund lowers
   the spending on the same shop.
 - **Categories** come from what you chose, then your rules ("always for this shop"), then what the bank says, then a list of well-known Portuguese
@@ -412,8 +414,9 @@ Agreed on 2026-12-25: everything up to 0.14, in this order.
 | 0.13 Bills find themselves (released in 0.14) | Suggested subscriptions and bills to confirm, price rises, what is due soon |
 | 0.14 Investments (released in 0.14) | Invested amount over time, return per year, dividends and interest per month, how the money is spread |
 | 0.15 Over time for a period (released) | From and To, starting with the last 12 months |
+| 0.17 Trade Republic's balance (released) | The cash balance through Enable Banking; the Caixa connection is live since the same day |
 
-Proposed for afterwards, not decided: 0.16 less exporting (the Caixa connection, Trade Republic payments from the phone's notifications);
+Proposed for afterwards, not decided: less exporting (Trade Republic payments from the phone's notifications);
 later a tax checklist per year, split payments, saving for yearly costs, credit cards.
 
 ## 11. Alerts and access for agents (released as 0.16 on 2026-12-26)

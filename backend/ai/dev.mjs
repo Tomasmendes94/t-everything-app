@@ -43,13 +43,20 @@ async function madeUpBank(url, { body } = {}) {
   const { pathname, searchParams } = new URL(url);
   const day = (back) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
   if (pathname === '/aspsps') {
-    return Response.json({ aspsps: [{ name: 'Caixa Geral de Depósitos', maximum_consent_validity: 180 * 86_400, required_psu_headers: ['Psu-Ip-Address'] }] });
+    return Response.json({ aspsps: [{ name: 'Caixa Geral de Depósitos', maximum_consent_validity: 180 * 86_400, required_psu_headers: ['Psu-Ip-Address'] },
+      { name: 'Trade Republic', maximum_consent_validity: 90 * 86_400 }] });
   }
   if (pathname === '/auth') {
-    const { redirect_url: redirect, state } = JSON.parse(body);
-    return Response.json({ url: `${redirect}?${new URLSearchParams({ code: 'made-up', state })}` });
+    const { redirect_url: redirect, state, aspsp } = JSON.parse(body);
+    return Response.json({ url: `${redirect}?${new URLSearchParams({ code: aspsp.name, state })}` });
   }
   if (pathname === '/sessions') {
+    if (JSON.parse(body).code === 'Trade Republic') {
+      return Response.json({
+        session_id: 'made-up-tr', access: { valid_until: `${day(-90)}T12:00:00Z` },
+        accounts: [{ uid: 'tr', currency: 'EUR', cash_account_type: 'CACC', product: 'CHECKING_ACCOUNT' }],
+      });
+    }
     return Response.json({
       session_id: 'made-up-session',
       access: { valid_until: `${day(-180)}T12:00:00Z` },
@@ -57,6 +64,9 @@ async function madeUpBank(url, { body } = {}) {
     });
   }
   const [, , account, what] = pathname.split('/');
+  if (what === 'balances' && account === 'tr') {
+    return Response.json({ balances: [{ balance_type: 'OTHR', reference_date: day(0), balance_amount: { currency: 'EUR', amount: '812.40' } }] });
+  }
   if (what === 'balances') {
     const amount = account === 'one' ? '1432.18' : '250.00';
     return Response.json({ balances: [{ balance_type: 'CLBD', reference_date: day(0), balance_amount: { currency: 'EUR', amount } }] });

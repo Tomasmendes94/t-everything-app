@@ -16,10 +16,10 @@ class MonthTest {
 
     private fun month(
         today: LocalDate, vararg movements: Movement, limit: Long? = 70000, keep: Long = 0, bills: List<Bill> = emptyList(),
-        balances: Map<Account, Long?> = emptyMap(), month: YearMonth = YearMonth.from(today), until: LocalDate = today,
+        balances: Map<Account, Long?> = emptyMap(), month: YearMonth = YearMonth.from(today), until: LocalDate = today, balanceOf: LocalDate = today,
     ) = monthView(
         month, today, movements.toList(), Budget(limit, keep), bills, { null },
-        balances.map { (account, cents) -> AccountData(account, until, cents?.let { KnownBalance(Balance(account, today, it), null) }) },
+        balances.map { (account, cents) -> AccountData(account, until, cents?.let { KnownBalance(Balance(account, balanceOf, it), null) }) },
     )
 
     private fun states(view: MonthView) = view.dues.map { it.date to it.state }
@@ -94,10 +94,21 @@ class MonthTest {
         assertFalse(rich.leftByCash)
     }
 
+    @Test fun `a bill from before the balance and after the last movement is in the balance already`() {
+        fun left(due: Int, until: Int) = month(
+            day(20), bills = listOf(bill("Film", 1000, day(due), Account.TRADE_REPUBLIC)), until = day(until), balances = mapOf(Account.TRADE_REPUBLIC to 9000),
+        ).leftCents
+        assertEquals("T cannot see it", 9000L, left(due = 15, until = 12))
+        assertEquals("T sees that it was not paid", 8000L, left(due = 15, until = 18))
+        assertEquals("today it can still come", 8000L, left(due = 20, until = 12))
+        assertEquals("still to come", 8000L, left(due = 25, until = 12))
+    }
+
     @Test fun `only the limit counts when the accounts are not known`() {
         val poor = mapOf<Account, Long?>(Account.CAIXA to 1000)
         assertEquals(1000L, month(day(20), balances = poor).leftCents)
-        assertEquals("old", 70000L, month(day(20), balances = poor, until = day(9)).leftCents)
+        assertEquals("old", 70000L, month(day(20), balances = poor, until = day(9), balanceOf = day(9)).leftCents)
+        assertEquals("only the movements are old", 1000L, month(day(20), balances = poor, until = day(9)).leftCents)
         assertTrue(month(day(20), balances = poor, until = day(9)).accounts.single().stale)
         assertFalse(month(day(20), balances = poor, until = day(10)).accounts.single().stale)
         assertEquals("one is missing", 70000L, month(day(20), balances = poor + (Account.TRADE_REPUBLIC to null)).leftCents)

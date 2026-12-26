@@ -43,7 +43,7 @@ beforeEach(() => {
   logged = [];
   replies = {
     'GET /aspsps': () => [200, { aspsps: [
-      { name: 'Another bank', maximum_consent_validity: 60 },
+      { name: 'Trade Republic', maximum_consent_validity: 7_776_000 },
       { name: 'Caixa Geral de Depósitos', maximum_consent_validity: 15_552_000, required_psu_headers: ['Psu-Ip-Address', 'Psu-User-Agent'] },
     ] }],
     'POST /auth': () => [200, { url: 'https://bank.example.com/approve' }],
@@ -142,6 +142,24 @@ test('the balance is the booked one, except a zero that is not true', async () =
   assert.equal(await of(balance('OPBD', '80.00')), null);
 });
 
+test('Trade Republic: its own permission, and only the balance', async () => {
+  assert.equal((await post('/bank/start', { state: 'x', bank: 'TRADE_REPUBLIC' })).status, 200);
+  const { body } = asked.find((it) => it.path === '/auth');
+  assert.deepEqual(body.aspsp, { name: 'Trade Republic', country: 'PT' });
+  assert.equal(body.access.valid_until, new Date(now.getTime() + (7_776_000 - 60) * 1000).toISOString());
+
+  asked = [];
+  replies['GET /accounts/a1/balances'] = () => [200, { balances: [{ balance_type: 'OTHR', name: 'AVAILABLE', reference_date: '2027-03-10', balance_amount: { currency: 'EUR', amount: '812.40' } }] }];
+  const headers = { 'x-forwarded-for': '192.0.2.7', 'user-agent': 'T test' };
+  assert.deepEqual(await post('/bank/balance', { account: 'a1', bank: 'TRADE_REPUBLIC', present: true }, { headers }), { status: 200, body: { balance: { date: '2027-03-10', cents: 81_240 } } });
+  assert.ok(!asked.some((it) => it.path.endsWith('transactions')));
+  assert.equal(asked.at(-1).headers['psu-ip-address'], '192.0.2.7');
+  // Of Caixa, a type that says nothing is not taken for the booked balance.
+  assert.equal((await fetchMovements()).body.balance, null);
+  replies['GET /accounts/a1/balances'] = () => [200, { balances: [] }];
+  assert.deepEqual((await post('/bank/balance', { account: 'a1', bank: 'TRADE_REPUBLIC' })).body, { balance: null });
+});
+
 test('when the owner is there, the bank is told what it asks for', async () => {
   const headers = { 'x-forwarded-for': '10.1.1.1, 192.0.2.7', 'user-agent': 'T test' };
   await post('/bank/movements', { account: 'a1', from: '2027-03-01', present: true }, { headers });
@@ -181,7 +199,7 @@ test('disconnect takes back the permission, also one that is already gone', asyn
   assert.equal((await post('/bank/disconnect', { session: 's-1' })).status, 502);
 });
 
-const routes = { start: { state: 'x' }, session: { code: 'x' }, movements: { account: 'a1', from: '2027-03-01' }, disconnect: { session: 's' } };
+const routes = { start: { state: 'x' }, session: { code: 'x' }, movements: { account: 'a1', from: '2027-03-01' }, balance: { account: 'a1' }, disconnect: { session: 's' } };
 
 test('every route refuses a stranger, and the bank is not asked', async () => {
   for (const [route, input] of Object.entries(routes)) {
@@ -195,7 +213,7 @@ test('every route refuses a stranger, and the bank is not asked', async () => {
 });
 
 test('bad requests do not reach the bank', async () => {
-  for (const [route, input] of [['start', {}], ['session', 'not json'], ['movements', { account: '../sessions', from: '2027-03-01' }],
+  for (const [route, input] of [['start', {}], ['start', { state: 'x', bank: 'toString' }], ['balance', { account: '../sessions' }], ['session', 'not json'], ['movements', { account: '../sessions', from: '2027-03-01' }],
     ['movements', { account: 'a1', from: 'yesterday' }], ['disconnect', null]]) {
     assert.equal((await post(`/bank/${route}`, input)).status, 400, route);
   }

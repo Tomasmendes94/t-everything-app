@@ -24,7 +24,7 @@ export function aiServer({ isOwner, providers, bank, models = defaultModels, tim
     if (request.method === 'GET' && url.pathname === '/bank/return') {
       return bank ? [200, returnPage(url.searchParams), returnHeaders] : notSetUp;
     }
-    const route = request.method === 'POST' && /^\/bank\/(start|session|movements|disconnect)$/.exec(request.url)?.[1];
+    const route = request.method === 'POST' && /^\/bank\/(start|session|movements|balance|disconnect)$/.exec(request.url)?.[1];
     if (!route) return [404, { error: 'not found' }];
     if (!(await allowed(request))) return [401, { error: 'not allowed' }];
     if (!bank) return notSetUp;

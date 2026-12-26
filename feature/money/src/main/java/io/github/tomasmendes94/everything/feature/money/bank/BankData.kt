@@ -92,6 +92,13 @@ internal fun session(answer: JSONObject): Saved {
 /** What the bank has of one account. */
 internal data class Fetched(val lines: List<Line>, val balance: Balance?, val to: LocalDate)
 
+/** The balance in the answer to `/bank/balance` or `/bank/movements`. Null when the bank gave none. */
+internal fun balance(account: Account, answer: JSONObject): Balance? =
+    answer.optJSONObject("balance")?.let { Balance(account, LocalDate.parse(it.getString("date")), it.getLong("cents")) }
+
+/** The balances of all the accounts at the bank, which are one account in T. */
+internal fun total(balances: List<Balance>): Balance = Balance(balances.first().account, balances.maxOf { it.date }, balances.sumOf { it.cents })
+
 /** The answer to `/bank/movements`. */
 internal fun fetched(answer: JSONObject): Fetched {
     val movements = answer.getJSONArray("movements")
@@ -104,9 +111,7 @@ internal fun fetched(answer: JSONObject): Fetched {
                 bankId = if (it.has("id")) it.getString("id") else null,
             )
         },
-        balance = answer.optJSONObject("balance")?.let {
-            Balance(Account.CAIXA, LocalDate.parse(it.getString("date")), it.getLong("cents"))
-        },
+        balance = balance(Account.CAIXA, answer),
         to = LocalDate.parse(answer.getString("to")),
     )
 }
@@ -136,4 +141,5 @@ internal fun statement(accounts: List<Fetched>, from: LocalDate?): Statement {
 private fun Fetched.balanceOn(date: LocalDate): Long =
     balance?.let { known -> known.cents + lines.filter { it.date > known.date && it.date <= date }.sumOf { it.cents } } ?: 0
 
-internal fun connected(added: Int) = "Connected. $added ${if (added == 1) "movement" else "movements"} added."
+/** [added] is null for a bank that only gives the balance. */
+internal fun connected(added: Int?) = if (added == null) "Connected. T has the balance now." else "Connected. $added ${if (added == 1) "movement" else "movements"} added."

@@ -8,7 +8,7 @@ app works out the address from those two names and the project number (`core/ai/
 | `tasks.mjs` | Each task: what goes to the model, what comes back, and which model does it |
 | `vertex.mjs` | The adapter for Gemini on Vertex AI. Another provider is another file like this one, listed in `main.mjs` |
 | `auth.mjs` | Lets in the owner's Google account and nobody else |
-| `bank.mjs` | The bank connection: Caixa through Enable Banking, at `/bank/...` |
+| `bank.mjs` | The bank connection: Caixa, and the balance of Trade Republic, through Enable Banking, at `/bank/...` |
 | `server.mjs` | Puts them together. Logs the task, the time and the token counts, never what you sent or what the bank said |
 | `dev.mjs` | For debug builds of T, on this PC, with made-up answers or the real AI, and a made-up bank |
 
@@ -32,11 +32,11 @@ You do this once:
    It also asks for a description, links to privacy and terms and a data protection e-mail; for your own use
    they are not checked. Note the application ID.
 3. In the control panel, activate the application by linking your own accounts. Link every Caixa account you
-   want in T: the others are not given to the application. This does not yet give T access.
+   want in T, and Trade Republic: the others are not given to the application. This does not yet give T access.
 4. Deploy: `T_PROJECT=... T_OWNER_EMAIL=... T_BANK_APP_ID=<application ID> T_BANK_KEY_FILE=<path to bank.key> ./deploy.sh`.
    It stores the key in Secret Manager (`t-bank-key`). After that you can delete `bank.key`.
 5. In T, connect the bank in the settings of Money. You approve in Caixadirecta, which you may have to open
-   yourself. The permission lasts 180 days at most; then T asks for it again.
+   yourself. The permission lasts 180 days at most, and 90 at Trade Republic; then T asks for it again.
 
 Deploy with `T_BANK_APP_ID` set every time: without it the connection is switched off. A new key: add it with
 `gcloud secrets versions add t-bank-key --data-file bank.key` and deploy again.

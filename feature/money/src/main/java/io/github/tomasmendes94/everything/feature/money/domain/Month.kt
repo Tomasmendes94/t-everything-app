@@ -42,6 +42,11 @@ internal fun monthView(
     val dues = everyDue.filter { it.date <= last }
     val unpaid = if (current) dues.filter { it.paidBy == null } else emptyList()
 
+    // The balance can be newer than the movements. What was due in between T cannot see, but the balance is from after it.
+    val toPay = unpaid.filterNot { due ->
+        val one = data.firstOrNull { it.account == due.bill.account }
+        one?.balance != null && due.date < one.balance.balance.date && (one.until == null || one.until <= due.date)
+    }
     val accounts = data.mapNotNull { one ->
         val balance = one.balance?.on(today, movements)
         val known = one.until ?: one.balance?.balance?.date ?: return@mapNotNull null
@@ -50,15 +55,15 @@ internal fun monthView(
             balanceCents = balance,
             until = known,
             stale = known.plusDays(STALE_DAYS) < today,
-            shortCents = balance?.minus(unpaid.filter { it.bill.account == one.account }.sumOf { it.bill.cents })?.takeIf { it < 0 },
+            shortCents = balance?.minus(toPay.filter { it.bill.account == one.account }.sumOf { it.bill.cents })?.takeIf { it < 0 },
         )
     }
 
     val spent = -sum(Group.FLEXIBLE)
     val left = budget.limitCents?.minus(spent)
-    val cash = accounts.takeIf { current && it.isNotEmpty() && it.none { account -> account.stale || account.balanceCents == null } }?.let { known ->
+    val cash = accounts.takeIf { current && it.isNotEmpty() && it.none { account -> account.balanceCents == null } && data.none { one -> one.balanceIsOld(today) } }?.let { known ->
         // What goes to your other account is still there to spend.
-        known.sumOf { it.balanceCents ?: 0 } - unpaid.filter { it.bill.category != Category.TRANSFER }.sumOf { it.bill.cents } - budget.keepCents
+        known.sumOf { it.balanceCents ?: 0 } - toPay.filter { it.bill.category != Category.TRANSFER }.sumOf { it.bill.cents } - budget.keepCents
     }
     val byCash = left != null && cash != null && cash < left
     return MonthView(
@@ -82,6 +87,10 @@ internal fun monthView(
         paying = entries.mapNotNullTo(HashSet()) { entry -> entry.movement.id.takeIf { it in paidBill } },
     )
 }
+
+/** Old is a balance with nothing after it, no movements and no newer balance, for [STALE_DAYS]. */
+private fun AccountData.balanceIsOld(today: LocalDate): Boolean =
+    listOfNotNull(until, balance?.balance?.date).maxOrNull()?.let { it.plusDays(STALE_DAYS) < today } == true
 
 /** Enough for a bill of the month before that was paid early, and to find what a refund belongs to. */
 internal const val MONTH_BEFORE = 40L

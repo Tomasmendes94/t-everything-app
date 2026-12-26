@@ -90,6 +90,14 @@ class BankDataTest {
     }
 
     @Test
+    fun aBankCanGiveOnlyTheBalance() {
+        val one = balance(Account.TRADE_REPUBLIC, JSONObject("""{"balance":{"date":"2027-03-10","cents":81240}}"""))
+        assertEquals(Balance(Account.TRADE_REPUBLIC, today, 81_240), one)
+        assertNull(balance(Account.TRADE_REPUBLIC, JSONObject("""{"balance":null}""")))
+        assertEquals(Balance(Account.TRADE_REPUBLIC, today, 81_340), total(listOf(one!!, Balance(Account.TRADE_REPUBLIC, day("2027-03-09"), 100))))
+    }
+
+    @Test
     fun anEmptyFetchStillCoversWhatWasAskedFor() {
         val none = Fetched(emptyList(), null, today)
         assertEquals(day("2027-03-01"), statement(listOf(none), day("2027-03-01")).from)
@@ -100,6 +108,7 @@ class BankDataTest {
     fun saysHowManyWereAdded() {
         assertEquals("Connected. 1 movement added.", connected(1))
         assertEquals("Connected. 214 movements added.", connected(214))
+        assertEquals("Connected. T has the balance now.", connected(null))
     }
 
     @Test

@@ -5,7 +5,8 @@ import { createPrivateKey } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { BadRequest } from './tasks.mjs';
 
-const BANK = 'Caixa Geral de Depósitos';
+/** By the name that T has for the account. */
+const BANKS = { CAIXA: 'Caixa Geral de Depósitos', TRADE_REPUBLIC: 'Trade Republic' };
 /** The app, to hand the answer of the bank back to. Debug builds add `.debug`. */
 const APP = 'io.github.tomasmendes94.everything';
 const ASPSPS = '/aspsps?country=PT&psu_type=personal';
@@ -37,7 +38,7 @@ export class BankError extends Error {
 /** The routes under /bank, for the settings of one Enable Banking application. */
 export function enableBanking({ appId, key, redirect, base = 'https://api.enablebanking.com', fetch = globalThis.fetch, now = () => new Date() }) {
   let signingKey;
-  let headersAsked;
+  const headersAsked = {};
 
   async function call(method, path, { body, headers, signal }) {
     // Read on the first use, so that a broken key stops the bank and not the AI.
@@ -64,9 +65,9 @@ export function enableBanking({ appId, key, redirect, base = 'https://api.enable
     return answer;
   }
 
-  async function bank(signal) {
+  async function bank(name, signal) {
     const { aspsps } = await call('GET', ASPSPS, { signal });
-    const found = aspsps?.find((it) => it.name === BANK);
+    const found = aspsps?.find((it) => it.name === name);
     if (!found) throw new BankError(502, 'bank-failed', 'the bank is not listed');
     return found;
   }
@@ -75,30 +76,33 @@ export function enableBanking({ appId, key, redirect, base = 'https://api.enable
    * The headers that tell the bank that the owner is there, which lifts its limit of 4 fetches a day.
    * It wants all of the ones it asks for, or none.
    */
-  async function ownerHeaders(request, signal) {
-    headersAsked ??= (await bank(signal)).required_psu_headers ?? ['Psu-Ip-Address', 'Psu-User-Agent'];
+  async function ownerHeaders(name, request, signal) {
+    headersAsked[name] ??= (await bank(name, signal)).required_psu_headers ?? ['Psu-Ip-Address', 'Psu-User-Agent'];
     const headers = {};
-    for (const name of headersAsked) {
-      const lower = name.toLowerCase();
+    for (const header of headersAsked[name]) {
+      const lower = header.toLowerCase();
       // Cloud Run adds the address it saw at the end; what is before it is whatever the caller claimed.
       const value = lower === 'psu-ip-address'
         ? request.headers['x-forwarded-for']?.split(',').at(-1).trim() || request.socket.remoteAddress
         : request.headers[lower.replace(/^psu-/, '')];
       if (!value) return {};
-      headers[name] = value;
+      headers[header] = value;
     }
     return headers;
   }
 
+  const today = () => now().toLocaleDateString('sv', { timeZone: 'Europe/Lisbon' });
+
   return {
     async start(input, request, signal) {
       const state = text(input?.state, /^[\w.~-]{1,200}$/, 'state');
-      const seconds = (await bank(signal)).maximum_consent_validity;
+      const name = bankName(input);
+      const seconds = (await bank(name, signal)).maximum_consent_validity;
       // A minute less than the longest, because the bank counts from when the request arrives there.
       const until = new Date(now().getTime() + (seconds - 60) * 1000).toISOString();
       const { url } = await call('POST', '/auth', {
         signal,
-        body: { access: { valid_until: until }, aspsp: { name: BANK, country: 'PT' }, state, redirect_url: redirect, psu_type: 'personal' },
+        body: { access: { valid_until: until }, aspsp: { name, country: 'PT' }, state, redirect_url: redirect, psu_type: 'personal' },
       });
       return { url };
     },
@@ -115,8 +119,8 @@ export function enableBanking({ appId, key, redirect, base = 'https://api.enable
     async movements(input, request, signal) {
       const account = text(input?.account, /^[\w-]{1,100}$/, 'account');
       const from = text(input?.from, /^\d{4}-\d{2}-\d{2}$/, 'from');
-      const headers = input.present === true ? await ownerHeaders(request, signal) : {};
-      const to = now().toLocaleDateString('sv', { timeZone: 'Europe/Lisbon' });
+      const headers = input.present === true ? await ownerHeaders(BANKS.CAIXA, request, signal) : {};
+      const to = today();
 
       // All the history is only given just after permission. A date would cut it short, so none is sent.
       const query = new URLSearchParams(input.all === true ? { strategy: 'longest' } : { date_from: from });
@@ -134,6 +138,15 @@ export function enableBanking({ appId, key, redirect, base = 'https://api.enable
       return { movements: movements(transactions), balance: balance(balances ?? [], to), to };
     },
 
+    /** Only the balance, for a bank whose movements say nothing but a day and an amount. */
+    async balance(input, request, signal) {
+      const account = text(input?.account, /^[\w-]{1,100}$/, 'account');
+      const headers = input.present === true ? await ownerHeaders(bankName(input), request, signal) : {};
+      const { balances } = await call('GET', `/accounts/${account}/balances`, { headers, signal });
+      // Trade Republic calls the money that is available "OTHR".
+      return { balance: balance(balances ?? [], today(), ['OTHR']) };
+    },
+
     async disconnect(input, request, signal) {
       const session = text(input?.session, /^[\w-]{1,100}$/, 'session');
       try {
@@ -144,6 +157,13 @@ export function enableBanking({ appId, key, redirect, base = 'https://api.enable
       return {};
     },
   };
+}
+
+/** Versions of T before 0.17 only know Caixa and do not say which bank. */
+function bankName(input) {
+  const bank = input?.bank ?? 'CAIXA';
+  if (!Object.hasOwn(BANKS, bank)) throw new BadRequest('bad bank');
+  return BANKS[bank];
 }
 
 function text(value, pattern, name) {
@@ -187,12 +207,12 @@ function words(remittance, name) {
 }
 
 /** Booked balances first. The ones of the day before (OPBD, PRCD) are left out. */
-function balance(balances, today) {
+function balance(balances, today, others = []) {
   const usable = balances
     .filter((it) => it.balance_amount?.currency === 'EUR')
     .map((it) => ({ type: it.balance_type, date: it.reference_date ?? today, cents: cents(it.balance_amount.amount) }));
   const available = usable.some((it) => ['ITAV', 'CLAV'].includes(it.type) && it.cents !== 0);
-  for (const type of ['CLBD', 'ITBD', 'ITAV', 'CLAV', 'XPCD']) {
+  for (const type of ['CLBD', 'ITBD', 'ITAV', 'CLAV', 'XPCD', ...others]) {
     // This group of banks is known to give a booked balance of zero for an account that has money.
     const found = usable.find((it) => it.type === type && !(type === 'CLBD' && it.cents === 0 && available));
     if (found) return { date: found.date, cents: found.cents };
