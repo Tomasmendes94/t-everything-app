@@ -2,6 +2,7 @@ package io.github.tomasmendes94.everything.core.reminders
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -206,6 +207,12 @@ class Reminders(
         }
         wakeAt(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pending)
     }
+
+    /** Runs [receiver] at once, with what Android only allows after an exact alarm. */
+    internal fun wakeNow(receiver: Class<out BroadcastReceiver>) = wakeAt(
+        System.currentTimeMillis(),
+        PendingIntent.getBroadcast(context, 0, Intent(context, receiver), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+    )
 
     private fun wakeAt(triggerAt: Long, pending: PendingIntent) {
         val alarmManager = context.getSystemService(AlarmManager::class.java)

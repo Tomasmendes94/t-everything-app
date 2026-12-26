@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -20,6 +21,7 @@ object SystemAccess {
         val exactAlarms: Boolean,
         val batteryUnrestricted: Boolean,
         val alarmScreen: Boolean,
+        val alarmVolume: Boolean,
     )
 
     fun snapshot(context: Context) = Snapshot(
@@ -27,6 +29,7 @@ object SystemAccess {
         exactAlarms = canScheduleExactAlarms(context),
         batteryUnrestricted = isIgnoringBatteryOptimizations(context),
         alarmScreen = canShowAlarmScreen(context),
+        alarmVolume = canHearAlarms(context),
     )
 
     /** Covers both the Android 13+ runtime permission and the user switching notifications off. */
@@ -42,6 +45,12 @@ object SystemAccess {
     /** Whether an alarm may turn on the screen of a locked phone. Before Android 14 it always may. */
     fun canShowAlarmScreen(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || NotificationManagerCompat.from(context).canUseFullScreenIntent()
+
+    /** Alarms have a volume of their own, and some phones let it go down to nothing. */
+    fun canHearAlarms(context: Context): Boolean =
+        context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) > 0
+
+    fun soundSettings() = Intent(Settings.ACTION_SOUND_SETTINGS)
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun alarmScreenSettings(context: Context) =

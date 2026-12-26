@@ -3,7 +3,6 @@ package io.github.tomasmendes94.everything.core.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -52,10 +51,16 @@ class SystemEventsReceiver : BroadcastReceiver() {
     }
 }
 
-/** Handles a reminder's "Dismiss" button. */
+/** Handles a reminder's "Dismiss" button, and an alarm's "Stop". */
 class DismissReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) =
-        NotificationManagerCompat.from(context).cancel(intent.getStringExtra(Notifier.TAG), 0)
+    override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra(Notifier.TAG)?.let(Notifier(context)::cancel)
+    }
+}
+
+/** See [Ringer.start]. */
+class RingAgainReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = Ringer.startAgain(context)
 }
 
 /** An alarm has rung long enough. */

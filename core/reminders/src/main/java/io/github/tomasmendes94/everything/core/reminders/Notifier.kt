@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.AudioAttributes
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
@@ -25,33 +23,47 @@ import io.github.tomasmendes94.everything.core.module.ReminderReply
 internal class Notifier(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
 
-    fun createChannels(channels: List<ReminderChannel>) = manager.createNotificationChannels(
-        channels.map {
-            val importance = when (it.priority) {
-                Priority.LOW -> NotificationManager.IMPORTANCE_LOW
-                Priority.NORMAL -> NotificationManager.IMPORTANCE_DEFAULT
-                Priority.HIGH, Priority.ALARM -> NotificationManager.IMPORTANCE_HIGH
-            }
-            NotificationChannel(it.id, it.name, importance).apply {
-                description = it.description
-                if (it.priority == Priority.ALARM) {
-                    // Played as an alarm, so at the volume of alarms and also on silent.
-                    val alarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-                    setSound(Settings.System.DEFAULT_ALARM_ALERT_URI, alarm)
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0, 800, 600, 800, 600)
-                }
-            }
-        },
-    )
+    fun createChannels(channels: List<ReminderChannel>) {
+        // Up to 0.17 Android played the sound of an alarm. That cannot be changed in a channel, so there is a new one.
+        channels.filter { it.priority == Priority.ALARM }.forEach { manager.deleteNotificationChannel(it.id) }
+        manager.createNotificationChannels(channels.map(::androidChannel))
+    }
+
+    private fun androidChannel(it: ReminderChannel): NotificationChannel {
+        val importance = when (it.priority) {
+            Priority.LOW -> NotificationManager.IMPORTANCE_LOW
+            Priority.NORMAL -> NotificationManager.IMPORTANCE_DEFAULT
+            Priority.HIGH, Priority.ALARM -> NotificationManager.IMPORTANCE_HIGH
+        }
+        return NotificationChannel(it.androidId, it.name, importance).apply {
+            description = it.description
+            // Ringer plays it.
+            if (it.priority == Priority.ALARM) setSound(null, null)
+        }
+    }
+
+    private val ReminderChannel.androidId get() = if (priority == Priority.ALARM) "${id}_rings" else id
 
     /** Returns false if notifications are blocked. [reply] is what it says after you typed in it. Without [ring] an alarm makes no sound. */
     @SuppressLint("MissingPermission") // checked via notificationsAllowed()
     fun show(reminder: Reminder, reply: ReminderReply? = null, ring: Boolean = true): Boolean {
         if (!SystemAccess.notificationsAllowed(context)) return false
+        val quiet = build(reminder, reply, ring = false)
+        // Switched off in Android's settings: then it does not ring either.
+        val blocked = manager.getNotificationChannel(reminder.channel.androidId)?.importance == NotificationManager.IMPORTANCE_NONE
+        if (reminder.channel.priority == Priority.ALARM && ring && !blocked) {
+            Ringer.start(context, Ring(reminder.id, build(reminder, reply, ring = true), quiet))
+        } else {
+            Ringer.stop(context, reminder.id)
+            manager.notify(reminder.id, 0, quiet)
+        }
+        return true
+    }
+
+    private fun build(reminder: Reminder, reply: ReminderReply?, ring: Boolean): Notification {
         val open = openIntent(reminder)
         val alarm = reminder.channel.priority == Priority.ALARM
-        val builder = NotificationCompat.Builder(context, reminder.channel.id)
+        val builder = NotificationCompat.Builder(context, reminder.channel.androidId)
             .setSmallIcon(R.drawable.ic_notification)
             .setCategory(if (alarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
@@ -74,18 +86,21 @@ internal class Notifier(private val context: Context) {
             builder.addAction(0, if (alarm) "Stop" else "Dismiss", dismissIntent(reminder))
         }
         loadPicture(reminder.pictureUri)?.let(builder::setLargeIcon)
-        if (alarm && ring) builder.setFullScreenIntent(alarmScreen(reminder), true) else if (alarm) builder.setSilent(true)
-        val notification = builder.build()
-        // Repeats the sound until you do something with the notification.
-        if (alarm && ring) notification.flags = notification.flags or Notification.FLAG_INSISTENT
-        manager.notify(reminder.id, 0, notification)
-        return true
+        if (alarm && ring) {
+            builder.setFullScreenIntent(alarmScreen(reminder), true)
+                .setDeleteIntent(dismissIntent(reminder)) // swiped away
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        } else if (alarm) {
+            builder.setSilent(true)
+        }
+        return builder.build()
     }
 
-    fun isShown(id: String) = manager.activeNotifications.any { it.tag == id }
+    fun isShown(id: String) = Ringer.isRinging(id) || manager.activeNotifications.any { it.tag == id }
 
     /** Takes down reminders that no longer apply. */
     fun cancelExcept(ids: Set<String>) {
+        Ringer.ringing()?.let { if (it !in ids) cancel(it) }
         manager.activeNotifications.forEach { shown ->
             val answered = shown.notification.extras.getBoolean(ANSWERED)
             shown.tag?.let { if (it !in ids && !answered) manager.cancel(it, shown.id) }
@@ -95,7 +110,7 @@ internal class Notifier(private val context: Context) {
     fun routeFrom(intent: Intent?): String? {
         val route = intent?.getStringExtra(ROUTE) ?: return null
         // A notification's button doesn't close it, so do it here.
-        intent.getStringExtra(TAG)?.let { manager.cancel(it, 0) }
+        intent.getStringExtra(TAG)?.let(::cancel)
         return route
     }
 
@@ -130,7 +145,10 @@ internal class Notifier(private val context: Context) {
         )
     }
 
-    fun cancel(id: String) = manager.cancel(id, 0)
+    fun cancel(id: String) {
+        Ringer.stop(context, id)
+        manager.cancel(id, 0)
+    }
 
     private fun loadPicture(uri: String?): Bitmap? = uri?.let {
         runCatching { context.contentResolver.openInputStream(it.toUri())?.use(BitmapFactory::decodeStream) }.getOrNull()

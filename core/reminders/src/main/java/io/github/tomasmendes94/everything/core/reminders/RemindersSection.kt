@@ -87,6 +87,13 @@ fun RemindersSection(reminders: Reminders) {
                 problem = "Android may stop T in the background and cancel its reminders.",
                 fix = { SystemAccess.open(context, SystemAccess.batteryOptimizationRequest(context)) },
             )
+            StatusRow(
+                ok = access.alarmVolume,
+                label = "Alarm volume",
+                okText = "On",
+                problem = "It is at zero, so an alarm makes no sound.",
+                fix = { SystemAccess.open(context, SystemAccess.soundSettings()) },
+            )
             // There is no such setting before Android 14, and then it is always allowed.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) StatusRow(
                 ok = access.alarmScreen,

@@ -386,7 +386,10 @@ stop_alarm() {
   local at; at=$(screen | grep -oE 'text="Stop"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | grep -oE '[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+' | tr -c '0-9\n' ' ')
   [ -n "$at" ] && set -- $at && on $phone shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) && sleep 3
 }
-ringing() { on $phone shell dumpsys notification | grep -q 'flags=INSISTENT'; }
+# T plays an alarm itself, so this asks Android what is really playing at the volume of alarms.
+# The columns: active, client, and further on the stream type (4 is alarms).
+ringing() { on $phone shell dumpsys media.audio_flinger | grep -qE '^ +[0-9]+ +yes +[0-9]+/ +[0-9]+ .* (44100|48000) +4 '; }
+alarm_sound() { on $phone shell "settings get system $1" | tr -d '\r'; }
 
 test_alerts() {
   forget_cloud
@@ -419,12 +422,23 @@ back'
 
   on $phone shell "cmd audio set-ringer-mode SILENT; cmd notification set_dnd priority; input keyevent SLEEP"
   agent send_alert '{"title":"Server is down","text":"No answer for 10 minutes","priority":"alarm","link":"https://example.com/status"}' > /dev/null; sleep 6
-  that 'an alarm rings, with the phone on silent and Do Not Disturb' eval '[ "$(sounds)" = 1 ] && ringing'
+  that 'an alarm rings, with the phone on silent and Do Not Disturb' ringing
   that 'the alarm is on the screen of the sleeping phone' eval 'screen | grep -q "Server is down.*No answer for 10 minutes"'
   that 'Stop ends it' eval 'stop_alarm && ! ringing'
 
-  agent send_alert '{"title":"Water leak","priority":"alarm"}' > /dev/null; sleep 6
-  on $phone shell "am broadcast -n $APP/io.github.tomasmendes94.everything.core.reminders.StopRingingReceiver --es reminder_id '$(on $phone shell dumpsys notification --noredact | grep 'flags=INSISTENT\|NotificationRecord(' | grep -m1 INSISTENT | grep -oE 'tag=[^ ]+' | cut -d= -f2)'" > /dev/null; sleep 4
+  local tune ringtone; tune=$(alarm_sound alarm_alert) ringtone=$(alarm_sound ringtone)
+  on $phone shell "settings delete system alarm_alert" > /dev/null
+  agent send_alert '{"title":"No tune","priority":"alarm"}' > /dev/null; sleep 5
+  that 'without an alarm sound on the phone, it rings with the ringtone' ringing
+  on $phone shell "settings delete system ringtone" > /dev/null
+  local leak; leak=$(agent send_alert '{"title":"Water leak","priority":"alarm"}' | grep -oE '"id":"[^"]+' | cut -d'"' -f4); sleep 5
+  that 'without a ringtone either, it beeps' ringing
+  that 'the alarm before it stays as a notification' eval 'on $phone shell dumpsys notification --noredact | grep -q "No tune"'
+  sleep 40
+  that 'it still rings after a while, with T closed' ringing
+  # Not as root: Android then ignores it.
+  on $phone shell "su shell settings put system alarm_alert '$tune'; su shell settings put system ringtone '$ringtone'"
+  on $phone shell "am broadcast -n $APP/io.github.tomasmendes94.everything.core.reminders.StopRingingReceiver --es reminder_id 'alerts|$leak'" > /dev/null; sleep 4
   that 'after five minutes the alarm is an ordinary notification' eval '! ringing && on $phone shell dumpsys notification --noredact | grep -q "Water leak"'
   on $phone shell "cmd audio set-ringer-mode NORMAL; cmd notification set_dnd off"
 

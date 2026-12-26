@@ -31,14 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
 import io.github.tomasmendes94.everything.core.ui.TTheme
 import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.core.ui.TintedPage
 import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
 
-/** What a locked phone shows while an alarm rings. The sound belongs to the notification, so it stops with it. */
+/** What a locked phone shows while an alarm rings. [Ringer] makes the sound. */
 class AlarmActivity : ComponentActivity() {
     private var shown by mutableStateOf<Intent?>(null)
 
@@ -61,7 +60,7 @@ class AlarmActivity : ComponentActivity() {
     }
 
     private fun stop() {
-        NotificationManagerCompat.from(this).cancel(intent.getStringExtra(Notifier.TAG), 0)
+        intent.getStringExtra(Notifier.TAG)?.let(Notifier(this)::cancel)
         finish()
     }
 

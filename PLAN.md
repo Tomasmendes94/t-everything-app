@@ -438,6 +438,9 @@ server on Cloud Run that only runs while somebody calls it, so it stays within t
   notifications down on the other.
 - **Two keys.** One can only send alerts. The other can also read, and only what `backend/agent/data.mjs` lists. Nothing can be changed
   through it. Reading is off unless the service is deployed with `T_READ=1`.
+- **T plays the sound of an alarm itself** (`core/reminders/Ringer.kt`), at the volume of alarms. Up to 0.17 Android did, and it plays
+  nothing when the phone has no alarm sound. T then takes the ringtone, or else beeps. A service keeps T running while it rings.
+  Settings warns when the volume of alarms is at zero.
 - **Each notification is its own group.** Android 16 otherwise bundles all of T's, and then only the first makes a sound. That was
   also so for two birthdays at the same moment.
 
