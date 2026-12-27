@@ -47,6 +47,7 @@ T/
   core/push/           push messages from backend/agent, for the module they are for
   core/ai/             client for the AI function
   core/ui/             theme and shared components
+  core/watch/          what the phone and the watch tell each other
   feature/birthdays/
   feature/diet/
   feature/audiobooks/  the player and the organiser, section 9
@@ -54,6 +55,7 @@ T/
   feature/money/       spending, bills and investments, section 10
   feature/alerts/      what your agents want you to know, section 11
   feature/codes/       login codes for your agents, section 11
+  wear/                the app on the watch, section 12
   backend/ai/          the cloud function: the AI, and the bank connection
   backend/agent/       the MCP server for agents, section 11
 ```
@@ -466,9 +468,32 @@ waits up to 25 seconds. The phone answers with the code and who sent it, never w
 
 Not covered, because no code is sent: authenticator apps, passkeys, and logins that you approve in an app.
 
+## 12. The watch (step 1 built on 2026-12-27, not released)
+
+For a Pixel Watch 3 with Wear OS 7.1. A second, small app (`wear/`) with the same ID, key and version as T on the phone, because Google
+Play services only connects two apps when ID and key are the same [16].
+
+| Step | What it adds |
+|---|---|
+| 1. Calories (built) | A tile with what you ate today, three buttons that add calories, and Undo. The same in the app itself |
+| 2. Saved meals and budget | A tile to log a meal you saved, and one with what is left to spend: never the balances, because a wrist is easy to read |
+| 3. The rest | A meal you speak, weight, figures on the watch face, alarms on the wrist |
+
+- **The phone does the work.** The watch has no sign-in and no database. It gets a few figures and sends back what you tap, so all sums stay in
+  one place. Without the phone it shows the last figures, and a tap waits on the watch.
+- **Nothing is counted twice or lost.** Every tap has its own ID and is offered to the phone until its figures count it. The phone remembers which ones
+  it has handled, so a meal that you delete there does not come back.
+- **Tiles, not Wear Widgets.** The new widgets are still an alpha, need a newer build, and Google's own table says that a Pixel Watch shows
+  them as a tile anyway [17].
+- **Quick add** goes to the meal of that time of day. The amounts are in the Health settings.
+- **Updates.** The phone sends the watch the app of its own version, about 3 MB, and the watch installs it. That needs one adb command at the first
+  install (README of `wear/`). It works on an emulator; whether a real Pixel Watch allows it is the main thing step 1 has to show. Otherwise
+  every update goes over adb. Google says that its check of developers is only for phones and tablets, and not for adb [18].
+- **Testing.** Two emulators cannot be paired here, so `scripts/watch-test.sh` tests each side by itself on a watch emulator.
+
 ## Sources
 
-1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26.
+1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26, 16 to 18 on 2026-12-27.
 
 1. https://developer.android.com/health-and-fitness/health-connect/migration/fit
 2. https://support.google.com/fit/answer/12830119 (seen in search results, page not opened)
@@ -486,3 +511,6 @@ Not covered, because no code is sent: authenticator apps, passkeys, and logins t
 13. https://cloud.google.com/run/pricing
 14. https://firebase.google.com/pricing
 15. https://developer.android.com/about/versions/17/behavior-changes-17
+16. https://developer.android.com/training/wearables/data/overview
+17. https://developer.android.com/training/wearables/widgets/migration
+18. https://developer.android.com/developer-verification/guides/faq

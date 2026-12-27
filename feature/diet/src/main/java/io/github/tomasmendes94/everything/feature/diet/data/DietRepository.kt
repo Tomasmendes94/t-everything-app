@@ -127,6 +127,8 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
         DietSettings.HEIGHT to profile.heightCm, DietSettings.BIRTH_YEAR to profile.birthYear, DietSettings.MALE to profile.male,
     )
 
+    fun setQuickAdds(kcal: List<Int>) = store.saveSettings(DietSettings.QUICK_ADDS to kcal)
+
     fun setWeightDays(days: Set<DayOfWeek>) = store.saveSettings(DietSettings.WEIGHT_DAYS to days.map { it.value }.sorted())
 
     fun setWeightMinute(minuteOfDay: Int) = store.saveSettings(DietSettings.WEIGHT_MINUTE to minuteOfDay)

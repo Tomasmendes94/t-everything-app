@@ -93,6 +93,22 @@ internal fun ProfileSection(profile: Profile, repository: DietRepository) {
     }
 }
 
+/** The buttons of the Calories tile on the watch. */
+@Composable
+internal fun QuickAddSection(quickAdds: List<Int>, repository: DietRepository) {
+    var texts by rememberSaveable(quickAdds) { mutableStateOf(quickAdds.map(Int::toString)) }
+    val typed = texts.mapNotNull { text -> text.toIntOrNull()?.takeIf { it in 1..5000 } }
+    SectionCard("Buttons on your watch") {
+        Text("What a tap on the Calories tile adds, in kcal.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            texts.forEachIndexed { i, text ->
+                NumberField("Button ${i + 1}", text, { new -> texts = texts.toMutableList().also { it[i] = new } }, Modifier.weight(1f))
+            }
+        }
+        Button(onClick = { repository.setQuickAdds(typed) }, enabled = typed.size == texts.size && typed != quickAdds) { Text("Save") }
+    }
+}
+
 /** How good the photo estimates are, from the meals you weighed. */
 @Composable
 internal fun PhotoCheckSection(repository: DietRepository) {

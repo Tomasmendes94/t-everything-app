@@ -16,6 +16,6 @@ The system Java is version 8, which is too old. Set `JAVA_HOME` to `%LOCALAPPDAT
 SDK is in `%LOCALAPPDATA%\Android\Sdk`.
 
 The security tests (`npm test` in `firebase/`) and the Firebase emulators need Java 21. For the two-device sync test, see
-`scripts/sync-test.sh`. After changing `firebase/firestore.rules`, publish it with `firebase/deploy.mjs`.
+`scripts/sync-test.sh`; for the watch, `scripts/watch-test.sh`. After changing `firebase/firestore.rules`, publish it with `firebase/deploy.mjs`.
 
 To release, push a tag: `git tag v0.3 && git push origin v0.3`. The tag is the version; no file holds it.

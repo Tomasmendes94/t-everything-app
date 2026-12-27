@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":core:module"))
     implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
+    implementation(project(":core:watch"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.health.connect)

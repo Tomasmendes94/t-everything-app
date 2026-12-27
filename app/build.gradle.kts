@@ -8,14 +8,8 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
-// The release workflow passes the version from the git tag: "v0.2" becomes -Pt.version=0.2.
-// 0.2 -> 200, 0.2.1 -> 201, 1.0 -> 10000, so a later version always has a higher code.
-val tVersion = providers.gradleProperty("t.version").getOrElse("0.0.1")
-val tVersionCode = run {
-    val parts = tVersion.split(".").map { it.toIntOrNull() ?: error("Bad version: $tVersion") }
-    require(parts.size in 2..3 && parts.drop(1).all { it in 0..99 }) { "Bad version: $tVersion" }
-    parts[0] * 10_000 + parts[1] * 100 + (parts.getOrNull(2) ?: 0)
-}
+val tVersion: String by rootProject.extra
+val tVersionCode: Int by rootProject.extra
 
 // Only the release workflow (or a local release build) sets these. The key is never in the repo.
 val keystorePath = providers.environmentVariable("T_KEYSTORE_FILE").orNull
@@ -90,6 +84,7 @@ dependencies {
     implementation(project(":core:push"))
     implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
+    implementation(project(":core:watch"))
     implementation(project(":feature:alerts"))
     implementation(project(":feature:audiobooks"))
     implementation(project(":feature:birthdays"))
@@ -102,6 +97,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.play.services.wearable)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     coreLibraryDesugaring(libs.desugar)
 

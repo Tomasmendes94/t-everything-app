@@ -7,6 +7,7 @@ import io.github.tomasmendes94.everything.core.push.PushHost
 import io.github.tomasmendes94.everything.core.push.PushReceiver
 import io.github.tomasmendes94.everything.core.reminders.Reminders
 import io.github.tomasmendes94.everything.core.reminders.RemindersHost
+import io.github.tomasmendes94.everything.core.watch.CaloriesForWatch
 import io.github.tomasmendes94.everything.feature.audiobooks.AudiobooksModule
 import io.github.tomasmendes94.everything.feature.audiobooks.player.AudiobooksHost
 import io.github.tomasmendes94.everything.feature.books.BooksModule
@@ -17,13 +18,15 @@ import io.github.tomasmendes94.everything.feature.money.MoneyHost
 import io.github.tomasmendes94.everything.feature.money.MoneyModule
 import io.github.tomasmendes94.everything.update.UpdateWorker
 import io.github.tomasmendes94.everything.update.Updater
+import io.github.tomasmendes94.everything.watch.WatchHost
+import io.github.tomasmendes94.everything.watch.WatchLink
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost, MoneyHost, PushHost, CodesHost {
+class TApp : Application(), RemindersHost, WatchHost, AudiobooksHost, BooksHost, MoneyHost, PushHost, CodesHost {
     /**
      * For work that must outlive a screen. A failure there is logged and does not close T: if T crashed
      * every time it starts, it could not install the update that fixes it.
@@ -36,6 +39,7 @@ class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost, MoneyHost,
     val cloud by lazy { Cloud(this) }
     val modules by lazy { createModules(this, cloud, scope) }
     override val reminders by lazy { Reminders(this, scope, modules) }
+    override val watchLink by lazy { WatchLink(this, scope, modules.filterIsInstance<CaloriesForWatch>().single()) }
     override val audiobookPlayer get() = modules.filterIsInstance<AudiobooksModule>().single().player
     override val bookStore get() = modules.filterIsInstance<BooksModule>().single().store
     override val pushReceivers get() = modules.filterIsInstance<PushReceiver>()
@@ -47,6 +51,7 @@ class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost, MoneyHost,
         // A debug build has another ID and key, so a release could never install over it.
         if (!BuildConfig.DEBUG) UpdateWorker.scheduleDaily(this)
         reminders.start()
+        watchLink.start()
         scope.launch { publishShortcuts(this@TApp, modules) }
     }
 }

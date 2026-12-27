@@ -143,6 +143,8 @@ data class DietSettings(
     val weightDays: Set<DayOfWeek> = setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
     val weightMinuteOfDay: Int = 8 * 60,
     val profile: Profile = Profile(),
+    /** The amounts on the buttons of the watch, in kcal. */
+    val quickAdds: List<Int> = listOf(50, 100, 250),
 ) {
     val weightTime: LocalTime get() = LocalTime.of(weightMinuteOfDay / 60, weightMinuteOfDay % 60)
 
@@ -152,6 +154,7 @@ data class DietSettings(
         const val HEIGHT = "heightCm"
         const val BIRTH_YEAR = "birthYear"
         const val MALE = "male"
+        const val QUICK_ADDS = "quickAdds"
 
         fun from(fields: Fields): DietSettings {
             val defaults = DietSettings()
@@ -165,6 +168,8 @@ data class DietSettings(
                     fields[BIRTH_YEAR].int()?.takeIf { it in 1900..2100 },
                     fields[MALE] as? Boolean,
                 ),
+                quickAdds = (fields[QUICK_ADDS] as? List<*>)?.mapNotNull { kcal -> kcal.int()?.takeIf { it in 1..5000 } }
+                    ?.takeIf { it.size == defaults.quickAdds.size } ?: defaults.quickAdds,
             )
         }
     }

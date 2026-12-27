@@ -31,5 +31,20 @@
         <receiver
             android:name=".update.InstallResultReceiver"
             android:exported="false" />
+
+        <!-- Google Play services calls it when the watch sent something. It only passes on what T's own watch app sends. -->
+        <service
+            android:name=".watch.WatchListener"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/entry" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/watch" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/refresh" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

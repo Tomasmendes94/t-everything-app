@@ -22,6 +22,7 @@ import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.feature.codes.CodesSection
 import io.github.tomasmendes94.everything.update.UpdateState
+import io.github.tomasmendes94.everything.watch.WatchSection
 
 @Composable
 fun SettingsScreen(nav: NavController, app: TApp) {
@@ -39,6 +40,7 @@ fun SettingsScreen(nav: NavController, app: TApp) {
             }
             RemindersSection(app.reminders)
             if (email != null) CodesSection(app.codes)
+            WatchSection(app.watchLink)
             SectionCard("Updates") {
                 Text("Installed version: ${BuildConfig.VERSION_NAME}")
                 Text(updateText(update))

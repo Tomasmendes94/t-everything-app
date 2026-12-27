@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">T</string>
+    <string name="calories">Calories</string>
+    <string name="calories_description">What you ate today, and buttons to add more</string>
+    <color name="ic_launcher_background">#E3E7FF</color>
+</resources>

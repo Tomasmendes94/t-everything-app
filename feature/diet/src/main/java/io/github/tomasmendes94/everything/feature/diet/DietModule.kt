@@ -15,6 +15,9 @@ import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderReply
 import io.github.tomasmendes94.everything.core.module.Shortcut
+import io.github.tomasmendes94.everything.core.watch.CaloriesForWatch
+import io.github.tomasmendes94.everything.core.watch.QuickAdd
+import io.github.tomasmendes94.everything.core.watch.WatchDay
 import io.github.tomasmendes94.everything.feature.diet.data.Coach
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.HealthReader
@@ -37,14 +40,17 @@ import io.github.tomasmendes94.everything.feature.diet.ui.TodayFigures
 import io.github.tomasmendes94.everything.feature.diet.ui.TodayMeals
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** What you eat, what you plan to eat, and your weight. */
-class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: CoroutineScope) : FeatureModule {
+class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: CoroutineScope) : FeatureModule, CaloriesForWatch {
     override val id = "diet"
     override val title = "Health"
 
@@ -128,6 +134,34 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         } catch (e: AiException) {
             Log.i("DietModule", "No tip today", e)
         }
+    }
+
+    override fun watchDay(today: LocalDate): Flow<WatchDay?> = combine(repository.overview(today, 0), repository.weighing) { overview, weighing ->
+        if (overview == null || weighing == null) return@combine null
+        val day = overview.days.last()
+        WatchDay(
+            date = today,
+            eaten = day.eaten?.kcal ?: 0,
+            burned = day.burned?.kcal,
+            burnedEstimated = day.burned?.estimated == true,
+            buttons = weighing.settings.quickAdds,
+        )
+    }
+
+    override suspend fun quickAdd(entry: QuickAdd): Boolean {
+        // Signed out: the watch keeps the entry until T can save it.
+        if (repository.loadedWeighing() == null) return false
+        if (entry.undone) {
+            repository.deleteEaten(entry.id)
+        } else {
+            repository.saveEaten(
+                Meal(
+                    entry.id, entry.at.toLocalDate(), slotAt(entry.at.toLocalTime()), name = "Quick add", ownKcal = entry.kcal,
+                    added = entry.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                ),
+            )
+        }
+        return true
     }
 
     /** The only reminder you can type in is the one for your weight. */

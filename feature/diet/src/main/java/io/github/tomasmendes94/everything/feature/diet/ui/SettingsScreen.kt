@@ -45,6 +45,7 @@ internal fun SettingsScreen(repository: DietRepository, health: HealthReader, on
             HealthConnectSection(health)
             weighing?.let { ProfileSection(it.settings.profile, repository) }
             PhotoCheckSection(repository)
+            weighing?.let { QuickAddSection(it.settings.quickAdds, repository) }
             SectionCard("Saved meals") {
                 if (saved.isEmpty()) Text("None yet. Turn on \"Keep to use again\" when you enter a meal.")
                 saved.forEach { meal ->

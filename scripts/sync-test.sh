@@ -20,7 +20,7 @@ on() { local port=$1; shift; "$ADB" -s "emulator-$port" "$@"; }
 # play <port> <<< steps: see app/src/androidTest/.../PlaySteps.kt
 play() {
   local port=$1 log
-  log=$(on "$port" shell am instrument -w -e steps "$(base64 -w0)" $APP.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
+  log=$(on "$port" shell am instrument -w -e class io.github.tomasmendes94.everything.PlaySteps -e steps "$(base64 -w0)" $APP.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
   grep -q 'OK (1 test)' <<< "$log" && return
   grep -E 'Step failed|Caused by|Process crashed' <<< "$log" | sort -u | sed "s/^/  emulator-$port: /"
   mkdir -p $OUT && on "$port" exec-out cat "/sdcard/Android/data/$APP/files/failed.png" > "$OUT/$checks-$port-failed.png"

@@ -44,19 +44,24 @@ jobs:
           ./gradlew assembleRelease --no-daemon -Pt.version="${GITHUB_REF_NAME#v}"
           mkdir out
           cp app/build/outputs/apk/release/app-release.apk out/T.apk
+          cp wear/build/outputs/apk/release/wear-release.apk out/T-watch.apk
 
       - name: Check signature and describe the version
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          cert=$("$tools/apksigner" verify --print-certs out/T.apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
-          test "$cert" = "$T_CERT_SHA256" || { echo "Signed with the wrong key: $cert"; exit 1; }
+          # The watch only talks to the phone when both apps have the same key.
+          for apk in out/T.apk out/T-watch.apk; do
+            cert=$("$tools/apksigner" verify --print-certs $apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+            test "$cert" = "$T_CERT_SHA256" || { echo "$apk is signed with the wrong key: $cert"; exit 1; }
+          done
           code=$("$tools/aapt2" dump badging out/T.apk | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")
           name=$("$tools/aapt2" dump badging out/T.apk | sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p")
           test "$name" = "${GITHUB_REF_NAME#v}"
           jq -n --argjson code "$code" --arg name "$name" --arg sha "$(sha256sum out/T.apk | cut -d' ' -f1)" \
-            '{versionCode: $code, versionName: $name, sha256: $sha}' | tee out/version.json
+            --arg watch "$(sha256sum out/T-watch.apk | cut -d' ' -f1)" \
+            '{versionCode: $code, versionName: $name, sha256: $sha, watchSha256: $watch}' | tee out/version.json
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/T.apk out/version.json --title "T ${GITHUB_REF_NAME#v}" --notes "" --latest
+        run: gh release create "$GITHUB_REF_NAME" out/T.apk out/T-watch.apk out/version.json --title "T ${GITHUB_REF_NAME#v}" --notes "" --latest
