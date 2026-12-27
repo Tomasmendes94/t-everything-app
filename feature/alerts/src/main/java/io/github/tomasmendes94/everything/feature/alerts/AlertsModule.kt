@@ -8,6 +8,8 @@ import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.push.PushAddress
+import io.github.tomasmendes94.everything.core.push.PushReceiver
 import io.github.tomasmendes94.everything.core.reminders.reminders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -18,16 +20,17 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** What your agents and scripts want you to know, sent through backend/agent. */
-class AlertsModule(private val context: Context, cloud: Cloud, private val scope: CoroutineScope) : FeatureModule {
+class AlertsModule(private val context: Context, cloud: Cloud, private val scope: CoroutineScope) : FeatureModule, PushReceiver {
     override val id = "alerts"
     override val title = "Alerts"
 
-    private val repository = AlertRepository(context, cloud, scope)
+    private val repository = AlertRepository(cloud, scope)
+    private val address = PushAddress(context, cloud, id)
 
     init {
         // Only the device that sends reminders gets push messages.
         scope.launch {
-            combine(cloud.account.email, context.reminders.enabled) { _, enabled -> enabled }.collectLatest(repository::register)
+            combine(cloud.account.email, context.reminders.enabled) { _, enabled -> enabled }.collectLatest(address::register)
         }
     }
 
@@ -47,17 +50,18 @@ class AlertsModule(private val context: Context, cloud: Cloud, private val scope
     override val remindersChanged = repository.alerts.map { }
 
     override suspend fun refresh() {
-        repository.register(context.reminders.enabled.value)
+        address.register(context.reminders.enabled.value)
         repository.sync()
     }
 
-    /** A push message: shown at once, without looking up anything. */
-    internal suspend fun received(alert: Alert) {
+    /** Shown at once, without looking up anything. */
+    override suspend fun pushed(data: Map<String, String>) {
+        val alert = data["id"]?.let { Alert.from(it, data) } ?: return
         if (repository.received(alert)) context.reminders.showNow(id, alertReminders(listOf(alert), LocalDateTime.now()))
     }
 
-    internal fun registerAgain() {
-        scope.launch { repository.register(context.reminders.enabled.value) }
+    override fun addressChanged() {
+        scope.launch { address.register(context.reminders.enabled.value) }
     }
 }
 

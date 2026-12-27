@@ -20,6 +20,7 @@ import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.feature.codes.CodesSection
 import io.github.tomasmendes94.everything.update.UpdateState
 
 @Composable
@@ -37,6 +38,7 @@ fun SettingsScreen(nav: NavController, app: TApp) {
                 }
             }
             RemindersSection(app.reminders)
+            if (email != null) CodesSection(app.codes)
             SectionCard("Updates") {
                 Text("Installed version: ${BuildConfig.VERSION_NAME}")
                 Text(updateText(update))

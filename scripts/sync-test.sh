@@ -3,7 +3,7 @@
 # Uses the debug app and the Firebase emulators, never real data.
 #
 # Before it: `npm run emulators` in firebase/, a phone emulator on port 5554, any other one on 5556, and
-# `./gradlew assembleDebug assembleDebugAndroidTest`; for diet also `npm run dev` in backend/ai, for alerts in backend/agent. It replaces all contacts on those two emulators.
+# `./gradlew assembleDebug assembleDebugAndroidTest`; for diet also `npm run dev` in backend/ai, for alerts and codes in backend/agent. It replaces all contacts on those two emulators.
 #
 # `scripts/sync-test.sh` tests every module; `scripts/sync-test.sh diet` only that one.
 set -uo pipefail
@@ -371,7 +371,7 @@ see *79.8 kg"
 }
 
 # agent <tool> <JSON>: what an agent does, without MCP
-agent() { curl -s -m 15 -X POST "http://localhost:8788/$1" -H 'authorization: Bearer read' -d "$2"; }
+agent() { curl -s -m 40 -X POST "http://localhost:8788/$1" -H "authorization: Bearer ${3:-read}" -d "$2"; }
 
 # that <what> <command>: for what cannot be seen on a screen
 that() {
@@ -392,8 +392,8 @@ ringing() { on $phone shell dumpsys media.audio_flinger | grep -qE '^ +[0-9]+ +y
 alarm_sound() { on $phone shell "settings get system $1" | tr -d '\r'; }
 
 test_alerts() {
-  forget_cloud
   prepare $phone & prepare $tablet & wait
+  forget_cloud # after it, because a T that is still signed in registers its device again
   on $phone shell "setprop debug.t.device emulator-$phone; appops set $APP USE_FULL_SCREEN_INTENT allow"
 check 'sign in: there are no alerts yet' 'open
 tap Sign in with Google
@@ -457,7 +457,54 @@ wait 6'
   that 'an agent reads the alerts back, newest first' grep -qE '"title":"Water leak".*"seen":true.*"title":"Disk nearly full"|"seen":true.*"title":"Water leak".*"title":"Disk nearly full"' <<< "$(agent read_data '{"module":"alerts","collection":"alerts","from":"2026-01-01"}')"
 }
 
+# get_code <service>, and sms <text>: from a number that is not in the contacts
+get_code() { agent get_code "{\"service\":\"$1\",\"source\":\"Claude\"}" code; }
+sms() { on $phone emu sms send 5551234 "$1" > /dev/null; }
+# gives <what> <pattern> <service> [<SMS that comes 3 seconds after the question>]
+gives() {
+  [ -z "${4:-}" ] || { sleep 3; sms "$4"; } &
+  local answer; answer=$(get_code "$3"); wait
+  that "$1" grep -qE "$2" <<< "$answer"; grep -qE "$2" <<< "$answer" || echo "  $answer"
+}
+
+# Only needs the phone.
+test_codes() {
+  local reader=$APP/io.github.tomasmendes94.everything.feature.codes.NotificationReader
+  prepare $phone
+  forget_cloud
+  on $phone shell "setprop debug.t.device emulator-$phone; appops set $APP RECEIVE_SENSITIVE_NOTIFICATIONS default; cmd notification disallow_listener $reader"
+  that 'sign in' play $phone <<< 'open
+tap Sign in with Google
+see Meals today
+wait 2'
+  gives 'nothing is given while it is off' 'switch it on' Shop
+  that 'switched on, it says what Android has to allow' play $phone <<< 'open
+tap [Settings]
+scroll Installed version
+tap [Agents can ask for codes]
+scroll Installed version
+see T cannot read codes that come by SMS
+see T cannot read codes from other apps
+shot codes
+wait 3'
+  on $phone shell "pm grant $APP android.permission.RECEIVE_SMS; input keyevent HOME; am kill $APP"
+
+  gives 'an SMS that comes after the question, with T closed' '"code":"482913".*"named":true' Shop 'Your Shop code is 482913'
+  gives 'the same code is not given again' 'No code came' Shop
+  sms 'Your code is 120934'; sleep 4
+  gives 'an SMS that came before the question, and does not say from whom' '"code":"120934".*"named":false' Shop
+  gives 'a code for a payment stays on the phone' 'about a payment' Shop 'Code 771204 to confirm your purchase of 25.00 EUR at Shop'
+
+  on $phone shell "pm revoke $APP android.permission.RECEIVE_SMS; cmd notification allow_listener $reader"; sleep 3
+  gives 'Android hides a code in a notification' 'No code came' Shop 'Your Shop code is 334455'
+  on $phone shell appops set $APP RECEIVE_SENSITIVE_NOTIFICATIONS allow; sleep 3
+  gives 'after the command, the code that Android hid' '"code":"334455".*"named":true' Shop
+  gives 'a code from a new notification' '"code":"556677".*"named":true' Shop 'Your Shop code is 556677'
+  that 'you are told who asked' eval 'on $phone shell dumpsys notification --noredact | grep -q "Claude asks for the code from Shop"'
+  that 'no code is in the cloud' eval '! curl -s -m 15 -H "authorization: Bearer owner" "http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/alerts/alerts?pageSize=100" | grep -qE "482913|120934|334455|556677"'
+}
+
 on $tablet shell 'wm size 1600x2560; wm density 320'
-for module in ${@:-birthdays diet alerts}; do "test_$module"; done
+for module in ${@:-birthdays diet alerts codes}; do "test_$module"; done
 on $tablet shell 'wm size reset; wm density reset'
 exit $failed

@@ -5,7 +5,8 @@
 # Anyone can reach the address; server.mjs decides who gets an answer. It stops when nobody calls. At most one
 # instance runs, so that not even a flood of refused calls costs much.
 #
-# Reading T's data is off until you deploy with T_READ=1, and off again after a deploy without it.
+# Reading T's data is off until you deploy with T_READ=1, and off again after a deploy without it. T_CODES=1 is the same
+# for login codes. Those need the one instance too: the phone has to answer the instance that asked.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${T_PROJECT:?}" "${T_OWNER_EMAIL:?}"
@@ -32,7 +33,11 @@ if [[ "${T_READ:-}" == 1 ]]; then
   secret t-read-key
   secrets+=,T_READ_KEY=t-read-key:latest
 fi
+if [[ "${T_CODES:-}" == 1 ]]; then
+  secret t-code-key
+  secrets+=,T_CODE_KEY=t-code-key:latest
+fi
 
 gcloud run deploy t-agent --source . --region europe-southwest1 --service-account "$identity" --allow-unauthenticated \
   --set-env-vars "T_PROJECT=$T_PROJECT" --set-secrets "$secrets" \
-  --min-instances 0 --max-instances 1 --concurrency 10 --memory 256Mi --cpu 1 --timeout 30
+  --min-instances 0 --max-instances 1 --concurrency 10 --memory 256Mi --cpu 1 --timeout 60

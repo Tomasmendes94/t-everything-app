@@ -1,4 +1,4 @@
-// For debug builds of T on emulators: `npm run dev`. Listens on this PC only, with the keys "alert" and "read", and uses
+// For debug builds of T on emulators: `npm run dev`. Listens on this PC only, with the keys "alert", "read" and "code", and uses
 // the Firestore emulator. Google cannot reach a debug build, so the push message goes to it through adb, the way
 // Google Play services hands over a real one.
 import { execFile } from 'node:child_process';
@@ -23,4 +23,5 @@ agentServer({
   push,
   alertKey: 'alert',
   readKey: 'read',
+  codeKey: 'code',
 }).listen(8788, '127.0.0.1', () => console.log('http://localhost:8788/mcp'));

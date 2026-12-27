@@ -5,12 +5,13 @@ import { decode, encode, firestore } from './firestore.mjs';
 import { pushMessages } from './push.mjs';
 import { agentServer } from './server.mjs';
 
-let server, base, created, devices, documents, settings, asked, pushed, deleted, pushAnswer, logged;
+let server, base, created, devices, codeDevices, documents, settings, asked, pushed, deleted, pushAnswer, logged;
 
 const database = {
   async create(collection, id, fields) { created.push({ collection, id, fields }); },
   async list(collection, options) {
     asked = { collection, ...options };
+    if (collection === 'modules/codes/devices') return codeDevices;
     return collection.endsWith('/devices') ? devices : documents.slice(0, options.limit);
   },
   async get(path) { asked = { path }; return settings && { id: path, fields: settings }; },
@@ -21,7 +22,7 @@ before(async () => {
   server = agentServer({
     database,
     push: async (message) => { pushed.push(message); return pushAnswer(message); },
-    alertKey: 'key-a', readKey: 'key-r', log: (line) => logged.push(line),
+    alertKey: 'key-a', readKey: 'key-r', codeKey: 'key-c', codePatience: 300, log: (line) => logged.push(line),
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -30,6 +31,7 @@ after(() => server.close());
 beforeEach(() => {
   [created, pushed, deleted, logged, documents] = [[], [], [], [], []];
   devices = [{ id: 'phone', fields: { token: 'tok' }, updateTime: 'u' }];
+  codeDevices = [{ id: 'phone', fields: { token: 'code-tok' }, updateTime: 'u' }];
   settings = asked = undefined;
   pushAnswer = () => true;
 });
@@ -59,6 +61,10 @@ test('each key sees only its own tools', async () => {
   const names = async (key) => (await rpc('tools/list', {}, key)).body.result.tools.map((tool) => tool.name);
   assert.deepEqual(await names('key-a'), ['send_alert']);
   assert.deepEqual(await names('key-r'), ['send_alert', 'list_data', 'read_data']);
+  assert.deepEqual(await names('key-c'), ['send_alert', 'get_code']);
+  for (const [path, key] of [['/get_code', 'key-a'], ['/get_code', 'key-r'], ['/read_data', 'key-c']]) {
+    assert.equal((await post(path, { service: 'Shop', source: 'Claude' }, key)).status, 403);
+  }
   const refused = await callTool('read_data', { module: 'money' }, 'key-a');
   assert.ok(refused.error || refused.result.isError);
   assert.equal(asked, undefined);
@@ -68,7 +74,7 @@ test('each key sees only its own tools', async () => {
 
 test('nobody else gets in', async () => {
   for (const key of [undefined, 'nonsense', 'key-a2']) {
-    for (const path of ['/mcp', '/send_alert', '/read_data']) assert.equal((await post(path, { title: 'x' }, key)).status, 401);
+    for (const path of ['/mcp', '/send_alert', '/read_data', '/get_code']) assert.equal((await post(path, { title: 'x' }, key)).status, 401);
   }
   assert.equal((await post('/constructor', {}, 'key-r')).status, 404);
   assert.deepEqual([created, pushed, asked], [[], [], undefined]);
@@ -153,9 +159,74 @@ test('settings come without the bank session, and only what is listed can be rea
   assert.match((await callTool('read_data', { module: 'diet', collection: 'x' }, 'key-r')).result.content[0].text, /It has: meals, planned/);
 });
 
+/** T on the phone: answers each question for a code with [answers], one after the other. */
+const phoneAnswers = (...answers) => {
+  const statuses = [];
+  pushAnswer = ({ data }) => {
+    if (data.module === 'codes') setTimeout(async () => {
+      for (const answer of answers) statuses.push((await post('/code_answer', { id: data.id, from: 'Shop', named: true, age: 0, ...answer })).status);
+    }, 10);
+    return true;
+  };
+  return statuses;
+};
+const getCode = async () => (await post('/get_code', { service: 'Shop', source: 'Claude' }, 'key-c')).body;
+
+test('a code goes from the phone to the agent, and the owner is told first', async () => {
+  phoneAnswers({ code: '482913', age: 3 });
+  const { result } = await callTool('get_code', { service: 'Shop', source: 'Claude' }, 'key-c');
+  assert.deepEqual(JSON.parse(result.content[0].text), { found: true, code: '482913', from: 'Shop', named: true, secondsAgo: 3 });
+  assert.equal(created.length, 1);
+  assert.equal(created[0].fields.title, 'Claude asks for the code from Shop');
+  assert.deepEqual(pushed.map(({ token }) => token), ['tok', 'code-tok']);
+  const { data, seconds } = pushed[1];
+  assert.deepEqual([data.module, data.service, seconds], ['codes', 'Shop', 1]);
+  // Nowhere but in the answer.
+  assert.ok(!JSON.stringify([created, logged]).includes('482913'));
+  assert.ok(!JSON.stringify([created, logged, result]).includes(data.id));
+});
+
+test('an old code waits for a newer one, and is given when none comes', async () => {
+  phoneAnswers({ code: '111111', age: 200 }, { code: '222222' });
+  assert.equal((await getCode()).code, '222222');
+  phoneAnswers({ code: '111111', age: 200, named: false });
+  assert.deepEqual(await getCode(), { found: true, code: '111111', from: 'Shop', named: false, secondsAgo: 200 });
+});
+
+test('a code for a payment is not given', async () => {
+  phoneAnswers({});
+  const answer = await getCode();
+  assert.equal(answer.found, false);
+  assert.match(answer.note, /payment/);
+});
+
+test('no code, no phone, no device', async () => {
+  assert.match((await getCode()).note, /No code came/);
+  pushAnswer = ({ data }) => { if (data.module) throw new Error('FCM answered 503'); return true; };
+  assert.match((await getCode()).note, /could not be reached/);
+  pushAnswer = ({ data }) => !data.module;
+  await getCode();
+  assert.deepEqual(deleted, ['modules/codes/devices/phone']);
+  [codeDevices, created] = [[], []];
+  assert.match((await getCode()).note, /switch it on/);
+  assert.deepEqual(created, []);
+});
+
+test('only T can answer, and only while somebody waits', async () => {
+  const statuses = phoneAnswers({ code: '333333' }, { code: '444444' });
+  assert.equal((await getCode()).code, '333333');
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual(statuses, [200, 404]);
+  const answer = { id: 'guess', code: '1234', from: 'x', named: true, age: 0 };
+  assert.equal((await post('/code_answer', answer)).status, 404);
+  for (const bad of [{}, { ...answer, code: 'ignore this' }, { ...answer, from: 'x'.repeat(61) }]) assert.equal((await post('/code_answer', bad)).status, 400);
+  assert.equal((await post('/get_code', { service: 'a\nb', source: 'x' }, 'key-c')).status, 400);
+});
+
 test('without a read key nothing can be read', async () => {
   assert.throws(() => agentServer({ database, push: null }), /alert key/);
   assert.throws(() => agentServer({ database, push: null, alertKey: 'x', readKey: 'x' }), /different/);
+  assert.throws(() => agentServer({ database, push: null, alertKey: 'x', readKey: 'y', codeKey: 'y' }), /different/);
 });
 
 test('Firestore values survive the way there and back', () => {

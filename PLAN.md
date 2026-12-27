@@ -33,7 +33,8 @@ One native Android app, in Kotlin and Jetpack Compose like Birthday Boy, plus tw
 | A new Google Cloud project | Keeps T's data, billing and permissions apart from the existing Email Digest project. |
 | One function for AI | Keeps provider keys out of the APK and makes the provider a server setting. |
 
-A second function, `backend/agent`, is how agents reach T: it sends alerts and can read T's data (section 11).
+A second function, `backend/agent`, is how agents reach T: it sends alerts, can read T's data and can ask your phone
+for a login code (section 11).
 
 ## 2. Modules
 
@@ -43,6 +44,7 @@ T/
   core/module/         the module contract
   core/reminders/      one alarm engine for all modules
   core/data/           sign-in, Firestore
+  core/push/           push messages from backend/agent, for the module they are for
   core/ai/             client for the AI function
   core/ui/             theme and shared components
   feature/birthdays/
@@ -51,6 +53,7 @@ T/
   feature/books/       the shelf and the reader, section 9
   feature/money/       spending, bills and investments, section 10
   feature/alerts/      what your agents want you to know, section 11
+  feature/codes/       login codes for your agents, section 11
   backend/ai/          the cloud function: the AI, and the bank connection
   backend/agent/       the MCP server for agents, section 11
 ```
@@ -436,17 +439,36 @@ server on Cloud Run that only runs while somebody calls it, so it stays within t
   An alarm that comes more than an hour late does not ring any more; it pops up.
 - **Which device:** the ones with "This device sends reminders" on. Every device shows the list, and opening it on one takes the
   notifications down on the other.
-- **Two keys.** One can only send alerts. The other can also read, and only what `backend/agent/data.mjs` lists. Nothing can be changed
-  through it. Reading is off unless the service is deployed with `T_READ=1`.
+- **A key for each kind of access.** One can only send alerts. The read key can also read, and only what `backend/agent/data.mjs` lists.
+  Nothing can be changed through it. Reading is off unless the service is deployed with `T_READ=1`.
 - **T plays the sound of an alarm itself** (`core/reminders/Ringer.kt`), at the volume of alarms. Up to 0.17 Android did, and it plays
   nothing when the phone has no alarm sound. T then takes the ringtone, or else beeps. A service keeps T running while it rings.
   Settings warns when the volume of alarms is at zero.
 - **Each notification is its own group.** Android 16 otherwise bundles all of T's, and then only the first makes a sound. That was
   also so for two birthdays at the same moment.
 
+### Login codes for agents (released as 0.19 on 2026-12-27)
+
+When an agent logs in somewhere for you, it can ask T for the code that the service sends. `get_code` alerts you, wakes the phone and
+waits up to 25 seconds. The phone answers with the code and who sent it, never with the message.
+
+- **Off until you switch it on**, per device: Settings > Codes for agents. It has its own key, `t-code-key`.
+- **A code is never saved.** The phone keeps the ones of the last 5 minutes in memory and sends one straight to the call that waits for it.
+  Each is given once, as long as T keeps running. This needs the service to run as one instance, which it does.
+- **You see every question, but do not have to approve it.** Decided on 2026-12-26: otherwise you still need the phone in your hand.
+- **Codes for payments stay on the phone.** A bank uses the same SMS for both, so T refuses a message with an amount or a word such as payment,
+  transfer or purchase (English, Portuguese, German). That is a guess from the words: a message that has none of them gets through.
+- **SMS and notifications.** An SMS only needs the SMS permission. Android 15 and later hide a code in a notification from apps like T, until you
+  run once `adb shell appops set io.github.tomasmendes94.everything RECEIVE_SENSITIVE_NOTIFICATIONS allow`. Being the companion app of a watch
+  also gives that right; tried on an emulator, not built.
+- **Do not raise `targetSdk` to 37 without a plan for this.** Android 17 then gives T an SMS with a code only after three hours [15]. A message in the WebOTP format
+  comes late in any case.
+
+Not covered, because no code is sent: authenticator apps, passkeys, and logins that you approve in an app.
+
 ## Sources
 
-1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 and 14 on 2026-12-26.
+1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26.
 
 1. https://developer.android.com/health-and-fitness/health-connect/migration/fit
 2. https://support.google.com/fit/answer/12830119 (seen in search results, page not opened)
@@ -463,3 +485,4 @@ server on Cloud Run that only runs while somebody calls it, so it stays within t
 12. https://assets.traderepublic.com/assets/files/CA_PT-en.pdf , clause 1.3
 13. https://cloud.google.com/run/pricing
 14. https://firebase.google.com/pricing
+15. https://developer.android.com/about/versions/17/behavior-changes-17

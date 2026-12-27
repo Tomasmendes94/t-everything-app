@@ -3,14 +3,16 @@ package io.github.tomasmendes94.everything
 import android.app.Application
 import android.util.Log
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.push.PushHost
+import io.github.tomasmendes94.everything.core.push.PushReceiver
 import io.github.tomasmendes94.everything.core.reminders.Reminders
 import io.github.tomasmendes94.everything.core.reminders.RemindersHost
-import io.github.tomasmendes94.everything.feature.alerts.AlertsHost
-import io.github.tomasmendes94.everything.feature.alerts.AlertsModule
 import io.github.tomasmendes94.everything.feature.audiobooks.AudiobooksModule
 import io.github.tomasmendes94.everything.feature.audiobooks.player.AudiobooksHost
 import io.github.tomasmendes94.everything.feature.books.BooksModule
 import io.github.tomasmendes94.everything.feature.books.reader.BooksHost
+import io.github.tomasmendes94.everything.feature.codes.CodesHost
+import io.github.tomasmendes94.everything.feature.codes.CodesModule
 import io.github.tomasmendes94.everything.feature.money.MoneyHost
 import io.github.tomasmendes94.everything.feature.money.MoneyModule
 import io.github.tomasmendes94.everything.update.UpdateWorker
@@ -21,7 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost, MoneyHost, AlertsHost {
+class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost, MoneyHost, PushHost, CodesHost {
     /**
      * For work that must outlive a screen. A failure there is logged and does not close T: if T crashed
      * every time it starts, it could not install the update that fixes it.
@@ -36,7 +38,8 @@ class TApp : Application(), RemindersHost, AudiobooksHost, BooksHost, MoneyHost,
     override val reminders by lazy { Reminders(this, scope, modules) }
     override val audiobookPlayer get() = modules.filterIsInstance<AudiobooksModule>().single().player
     override val bookStore get() = modules.filterIsInstance<BooksModule>().single().store
-    override val alerts get() = modules.filterIsInstance<AlertsModule>().single()
+    override val pushReceivers get() = modules.filterIsInstance<PushReceiver>()
+    override val codes get() = modules.filterIsInstance<CodesModule>().single()
     override val money get() = modules.filterIsInstance<MoneyModule>().single()
 
     override fun onCreate() {
