@@ -1,6 +1,6 @@
 ---
 name: export-trade-republic
-description: Get the "Transaction export" CSV from the Trade Republic website for T's Money module, by logging in together with the owner through a link they tap on their phone. Use when the owner asks to "get the Trade Republic export", "get the CSV from TR", "update the investments" or "get the transactions by hand", when T says that purchases are missing, or when the owner only has the PDF statement, which T cannot read. Needs the owner there, with the phone that has the Trade Republic app. For Caixa use export-caixa.
+description: Get the "Transaction export" CSV from the Trade Republic website for T's Money module, by logging in together with the owner through a link they tap on their phone. Use when the owner asks to "get the Trade Republic export", "get the CSV from TR", "update the investments" or "get the transactions by hand", when T says that purchases are missing, or when the owner only has the PDF statement, which T cannot read. Needs the owner there, with the phone that has the Trade Republic app. For Caixa use caixa.
 ---
 
 # Export from Trade Republic
