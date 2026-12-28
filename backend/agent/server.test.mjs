@@ -159,6 +159,18 @@ test('settings come without the bank session, and only what is listed can be rea
   assert.match((await callTool('read_data', { module: 'diet', collection: 'x' }, 'key-r')).result.content[0].text, /It has: meals, planned/);
 });
 
+test('the passwords cannot be read or listed, with any key', async () => {
+  for (const key of ['key-a', 'key-r', 'key-c']) {
+    for (const input of [{ module: 'passwords' }, { module: 'passwords', collection: 'versions' }, { module: 'diet', collection: '../passwords/versions' }]) {
+      assert.ok([400, 403].includes((await post('/read_data', input, key)).status));
+      const answer = await callTool('read_data', input, key);
+      assert.ok(answer.error || answer.result.isError);
+    }
+  }
+  assert.equal(asked, undefined);
+  assert.ok(!JSON.stringify((await post('/list_data', {}, 'key-r')).body).includes('passwords'));
+});
+
 /** T on the phone: answers each question for a code with [answers], one after the other. */
 const phoneAnswers = (...answers) => {
   const statuses = [];

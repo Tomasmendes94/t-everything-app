@@ -52,9 +52,12 @@ class MainActivity : ComponentActivity() {
         routeFrom(intent)?.let { requestedRoute = it }
     }
 
-    /** While signed out, a shortcut only opens T: what you typed on its screen could not be saved. */
+    /**
+     * While signed out, a shortcut only opens T: what you typed on its screen could not be saved. Except for the passwords, which are on the device
+     * itself, and which you may need to sign in to Google.
+     */
     private fun routeFrom(intent: Intent?) =
-        app.reminders.routeFrom(intent) ?: shortcutRoute(intent)?.takeIf { app.cloud.account.email.value != null }
+        app.reminders.routeFrom(intent) ?: shortcutRoute(intent)?.takeIf { app.cloud.account.email.value != null || it.startsWith("passwords/") }
 
     override fun onStart() {
         super.onStart()

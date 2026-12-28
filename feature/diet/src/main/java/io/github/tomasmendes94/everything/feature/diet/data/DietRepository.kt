@@ -74,9 +74,32 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
 
     fun savePlanned(meal: Meal) = store.save(PLANNED, meal.id, meal.fields().paths())
 
+    /** The meal in the log and in the plan, as far as it still waits for the answer to [askId]. Suspends while signed out. */
+    internal suspend fun waiting(date: LocalDate, mealId: String, askId: String): List<Meal> =
+        waitingIn(MEALS, date, mealId, askId) + waitingIn(PLANNED, date, mealId, askId)
+
+    private suspend fun waitingIn(collection: String, date: LocalDate, mealId: String, askId: String): List<Meal> =
+        meals(collection, Days(date, date)).filterNotNull().first().filter { it.id == mealId && it.ask?.id == askId && !it.ask.failed }
+
+    /** Only writes what an answer changes, so that a change to the rest of the meal on another device stays. */
+    internal suspend fun saveEstimate(date: LocalDate, mealId: String, askId: String, answer: MealEstimate?) {
+        val answered = listOf(MEALS, PLANNED).flatMap { collection ->
+            waitingIn(collection, date, mealId, askId).map { meal ->
+                val new = meal.answered(answer)
+                val before = meal.fields()
+                store.save(collection, mealId, new.fields().filter { (name, value) -> before[name] != value }.paths())
+                meal to new
+            }
+        }
+        answered.firstOrNull { (meal, new) -> meal.ask?.keep == true && new.ask == null }?.let { (_, new) -> saveForReuse(new) }
+    }
+
+    /** Suspends for as long as there is no connection. */
+    internal suspend fun sendChanges() = store.sync()
+
     /** Two saved meals with the same name are the same meal. */
     fun saveForReuse(meal: Meal) = store.save(
-        SAVED, savedId(meal.name), meal.copy(estimate = null, weighed = false, added = System.currentTimeMillis()).fields().paths(),
+        SAVED, savedId(meal.name), meal.copy(estimate = null, weighed = false, added = System.currentTimeMillis(), ask = null).fields().paths(),
     )
 
     /** For a saved meal, "added" is when you last used it. */

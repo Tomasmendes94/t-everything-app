@@ -60,7 +60,7 @@ class Updater(private val context: Context) {
 
     suspend fun check() = exclusively {
         _state.value = UpdateState.Checking
-        val release = Release.parse(httpGet(Release.LATEST_URL) { it.readBytes().decodeToString() })
+        val release = fetchRelease(Release.LATEST_URL)
         prefs.edit { putLong(LAST_CHECKED, System.currentTimeMillis()) }
         _state.value =
             if (release.versionCode > BuildConfig.VERSION_CODE) UpdateState.Available(release) else UpdateState.UpToDate

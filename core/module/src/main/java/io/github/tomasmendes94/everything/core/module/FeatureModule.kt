@@ -22,6 +22,9 @@ interface FeatureModule {
     @Composable
     fun TodayCard(nav: NavController)
 
+    /** Whether [TodayCard] is also there while you are signed out. */
+    val worksSignedOut: Boolean get() = false
+
     /** What belongs at the very top of the Today screen, above the white sheet: the figures of the day. */
     @Composable
     fun TodayTop(nav: NavController) = Unit

@@ -20,6 +20,7 @@ import io.github.tomasmendes94.everything.core.watch.QuickAdd
 import io.github.tomasmendes94.everything.core.watch.WatchDay
 import io.github.tomasmendes94.everything.feature.diet.data.Coach
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
+import io.github.tomasmendes94.everything.feature.diet.data.Estimates
 import io.github.tomasmendes94.everything.feature.diet.data.HealthReader
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
 import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
@@ -57,6 +58,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     private val repository = DietRepository(cloud.module(id), scope)
     private val photos = MealPhotos(context.applicationContext)
     private val coach = Coach(ai)
+    private val estimates = Estimates(context.applicationContext, repository, photos, coach)
     private val lastChange = LastChange()
     private val health = HealthReader(context.applicationContext)
 
@@ -77,7 +79,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         composable(Routes.MEAL) { entry ->
             val arguments = requireNotNull(entry.arguments)
             MealScreen(
-                repository, photos, coach, lastChange,
+                repository, photos, coach, estimates, lastChange,
                 MealRef(
                     planned = arguments.getString("planned") == "true",
                     date = LocalDate.parse(arguments.getString("date")),
@@ -91,7 +93,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
             // The moment it was opened, not the moment it is drawn again.
             val now = rememberSaveable { LocalDateTime.now().toString() }.let(LocalDateTime::parse)
             MealScreen(
-                repository, photos, coach, lastChange, MealRef(planned = false, now.toLocalDate(), slotAt(now.toLocalTime())),
+                repository, photos, coach, estimates, lastChange, MealRef(planned = false, now.toLocalDate(), slotAt(now.toLocalTime())),
                 onDone = { nav.popBackStack() },
             )
         }

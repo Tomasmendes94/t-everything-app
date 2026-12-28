@@ -65,4 +65,9 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/T.apk out/T-watch.apk out/version.json --title "T ${GITHUB_REF_NAME#v}" --notes "" --latest
+        # With app/second-key.txt the release stays a draft, so T keeps seeing the last signed one, until
+        # scripts/sign-release.mjs on the owner's PC has checked it, signed it and published it.
+        run: |
+          publish=--latest
+          if [ -f app/second-key.txt ]; then publish=--draft; fi
+          gh release create "$GITHUB_REF_NAME" out/T.apk out/T-watch.apk out/version.json --title "T ${GITHUB_REF_NAME#v}" --notes "" $publish

@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.regex.Pattern
 
 /**
  * Plays the steps it is given, like a person using T. scripts/sync-test.sh runs it on two emulators
@@ -31,6 +32,7 @@ class PlaySteps {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
     private val app = instrumentation.targetContext
+    private var code = ""
 
     @Test
     fun play() {
@@ -69,6 +71,9 @@ class PlaySteps {
                 waitUntil(PATIENCE) { device.findObjects(By.clazz("android.widget.EditText")).also { fields = it }.size > field }
                 fields[field].text = what.substringAfter("=")
             }
+            "code" -> keepCode()
+            "groups" -> typeGroups()
+            "secure" -> checkSecure(what.toInt())
             "back" -> device.pressBack()
             "home" -> device.pressHome()
             "shade" -> device.openNotification()
@@ -79,6 +84,27 @@ class PlaySteps {
             else -> error("Unknown step")
         }
         device.waitForIdle(500)
+    }
+
+    /** The recovery code on the screen: for [typeGroups], and in a file for the script. */
+    private fun keepCode() {
+        code = find("~([0-9A-Z]{4}[-\\s]){8}[0-9A-Z]{4}").text.replace('\n', '-')
+        File(app.getExternalFilesDir(null), "code.txt").writeText(code)
+    }
+
+    /** Types the groups of the code that T asks for, such as "Group 3". */
+    private fun typeGroups() {
+        find("Group ")
+        // The label of a field is a text of its own, inside the field.
+        val asked = device.findObjects(By.text(Pattern.compile("Group \\d"))).map { it.text.last().digitToInt() }
+        asked.forEachIndexed { i, group -> play("type", "$i=${code.split("-")[group - 1]}") }
+    }
+
+    /** `secure 2`: T shows two windows, such as a screen and a dialog, and Android keeps both out of screenshots and recent apps, and other apps from drawing over them. */
+    private fun checkSecure(windows: Int) {
+        val mine = device.executeShellCommand("dumpsys window windows").split("  Window #").filter { "${app.packageName}/" in it.lineSequence().first() }
+        check(mine.size == windows && mine.all { Regex("\\bSECURE\\b").containsMatchIn(it) }) { "${mine.size} windows, not all of them secure" }
+        check(mine.any { "HIDE_NON_SYSTEM_OVERLAY_WINDOWS" in it }) { "Other apps can draw over it" }
     }
 
     /** `health steps=8000 minutes=35`: what a step counter and a watch would have saved yesterday. */
@@ -129,11 +155,13 @@ class PlaySteps {
         }
     }
 
-    /** `Hel` finds a text that starts with it, `*ello` one that contains it, `=Hello` only exactly that, `[Back]` an icon, `[Photo` one whose description starts with it. */
+    /** `Hel` finds a text that starts with it, `*ello` one that contains it, `=Hello` only exactly that, `~[0-9]+` a pattern, `[Back]` an icon, `[Photo` one whose description starts with it, `?User` an empty field by what stands in it. */
     private fun selector(what: String) = when (what.first()) {
         '=' -> By.text(what.drop(1))
         '[' -> if (what.endsWith("]")) By.desc(what.trim('[', ']')) else By.descStartsWith(what.drop(1))
         '*' -> By.textContains(what.drop(1))
+        '?' -> By.hint(Pattern.compile(Pattern.quote(what.drop(1)) + ".*"))
+        '~' -> By.text(Pattern.compile(what.drop(1)))
         else -> By.textStartsWith(what)
     }
 

@@ -284,7 +284,7 @@ tap [Add to Breakfast]
 tap Choose a photo
 tap [Photo taken
 type 1=with butter
-tap Estimate calories
+tap Estimate first
 see Total: 572 kcal
 tap =Grilled chicken
 type 3=75
@@ -300,7 +300,7 @@ see 447 kcal"
 check 'a meal typed in shorthand: the phone estimates it, and the tablet shows the result' "$home
 tap [Add to Snacks]
 type 0=150g chicken, rice, olive oil
-tap Estimate calories
+tap Estimate first
 see Total: 572 kcal
 tap =Save
 scroll 150g chicken
@@ -311,6 +311,38 @@ tap Open
 scroll 150g chicken
 see 150g chicken, rice, olive oil
 see *572 kcal"
+
+check 'a meal saved without waiting: its calories come by themselves, on both devices' "$home
+tap [Add to Lunch]
+type 0=two bifanas
+tap =Save
+scroll two bifanas
+see two bifanas
+see *572 kcal
+wait 3" "open
+wait 20
+tap Open
+scroll two bifanas
+see two bifanas
+see *572 kcal"
+
+check 'a meal saved without a connection: it waits, and gets its calories when there is one' "$home
+shell cmd connectivity airplane-mode enable
+wait 3
+tap [Add to Dinner]
+type 0=bacalhau com natas
+tap =Save
+scroll bacalhau
+see Estimating
+shell cmd connectivity airplane-mode disable
+wait 25
+gone Estimating
+wait 3" "open
+wait 45
+tap Open
+scroll bacalhau
+see bacalhau com natas
+gone Estimating"
 
   # Health Connect is part of Android from version 14 on, so only the phone has it here, as in real life.
   # Access is given on its own screen, because it leaves out the steps of an app that got access through adb.
@@ -504,7 +536,377 @@ wait 3'
   that 'no code is in the cloud' eval '! curl -s -m 15 -H "authorization: Bearer owner" "http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/alerts/alerts?pageSize=100" | grep -qE "482913|120934|334455|556677"'
 }
 
+# What must be in no document, log or notification. All made up.
+MASTER='correct horse battery' NEW_MASTER='purple engine seven'
+SECRETS='harbour|Never-Saved|Kite-Lantern|Phone-Version|Tablet-Version|From-The-File|correct horse|purple engine'
+sheet_code() { on $phone exec-out cat /sdcard/Android/data/$APP/files/code.txt; }
+make_vault="see Do you have
+type 0=$MASTER
+type 1=$MASTER
+tap =Next
+see Your recovery code
+code
+tap I have it on paper
+groups
+tap Make the vault
+see No logins yet"
+
+test_passwords() {
+  prepare $phone & prepare $tablet & wait
+  forget_cloud
+  for port in $phone $tablet; do on $port shell "setprop debug.t.screenshots 0; logcat -G 16M; logcat -c; rm -f /sdcard/Download/*.kdbx /sdcard/Download/logins*.csv"; done
+  local start='open
+see Meals today
+scroll Audiobooks
+wait 2
+tap Locked
+see Your passwords are locked'
+  local unlock="$start
+type 0=$MASTER
+tap =Open"
+  local signed_in='open
+tap Sign in with Google
+see Meals today
+scroll Audiobooks
+wait 2'
+
+check 'the phone makes a vault with a login' "$signed_in
+tap Not set up yet
+$make_vault
+tap [New login]
+type 0=Harbour Library
+type 1=ana.harbour@example.com
+type 2=Kite-Lantern-1
+type 3=harbour.example.com
+scroll =Save
+tap =Save
+see Harbour Library
+wait 3" "$signed_in"
+  that 'a login and a dialog on it are kept out of screenshots and of the recent apps' play $phone <<< "$unlock
+tap Harbour Library
+secure 1
+tap [Delete login]
+see Delete this login?
+secure 2
+tap Cancel"
+  # The newest session of Android's own password manager. Only an emulator with Google's services has one, for any field that it hears of.
+  newest() { on $phone shell dumpsys autofill | grep -m1 -oE '^ *2[0-9]{3}-[^ ]* - id=[0-9]+'; }
+  local before; before=$(newest)
+  that 'you type the master password and a login' play $phone <<< "$start
+tap Master password
+type 0=$MASTER
+tap =Open
+tap [New login]
+tap Title
+wait 1
+tap =Password
+wait 2"
+  that 'the password manager of Android heard of none of these fields' test "$before" = "$(newest)"
+
+check 'the tablet opens it with the master password, not with another one' 'home' "$start
+type 0=not this one either
+tap =Open
+see That is not your master password
+type 0=$MASTER
+tap =Open
+tap Harbour Library
+see ana.harbour@example.com
+tap [Show password]
+see Kite-Lantern-1"
+
+check 'a password changed on the phone shows on the tablet, with the old one' "$unlock
+tap Harbour Library
+tap [Edit]
+type 2=Kite-Lantern-2
+scroll =Save
+tap =Save
+see Until
+wait 3" "$unlock
+tap Harbour Library
+see Until
+tap [Show password]
+see Kite-Lantern-2
+tap [Show old password]
+see Kite-Lantern-1"
+
+  # First the tablet and then the phone, so that the phone has the newest version, which comes first.
+  that 'the tablet changes it while it is offline' play $tablet <<< "shell cmd connectivity airplane-mode enable
+wait 3
+$unlock
+tap Harbour Library
+tap [Edit]
+type 2=Tablet-Version-1
+scroll =Save
+tap =Save
+see harbour.example.com
+wait 2"
+  that 'the phone changes it too' play $phone <<< "$unlock
+tap Harbour Library
+tap [Edit]
+type 2=Phone-Version-1
+scroll =Save
+tap =Save
+see harbour.example.com
+wait 3"
+check 'both versions show on both devices, and the one that the tablet keeps is on both' "$unlock
+see Two versions
+gone Two versions
+tap Harbour Library
+tap [Show password]
+see Phone-Version-1" "shell cmd connectivity airplane-mode disable
+$unlock
+see Two versions
+wait 5
+tap Harbour Library
+see Choose a version
+never Phone-Version-1
+tap Show the passwords
+see Phone-Version-1
+see Tablet-Version-1
+tap Keep this one
+tap [Show password]
+see Phone-Version-1
+tap [Show old password]
+see Tablet-Version-1
+wait 3"
+
+  local code; code=$(sheet_code)
+  on $phone shell pm clear $APP > /dev/null
+  that 'the phone is wiped: the vault comes back with only the recovery sheet' play $phone <<< "$signed_in
+tap Locked
+tap Use the recovery code
+type 0=$(tr 'A-Z-' 'a-z ' <<< "$code")
+tap =Open
+see The recovery code opened your vault
+type 0=$NEW_MASTER
+type 1=$NEW_MASTER
+tap =Save
+tap Harbour Library
+tap [Show password]
+see Phone-Version-1
+wait 3"
+  unlock=${unlock/$MASTER/$NEW_MASTER}
+check 'the new master password works on both, the old one not' "$start
+type 0=$MASTER
+tap =Open
+see That is not your master password
+type 0=$NEW_MASTER
+tap =Open
+see Harbour Library" "$start
+wait 5
+type 0=$NEW_MASTER
+tap =Open
+see Harbour Library"
+
+check 'the phone takes out the other devices: the tablet is refused' "$unlock
+tap [Password settings]
+scroll Take out the other
+tap Take out the other
+tap =Start
+see Your recovery code
+code
+tap I have it on paper
+groups
+tap =Next
+type 0=$NEW_MASTER
+tap Sign in and take them out
+see The other devices are out" "$unlock
+see Harbour Library
+wait 25
+see Your passwords are locked
+open
+see T's data is closed to this sign-in
+see =Locked"
+  local newer; newer=$(sheet_code)
+  that 'signed out, it still opens from its shortcut, with what it had' play $tablet <<< "shell am start -a android.intent.action.VIEW -n $APP/io.github.tomasmendes94.everything.MainActivity --es shortcut_route passwords/home
+type 0=$NEW_MASTER
+tap =Open
+see Harbour Library"
+check 'the tablet comes back with a sign-in and the master password; only the new sheet works' "$start
+tap Use the recovery code
+type 0=$code
+tap =Open
+see That is not the recovery code
+type 0=$newer
+tap =Open
+see The recovery code opened your vault" "open
+tap Sign in with Google
+see Meals today
+scroll Audiobooks
+wait 2
+tap Locked
+type 0=$NEW_MASTER
+tap =Open
+tap Harbour Library
+tap [Edit]
+type 4=Back again
+scroll =Save
+tap =Save
+see Back again
+wait 3"
+
+  that 'a backup, which T reads back' play $phone <<< "$unlock
+tap Harbour Library
+see Back again
+back
+tap [Password settings]
+scroll Import
+tap =Make
+type 0=$NEW_MASTER
+tap Choose a place
+tap ~(?i)save
+see The backup is written, and T read it back: 1 login.
+wait 3"
+  local screen_off='shell input keyevent SLEEP
+wait 2
+shell input keyevent WAKEUP
+wait 1
+shell wm dismiss-keyguard
+wait 1'
+  local file; file=$(on $phone shell 'md5sum /sdcard/Download/*.kdbx')
+  local to_backup="$unlock
+tap [Password settings]
+scroll Import
+tap =Make
+type 0=$NEW_MASTER
+tap Choose a place
+see ~(?i)save
+wait 1
+$screen_off"
+  local no_backup="see Your passwords are locked
+type 0=$NEW_MASTER
+tap =Open
+see The vault was locked while you chose the place"
+  that 'the vault locks while you choose a place: no backup, in a new file' play $phone <<< "$to_backup
+tap ~(?i)save
+$no_backup"
+  that '... and not over the one that was there' play $phone <<< "$to_backup
+tap T passwords
+tap ~(?i)save
+maybe ~(?i)ok
+$no_backup"
+  that 'the good backup is still the only file, and the same' test "$file" = "$(on $phone shell 'md5sum /sdcard/Download/*.kdbx')"
+  that 'no secrets in the cloud, the logs, the notifications or the readable files of T' nothing_leaked
+  # The tablet too, or it would put its vault back in the cloud.
+  for port in $phone $tablet; do on $port shell pm clear $APP > /dev/null; done
+  forget_cloud
+  printf 'name,url,username,password,note\nHarbour,https://harbour.example.com/in,ana.harbour@example.com,From-The-File-1,\nHarbour Garden,https://harbour-garden.example.org,ana.harbour@example.com,From-The-File-2,\n' > $OUT/logins.csv
+  on $phone push $OUT/logins.csv /sdcard/Download/logins.csv > /dev/null
+  on $phone shell 'content call --uri content://media --method scan_volume --arg external_primary' > /dev/null
+  local passwords_again="shell am start -a android.intent.action.VIEW -n $APP/io.github.tomasmendes94.everything.MainActivity --es shortcut_route passwords/home
+see Search
+$screen_off
+see Your passwords are locked
+type 0=$MASTER
+tap =Open
+see Search"
+  that 'everything is gone, and the backup fills a new vault' play $phone <<< "$signed_in
+tap Not set up yet
+$make_vault
+tap Import a file
+tap Choose a file
+tap T passwords
+type 0=$MASTER
+tap Open the file
+see That is not the password of this file
+type 0=$NEW_MASTER
+tap Open the file
+tap Import 1 new login
+see Added
+back
+tap Harbour Library
+see Back again
+tap [Show password]
+see Phone-Version-1
+wait 3"
+  that 'what you typed or opened is gone after a lock, also on a screen under another one' play $phone <<< "${unlock/$NEW_MASTER/$MASTER}
+tap Harbour Library
+tap [Edit]
+type 2=Never-Saved-1
+$passwords_again
+back
+see Edit login
+tap [Show Password]
+see Phone-Version-1
+back
+back
+tap [Password settings]
+scroll Import
+tap =Choose
+tap Choose a file
+tap logins
+see Delete the CSV file
+$passwords_again
+back
+see Choose a backup of T"
+  that 'a CSV file: a new login, and one with another password that T asks about; then T deletes the file' play $phone <<< "${unlock/$NEW_MASTER/$MASTER}
+tap [Password settings]
+scroll Import
+tap =Choose
+tap Choose a file
+tap logins
+see Delete the CSV file
+tap Import 1 new login
+see Added
+tap =Harbour
+tap Take theirs
+gone Take theirs
+scroll Delete the file
+tap Delete the file
+see The CSV file is deleted
+back
+back
+tap Harbour Library
+tap [Show password]
+see From-The-File-1
+tap [Show old password]
+see Phone-Version-1"
+  that 'the CSV file is gone from the phone' eval '! on $phone shell ls /sdcard/Download | grep -q logins'
+  that 'a deleted login takes you back to the list' play $phone <<< "${unlock/$NEW_MASTER/$MASTER}
+tap Harbour Garden
+tap [Delete login]
+tap =Delete
+see Search
+never Harbour Garden"
+  code=$(sheet_code)
+  that 'offline with the recovery sheet: a new master password can wait, on every screen' play $phone <<< "shell cmd connectivity airplane-mode enable
+wait 3
+$start
+tap Use the recovery code
+type 0=$code
+tap =Open
+see The recovery code opened your vault
+type 0=$NEW_MASTER
+type 1=$NEW_MASTER
+tap =Save
+see T got no answer from the cloud, so it is not sure which master password
+tap Do this later
+tap Harbour Library
+see ana.harbour@example.com
+shell cmd connectivity airplane-mode disable"
+  that 'and still no secrets anywhere' nothing_leaked
+}
+
+# The test itself writes what it types to the log, under the names of the test tools.
+nothing_leaked() {
+  local port found=0 all=$OUT/leaks
+  curl -s -m 15 -H 'authorization: Bearer owner' "http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/passwords" > $all-cloud
+  curl -s -m 15 -H 'authorization: Bearer owner' "http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/passwords/versions?pageSize=300" >> $all-cloud
+  curl -s -m 15 -H 'authorization: Bearer owner' "http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/passwords/devices?pageSize=300" >> $all-cloud
+  grep -q '"record"' $all-cloud || { echo '  nothing in the cloud to look at'; return 1; }
+  for port in $phone $tablet; do
+    on $port shell logcat -d -b all | grep -vE ' (UiObject2|UiDevice|BySelector|ByMatcher|TestRunner|QueryController|InteractionController|Until|WaitMixin|UiAutomation[A-Za-z]*) *: ' > $all-$port-log
+    on $port shell dumpsys notification --noredact > $all-$port-notifications
+    on $port shell "dumpsys activity activities; dumpsys activity recents" > $all-$port-activities
+    on $port shell "cat /dev/null \$(find /data/data/$APP -type f) | strings" > $all-$port-files
+  done
+  for file in $all-*; do
+    grep -iE "$SECRETS" $file | head -3 | cut -c1-200 | sed "s|^|  $file: |" | grep . && found=1
+  done
+  return $found
+}
+
 on $tablet shell 'wm size 1600x2560; wm density 320'
-for module in ${@:-birthdays diet alerts codes}; do "test_$module"; done
+for module in ${@:-birthdays diet alerts codes passwords}; do "test_$module"; done
 on $tablet shell 'wm size reset; wm density reset'
 exit $failed

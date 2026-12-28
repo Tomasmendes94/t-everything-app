@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.androidx.health.connect)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     // Android's org.json is only a stub in local unit tests.

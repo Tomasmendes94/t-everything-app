@@ -77,6 +77,7 @@ fun TodayScreen(nav: NavController, app: TApp) {
                         if (update is UpdateState.Available || update is UpdateState.Installing) UpdateCard(update, onInstall = updater::installInBackground)
                         if (email == null) {
                             SignInCard(app.cloud.account)
+                            app.modules.filter { it.worksSignedOut }.forEach { Column { it.TodayCard(nav) } }
                         } else if (wide) {
                             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                 // Two columns, filled left to right: the first module and the third on the left.

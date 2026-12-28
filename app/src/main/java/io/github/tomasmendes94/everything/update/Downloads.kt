@@ -1,6 +1,7 @@
 package io.github.tomasmendes94.everything.update
 
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -13,7 +14,9 @@ internal fun <T> httpGet(url: String, read: (InputStream) -> T): T {
     connection.readTimeout = 30_000
     connection.useCaches = false
     try {
-        if (connection.responseCode != 200) throw IOException("GitHub answered ${connection.responseCode}")
+        val code = connection.responseCode
+        if (code == 404) throw FileNotFoundException("GitHub answered 404")
+        if (code != 200) throw IOException("GitHub answered $code")
         return connection.inputStream.use(read)
     } finally {
         connection.disconnect()

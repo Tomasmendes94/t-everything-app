@@ -20,7 +20,8 @@ internal fun newMealId(date: LocalDate): String = "$date-${UUID.randomUUID().toS
  */
 internal fun copyToNextWeek(planned: List<Meal>, existing: Set<String>): List<Meal> = planned.map { meal ->
     val date = meal.date.plusWeeks(1)
-    meal.copy(id = "$date-${meal.id.takeLast(8)}", date = date)
+    // The answer the original waits for does not come to the copy.
+    meal.copy(id = "$date-${meal.id.takeLast(8)}", date = date, ask = meal.ask?.copy(failed = true))
 }.filter { it.id !in existing }
 
 /** The meal you most likely mean when you log one now. */

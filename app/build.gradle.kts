@@ -1,5 +1,8 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.KeyFactory
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 
 plugins {
     alias(libs.plugins.android.application)
@@ -23,6 +26,14 @@ if (keystorePath != null) {
     require(config.exists() && Regex("\"client_type\":\\s*3").containsMatchIn(config.readText())) { "$config is missing or has no sign-in client" }
 }
 
+// The public half of the second key (scripts/sign-release.mjs). With it, T installs only updates that are also signed
+// with that key. No file, no check; a file that holds no usable key fails the build instead of switching the check off.
+val secondKeyFile = providers.gradleProperty("t.secondKey").map { rootProject.file(it) }.orNull
+    ?: file("second-key.txt").takeIf { it.exists() }
+val secondKeys = secondKeyFile?.readLines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+require(secondKeyFile == null || secondKeys.isNotEmpty()) { "$secondKeyFile holds no key" }
+secondKeys.forEach { KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(it))) }
+
 android {
     namespace = "io.github.tomasmendes94.everything"
     compileSdk = 36
@@ -35,6 +46,10 @@ android {
         versionCode = tVersionCode
         versionName = tVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "SECOND_KEYS", "\"${secondKeys.joinToString(",")}\"")
+        // Only scripts/update-test.sh reads releases from anywhere else.
+        val releases = providers.gradleProperty("t.releases").getOrElse("https://github.com/Tomasmendes94/t-everything-app/releases")
+        buildConfigField("String", "RELEASES", "\"$releases\"")
     }
 
     signingConfigs {
@@ -92,6 +107,7 @@ dependencies {
     implementation(project(":feature:codes"))
     implementation(project(":feature:diet"))
     implementation(project(":feature:money"))
+    implementation(project(":feature:passwords"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

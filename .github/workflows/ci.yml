@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        service: [ai, agent]
+        service: [ai, agent, share]
     defaults:
       run:
         working-directory: backend/${{ matrix.service }}

@@ -27,6 +27,29 @@ class SyncedTest {
         assertEquals(detailed, detailed.roundTrip())
     }
 
+    @Test fun `a meal that waits for its estimate is read back as it was written`() {
+        val waiting = Meal("a", day, Slot.LUNCH, "Lunch", ask = Ask("q", "", "two of these", photo = true, keep = true))
+        assertEquals(waiting, waiting.roundTrip())
+        assertNull(Meal.from("a", mapOf("name" to "x", "slot" to "LUNCH", "date" to "2027-01-04", "ask" to mapOf("typed" to "x")))?.ask)
+    }
+
+    @Test fun `an answer fills in the calories and leaves the rest of the meal`() {
+        val answer = MealEstimate("Chicken with rice", listOf(Food("Chicken", 150, 250, 210, 300), Food("Rice", 180, 234, 190, 290)))
+        val typed = Meal("a", day, Slot.DINNER, "frango, arroz", ownKcal = 3, added = 5, ask = Ask("q", "frango, arroz"))
+        assertEquals(Meal("a", day, Slot.DINNER, "frango, arroz", foods = answer.foods, added = 5), typed.answered(answer))
+        // Only a photo without a name takes the name, and only a photo is checked against the scale.
+        val photo = Meal("a", day, Slot.LUNCH, "Lunch", weighed = true, ask = Ask("q", "", photo = true))
+        assertEquals(Meal("a", day, Slot.LUNCH, "Chicken with rice", foods = answer.foods, estimate = 484), photo.answered(answer))
+    }
+
+    @Test fun `without an answer the meal keeps what it had and says so`() {
+        val again = Meal("a", day, Slot.LUNCH, "Soup", ownKcal = 250, ask = Ask("q", "Soup"))
+        val failed = again.copy(ask = Ask("q", "Soup", failed = true))
+        assertEquals(failed, again.answered(null))
+        assertEquals(failed, again.answered(MealEstimate("", emptyList())))
+        assertEquals(250, failed.kcal)
+    }
+
     @Test fun `the calories of a meal are those of its foods, if all are known`() {
         assertEquals(250, Meal("a", day, Slot.LUNCH, "Soup", ownKcal = 250).kcal)
         assertEquals(355, Meal("a", day, Slot.LUNCH, "x", ownKcal = 9, foods = listOf(Food("Hake", 180, 160), Food("Rice", 150, 195))).kcal)

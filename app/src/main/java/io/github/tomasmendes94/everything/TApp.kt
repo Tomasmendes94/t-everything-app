@@ -2,6 +2,8 @@ package io.github.tomasmendes94.everything
 
 import android.app.Application
 import android.util.Log
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.push.PushHost
 import io.github.tomasmendes94.everything.core.push.PushReceiver
@@ -48,6 +50,10 @@ class TApp : Application(), RemindersHost, WatchHost, AudiobooksHost, BooksHost,
 
     override fun onCreate() {
         super.onCreate()
+        // Otherwise the password manager of Android hears of every field, also of the master password: Compose tells it, whatever a screen says. Only here,
+        // before anything is drawn: when it changes later, TalkBack no longer finds what is on the screen.
+        @OptIn(ExperimentalComposeUiApi::class)
+        ComposeUiFlags.isSemanticAutofillEnabled = false
         // A debug build has another ID and key, so a release could never install over it.
         if (!BuildConfig.DEBUG) UpdateWorker.scheduleDaily(this)
         reminders.start()

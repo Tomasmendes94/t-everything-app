@@ -21,6 +21,7 @@ import io.github.tomasmendes94.everything.core.watch.APK_ASSET
 import io.github.tomasmendes94.everything.core.watch.UPDATE_PATH
 import io.github.tomasmendes94.everything.core.watch.VERSION_CODE
 import io.github.tomasmendes94.everything.update.Release
+import io.github.tomasmendes94.everything.update.fetchRelease
 import io.github.tomasmendes94.everything.update.fetchVerified
 import io.github.tomasmendes94.everything.update.httpGet
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,13 @@ class WatchUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
 
     private suspend fun send() {
-        val release = Release.parse(httpGet(Release.url(BuildConfig.VERSION_NAME)) { it.readBytes().decodeToString() })
+        val release = fetchRelease(Release.url(BuildConfig.VERSION_NAME))
+        // A signature of another version is valid too, so what the signed file says it is counts.
+        if (BuildConfig.SECOND_KEYS.isNotEmpty() &&
+            (release.versionName != BuildConfig.VERSION_NAME || release.versionCode < BuildConfig.VERSION_CODE)
+        ) {
+            throw IOException("GitHub gave another version than asked for")
+        }
         val sha256 = release.watchSha256 ?: return
         val apk = File(applicationContext.cacheDir, "watch/T-watch-${release.versionCode}.apk")
         fetchVerified(apk, sha256) { target -> httpGet(release.watchApkUrl) { input -> target.outputStream().use(input::copyTo) } }

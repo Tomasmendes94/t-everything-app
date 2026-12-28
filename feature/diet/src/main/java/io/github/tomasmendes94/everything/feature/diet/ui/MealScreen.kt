@@ -64,14 +64,15 @@ import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.diet.MealRef
 import io.github.tomasmendes94.everything.feature.diet.data.Coach
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
+import io.github.tomasmendes94.everything.feature.diet.data.Estimates
 import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
 import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import io.github.tomasmendes94.everything.feature.diet.domain.suggestions
 
-/** The way through it for a new meal: type, the keyboard's button estimates, Save. */
+/** The way through it for a new meal: type, and the keyboard's button saves. The calories follow by themselves. */
 @Composable
-internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: Coach, lastChange: LastChange, ref: MealRef, onDone: () -> Unit) {
-    val vm = viewModel { MealViewModel(repository, photos, coach, lastChange, ref) }
+internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: Coach, estimates: Estimates, lastChange: LastChange, ref: MealRef, onDone: () -> Unit) {
+    val vm = viewModel { MealViewModel(repository, photos, coach, estimates, lastChange, ref) }
     val saved = collected(Unit) { repository.saved }.orEmpty()
     val today = rememberToday()
     val focus = LocalFocusManager.current
@@ -81,14 +82,19 @@ internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: C
         vm.estimate()
     }
 
+    fun save() {
+        vm.save(saved)
+        onDone()
+    }
+
     TScreen(
         if (ref.planned) (if (ref.id == null) "Plan a meal" else "Planned meal") else (if (ref.id == null) "Log a meal" else "Logged meal"),
         Tint.Health, onBack = onDone, subtitle = ref.date.relative(today),
         actions = { if (ref.id != null) TextButton(onClick = { vm.delete(); onDone() }) { Text("Delete") } },
-        bottomBar = { MealBar(vm, onEstimate = ::estimate, onSave = { vm.save(saved); onDone() }) },
+        bottomBar = { MealBar(vm, onEstimate = ::estimate, onSave = ::save) },
     ) {
         SheetColumn {
-                WhatField(vm, startHere = ref.id == null, onEstimate = ::estimate)
+                WhatField(vm, startHere = ref.id == null, onEstimate = ::estimate, onSave = ::save)
                 if (vm.needsEstimate && !vm.fromPhoto) {
                     val fitting = suggestions(saved, vm.name, vm.slot)
                     if (fitting.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,7 +127,7 @@ internal fun MealScreen(repository: DietRepository, photos: MealPhotos, coach: C
 }
 
 @Composable
-private fun WhatField(vm: MealViewModel, startHere: Boolean, onEstimate: () -> Unit) {
+private fun WhatField(vm: MealViewModel, startHere: Boolean, onEstimate: () -> Unit, onSave: () -> Unit) {
     val here = remember { FocusRequester() }
     val focus = LocalFocusManager.current
     // Only once: not again after the screen was turned, or when you come back from the camera.
@@ -135,7 +141,13 @@ private fun WhatField(vm: MealViewModel, startHere: Boolean, onEstimate: () -> U
         label = { Text("What") }, maxLines = 4,
         supportingText = if (vm.needsEstimate) ({ Text("Short is fine: 200g chicken, rice, 1 egg") }) else null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { if ((vm.needsEstimate && vm.canEstimate) || vm.offersNewEstimate) onEstimate() else focus.clearFocus() }),
+        keyboardActions = KeyboardActions(onGo = {
+            when {
+                vm.needsEstimate && vm.canEstimate && vm.canSave -> onSave()
+                vm.offersNewEstimate -> onEstimate()
+                else -> focus.clearFocus()
+            }
+        }),
     )
 }
 
@@ -216,6 +228,7 @@ private fun MealBar(vm: MealViewModel, onEstimate: () -> Unit, onSave: () -> Uni
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 vm.problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (vm.waiting) Text("T is working out the calories. You can leave this screen.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val total = vm.total
                 val open = vm.foodsWithoutKcal
                 if (total != null) {
@@ -232,10 +245,12 @@ private fun MealBar(vm: MealViewModel, onEstimate: () -> Unit, onSave: () -> Uni
                 ) {
                     if (vm.estimating) {
                         CircularProgressIndicator(Modifier.size(24.dp))
-                        Text(if (vm.fromPhoto) "Looking at your photo…" else "Working it out…")
+                        Text(if (vm.fromPhoto) "Looking at your photo…" else "Working it out…", Modifier.weight(1f))
+                        // The answer then comes to the saved meal.
+                        Button(onClick = onSave, enabled = vm.canSave, modifier = Modifier.height(54.dp)) { Text("Save") }
                     } else if (vm.needsEstimate) {
-                        if (vm.canSave) TextButton(onClick = onSave) { Text("Save without calories") }
-                        Button(onClick = onEstimate, enabled = vm.canEstimate, modifier = Modifier.weight(1f).height(54.dp)) { Text("Estimate calories") }
+                        FilledTonalButton(onClick = onEstimate, enabled = vm.canEstimate, modifier = Modifier.weight(1f).height(54.dp)) { Text("Estimate first") }
+                        Button(onClick = onSave, enabled = vm.canSave, modifier = Modifier.weight(1f).height(54.dp)) { Text("Save") }
                     } else {
                         if (vm.offersNewEstimate) {
                             FilledTonalButton(onClick = onEstimate, modifier = Modifier.weight(1f).height(54.dp)) { Text(if (vm.hasEstimate) "Estimate again" else "Estimate calories") }

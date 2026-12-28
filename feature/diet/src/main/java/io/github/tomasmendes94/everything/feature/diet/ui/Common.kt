@@ -58,6 +58,13 @@ internal fun number(value: Int): String = NumberFormat.getIntegerInstance().form
 
 internal fun kcalText(kcal: Int?): String = kcal?.let { "${number(it)} kcal" } ?: "No calories yet"
 
+/** Its calories, or why there are none yet. */
+internal fun Meal.kcalText(): String = when {
+    kcal != null || ask == null -> kcalText(kcal)
+    ask.failed -> "Could not estimate"
+    else -> "Estimating…"
+}
+
 internal fun rangeText(range: IntRange): String = "Between ${number(range.first)} and ${number(range.last)} kcal"
 
 /** Collects a flow that depends on [key]. For a moment after [key] changes, it still gives the old value. */
@@ -124,7 +131,7 @@ internal fun MealRow(
         listOfNotNull(
             meal.slot.title.takeIf { badge },
             (if (badge) "planned" else "Planned").takeIf { !eaten } ?: "Eaten".takeIf { compact },
-            kcalText(meal.kcal).takeIf { !beside },
+            meal.kcalText().takeIf { !beside },
             meal.range?.takeIf { !badge }?.let { "${number(it.first)}–${number(it.last)}" },
         ).joinToString(" · ").ifEmpty { null },
         maxLines = 2,

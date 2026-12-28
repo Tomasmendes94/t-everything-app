@@ -45,6 +45,32 @@ data class Food(
     }
 }
 
+/** What the AI was asked about a meal that was saved without waiting for the answer. The answer replaces it. */
+data class Ask(
+    /** An answer only counts for the meal that still has the same one. */
+    val id: String,
+    /** What you called the meal, or nothing when there is only a photo. */
+    val typed: String,
+    val note: String = "",
+    /** It is about the photo, which is only on the device that took it. */
+    val photo: Boolean = false,
+    /** Keep the meal to use again, once its calories are known. */
+    val keep: Boolean = false,
+    /** There will be no answer. */
+    val failed: Boolean = false,
+) {
+    fun fields(): Fields = mapOf("id" to id, "typed" to typed, "note" to note, "photo" to photo, "keep" to keep, "failed" to failed)
+
+    companion object {
+        fun from(fields: Map<*, *>): Ask? = (fields["id"] as? String)?.let { id ->
+            Ask(
+                id, fields["typed"] as? String ?: "", fields["note"] as? String ?: "",
+                fields["photo"] == true, fields["keep"] == true, fields["failed"] == true,
+            )
+        }
+    }
+}
+
 /** A meal you ate, planned or saved. */
 data class Meal(
     val id: String,
@@ -60,6 +86,8 @@ data class Meal(
     val weighed: Boolean = false,
     /** When it was entered, in milliseconds. Only for the order on screen. */
     val added: Long = 0,
+    /** Set while the AI still has to estimate it, or when that did not work. */
+    val ask: Ask? = null,
 ) {
     /** Null when the calories of the meal, or of one of its foods, are not known. */
     val kcal: Int?
@@ -70,6 +98,21 @@ data class Meal(
         get() = kcal?.takeIf { foods.any { it.low != null || it.high != null } }
             ?.let { foods.sumOf { it.low ?: it.kcal ?: 0 }..foods.sumOf { it.high ?: it.kcal ?: 0 } }
 
+    /** With the AI's answer in place of the question. Without foods in it, it says that it did not work. */
+    fun answered(answer: MealEstimate?): Meal = when {
+        ask == null -> this
+        answer == null || answer.foods.isEmpty() -> copy(ask = ask.copy(failed = true))
+        else -> copy(
+            name = if (ask.typed.isEmpty()) answer.name else name,
+            ownKcal = null,
+            foods = answer.foods,
+            // Only photos are checked against the meals you weigh.
+            estimate = if (ask.photo) answer.foods.sumOf { it.kcal ?: 0 } else null,
+            weighed = false,
+            ask = null,
+        )
+    }
+
     fun fields(): Fields = mapOf(
         "date" to date.toString(),
         "slot" to slot.name,
@@ -79,6 +122,7 @@ data class Meal(
         "estimate" to estimate,
         "weighed" to true.takeIf { weighed },
         "added" to added,
+        "ask" to ask?.fields(),
     )
 
     companion object {
@@ -94,6 +138,7 @@ data class Meal(
                 estimate = fields["estimate"].amount(),
                 weighed = fields["weighed"] == true,
                 added = (fields["added"] as? Number)?.toLong() ?: 0,
+                ask = (fields["ask"] as? Map<*, *>)?.let(Ask::from),
             )
         }
     }

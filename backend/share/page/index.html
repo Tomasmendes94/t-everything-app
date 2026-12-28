@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>T</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/page.js"></script>
+</head>
+<body>
+<main>
+  <h1>A login from your phone</h1>
+
+  <section id="code">
+    <div id="qr" role="img" aria-label="QR code to scan with T"></div>
+    <div>
+      <ol>
+        <li>Open T on your phone or tablet, and go to <b>Passwords</b>.</li>
+        <li>Tap <b>Send to a PC</b> and scan this code.</li>
+        <li>Choose the login and approve it. It then shows here for 30 seconds.</li>
+      </ol>
+      <p id="note" role="status">Making a code…</p>
+      <noscript><p>This page needs JavaScript.</p></noscript>
+    </div>
+  </section>
+
+  <section id="login" hidden>
+    <h2 id="title"></h2>
+    <p id="left"></p>
+    <div class="row" id="username-row">
+      <div><span class="label">Username</span><span id="username" class="value"></span></div>
+      <button id="copy-username" aria-label="Copy username">Copy</button>
+    </div>
+    <div class="row" id="password-row">
+      <div><span class="label">Password</span><span id="password" class="value"></span></div>
+      <button id="show" class="soft" aria-label="Show password">Show</button>
+      <button id="copy-password" aria-label="Copy password">Copy</button>
+    </div>
+    <p id="copied" role="status"></p>
+    <p class="warning">This page cannot check which site you paste into. Look at the address of that site first.</p>
+  </section>
+
+  <section id="over" hidden>
+    <p id="why" role="status"></p>
+    <button id="again">New code</button>
+  </section>
+
+  <p id="clipboard" role="status"></p>
+</main>
+</body>
+</html>

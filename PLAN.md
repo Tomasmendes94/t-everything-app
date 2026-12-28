@@ -47,6 +47,7 @@ T/
   core/push/           push messages from backend/agent, for the module they are for
   core/ai/             client for the AI function
   core/ui/             theme and shared components
+  core/vault/          the passwords: encryption and sync, section 13
   core/watch/          what the phone and the watch tell each other
   feature/birthdays/
   feature/diet/
@@ -55,6 +56,7 @@ T/
   feature/money/       spending, bills and investments, section 10
   feature/alerts/      what your agents want you to know, section 11
   feature/codes/       login codes for your agents, section 11
+  feature/passwords/   the password manager, section 13
   wear/                the app on the watch, section 12
   backend/ai/          the cloud function: the AI, and the bank connection
   backend/agent/       the MCP server for agents, section 11
@@ -147,7 +149,8 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
 | Feature | How it works |
 |---|---|
 | Weekly planner | A 7-day grid with breakfast, lunch, dinner and snacks. Copy last week, reuse saved meals, tap a planned meal to log it as eaten. |
-| Typed calories | Type a meal the short way ("200g frango, arroz, 1 ovo"), in Portuguese or English, and the AI returns the same list as for a photo. It assumes a normal portion where you give no amount, with a wider range. Works for planned meals too. The way through it is short on purpose: Log a meal (or its shortcut on the home screen), type, the keyboard's own button estimates, Save. |
+| Typed calories | Type a meal the short way ("200g frango, arroz, 1 ovo"), in Portuguese or English, and the AI returns the same list as for a photo. It assumes a normal portion where you give no amount, with a wider range. Works for planned meals too. The way through it is short on purpose: Log a meal (or its shortcut on the home screen), type, the keyboard's own button saves. |
+| Calories afterwards | Save does not wait for the AI: the meal is there at once as "Estimating…", and its calories follow, also when T is closed (WorkManager, `feature/diet/.../Estimates.kt`). Without a connection it waits for one. The question is saved in the meal (`ask`); an answer only counts while the meal still has the same one, so deleting the meal, changing its text or entering calories drops it. After 8 tries, or when the AI finds no food, the meal says "Could not estimate". "Estimate first" waits, as before. |
 | Photo calories | Take a photo, add an optional note ("fried in butter, I ate two"). The AI also gets what you typed as the name of the meal, and an amount in either counts over what the photo shows. It returns each food with grams, kcal and a low-high range, and shows what it counted: "Bread rolls (2 × 70 g)". You correct it, then save. |
 | Activity | Plan an activity per day; actual steps, exercise and calories come from Health Connect. |
 | Balance | Calories eaten against calories burned, per day and as a 7-day average. |
@@ -491,9 +494,92 @@ Play services only connects two apps when ID and key are the same [16].
   every update goes over adb. Google says that its check of developers is only for phones and tablets, and not for adb [18].
 - **Testing.** Two emulators cannot be paired here, so `scripts/watch-test.sh` tests each side by itself on a watch emulator.
 
+## 13. Passwords (being built since 2026-12-27, not released)
+
+T as the password manager on the phone, the tablet and a personal PC. The vault lives in T; a PC asks the phone for one login at a time.
+
+### Where it fills in
+
+| Where | How | Suggestion in the field? |
+|---|---|---|
+| Android apps | T is the autofill service. Some apps, often banks, may block it | Yes |
+| Chrome on Android | The same, with Chrome's setting "Autofill using another service" [19] | Yes |
+| Personal PC | T's browser extension. You choose the login in the field and approve it on the phone or tablet | Yes |
+| A PC where nothing can be installed | A web page with a QR code: scan it with T, choose the login, approve, copy. The password shows for about 30 seconds | No |
+| Passkeys | Android's Credential Manager, from Android 14 [20] | Yes, on Android |
+
+No desktop app. In Windows programs you copy and paste.
+
+### How it stays safe
+
+- **Encrypted on the device**, site names included, with a random vault key and a well-known library, no cryptography of our own.
+  Firestore and the service in between only see unreadable data, and T treats both as untrusted: researchers found attacks on four
+  well-known password managers that a hacked server could use [21].
+- **Unlocking** is by fingerprint, with the key in the phone's security chip, or by master password. Never by the phone's PIN: a thief may have seen it.
+- **The vault is never on a PC.** A PC gets one login per approval, encrypted for that browser, and the approval shows the site's name.
+  So a hacked PC exposes only the logins used on it.
+- **Only on the right site or app.** The extension compares the exact address; on Android, T checks the browser or app that asks. Suggestions inside a
+  page are a target for clickjacking [22], so the extension sends nothing without the approval. The QR page cannot check the site: you do.
+- **On Android, exactly:** T believes what a browser says about the site only for nine browsers, each known by its signing certificate. A login fits only the same
+  host, and never a part of the page that is from another site. An app fits by its certificate, or when the login's own site says that the app is its own.
+  Anywhere else T offers nothing by itself: you choose a login, and T first shows both names and asks.
+- **The QR page, exactly:** the page makes a key pair and a random token that never go into the code; the code has the public key and the token's hash. T encrypts one
+  login for that key (HPKE), after the fingerprint or the master password each time. A small service, `backend/share`, keeps it unreadable in memory for at most a minute
+  and gives it once, to whoever has the token. What remains: whoever can publish a changed page there could read later logins, and T cannot see whose code you scan.
+- **Passkeys, exactly:** T makes or uses one only for the site that the browser names (the same nine browsers) or that names the app as its own, after the fingerprint or the master
+  password each time. It is in the vault before the site hears of it. A site that shares passkeys with another domain ("related origins") gets nothing yet.
+- **"Never send to a PC"** can be set per login, for the bank and the main Google account.
+- **Agents never reach the vault.** They can already get login codes (section 11), and both together would be a whole login.
+- **Updates need a second signature.** Today, whoever takes over the GitHub account could send T an update that reads the vault. T will only install
+  an update that is also signed with a key kept off GitHub. That is one extra step for the owner per release.
+
+### How it syncs
+
+- **One encrypted document per saved version of a login**, through Firestore like the rest of T. A version is never changed, only followed by the next one, so
+  one device cannot overwrite another. Every device has the full vault in a file of its own, so it also works offline, and what the cloud loses is put back.
+- **T also looks for changes when autofill starts**, or a login changed on the other device could fill in an old password.
+- **The same login changed on two devices** that did not know of each other: T keeps both versions and asks. The last one does not simply win.
+- **Previous passwords are kept** with each login, for when a site did not take a change.
+- **Versions are numbered**, and T warns when one goes backwards: a hacked server cannot read a record, but it could send an old one.
+
+### If a device is lost
+
+| What is lost | The way back |
+|---|---|
+| The phone | The tablet still has the vault and approves logins. "Take out the other devices" there makes a new vault key and recovery code, and the security rules then refuse older sign-ins. Your other devices sign in again. What the lost phone already had stays on it, locked |
+| Every device | A new device, the Google account, and the master password or the recovery code |
+| The Google account, or Firestore's copy | A device that still has the vault, or the backup file |
+| Every device, the master password and the recovery sheet | None. The vault is gone |
+
+- **A printed recovery sheet**, in two places: the vault's recovery code, the Google password and Google's backup codes. Without the last two, a new
+  phone may not get to the vault at all.
+- **A backup file outside Google**, encrypted, that KeePass apps can open (kotpass writes it, with Argon2id [23]). T reminds you to refresh it.
+- **T's signing key** needs a copy outside T, because T is now the password manager that section 6 speaks of.
+
+### Order of work
+
+| Step | Result | Done when |
+|---|---|---|
+| 1. Safer updates | The second signature | T refuses an update that lacks it |
+| 2. The vault | Module, sync, generator, recovery, backup, import | A wiped device gets the vault back with only the sheet |
+| 3. Android | Autofill in apps and Chrome | A week of logins on the phone without the old manager |
+| 4. Personal PC (later, not in the first phase) | The extension, with approval on the phone | The same week on the PC |
+| 5. Other PCs | The QR page | A login on a PC with nothing installed |
+| 6. Passkeys | T makes and uses them on Android | A passkey made on the phone works on the tablet |
+
+Decided on 2026-12-28: the second signature is on before the first real password; the passwords come from Google Password Manager, through its CSV export; and
+after Neon's reviews a second model reviews the whole before real passwords go in. After that, the old password manager stays for about a month.
+
+### Still open
+
+1. **Passkeys on a PC**, by scanning the site's code with the phone. No documentation found that
+   settles whether T can be the app that answers, so it has to be tried on the real phone.
+2. **What a hacked Firestore can still do:** hide a new change from the other device, show a freshly installed device an old state, and guess at the master password offline. So the
+   master password has to be strong.
+
 ## Sources
 
-1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26, 16 to 18 on 2026-12-27.
+1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26, 16 to 23 on 2026-12-27.
 
 1. https://developer.android.com/health-and-fitness/health-connect/migration/fit
 2. https://support.google.com/fit/answer/12830119 (seen in search results, page not opened)
@@ -514,3 +600,8 @@ Play services only connects two apps when ID and key are the same [16].
 16. https://developer.android.com/training/wearables/data/overview
 17. https://developer.android.com/training/wearables/widgets/migration
 18. https://developer.android.com/developer-verification/guides/faq
+19. https://developer.android.com/identity/autofill/autofill-services
+20. https://developer.android.com/identity/sign-in/credential-provider
+21. https://eprint.iacr.org/2026/058.pdf (seen in search results, paper not opened)
+22. https://kb.cert.org/vuls/id/516608 (seen in search results, page not opened)
+23. https://github.com/keemobile/kotpass

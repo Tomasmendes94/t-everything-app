@@ -1,0 +1,91 @@
+/* The colours and shapes of T, see core/ui/Theme.kt. */
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("/google_sans_flex.ttf");
+  font-weight: 400 700;
+}
+
+:root {
+  --page: #f2f3fb;
+  --tint: #dfe7ef;
+  --tile: #f1f3fa;
+  --ink: #1b1c22;
+  --soft-ink: #555866;
+  --blue: #3548c2;
+  --indigo: #dde2ff;
+  --indigo-ink: #1e2f8c;
+  --amber: #ffe29a;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: clamp(12px, 5vh, 64px) 12px;
+  background: linear-gradient(var(--tint), var(--page) 420px) var(--page);
+  color: var(--ink);
+  font: 400 16px/1.45 "Google Sans Flex", system-ui, sans-serif;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(16px, 5vw, 36px);
+  border-radius: 28px;
+  background: #fff;
+}
+
+h1, h2 { margin: 0; font-weight: 500; line-height: 1.2; letter-spacing: -.3px; overflow-wrap: anywhere; }
+h1 { font-size: clamp(22px, 6vw, 28px); margin-bottom: 20px; }
+h2 { font-size: 24px; }
+p { margin: 12px 0; }
+b { font-weight: 600; }
+
+#code { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; }
+#code > div:last-child { flex: 1 1 260px; }
+#qr { width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; }
+#qr svg { display: block; width: 100%; }
+#qr path { fill: #000; }
+ol { margin: 0; padding-left: 22px; }
+li { margin: 8px 0; }
+#note, #left, #copied, #clipboard { color: var(--soft-ink); font-size: 15px; }
+#clipboard { margin-bottom: 0; }
+p:empty { display: none; }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 2px;
+  padding: 12px 14px 12px 18px;
+  background: var(--tile);
+  border-radius: 5px;
+}
+#left + .row { border-radius: 22px 22px 5px 5px; }
+#password-row { border-radius: 5px 5px 22px 22px; }
+.row > div { flex: 1 1 180px; min-width: 0; }
+.label { display: block; color: var(--soft-ink); font-size: 13px; }
+.value { overflow-wrap: anywhere; white-space: pre-wrap; }
+#password.shown { font-family: ui-monospace, Consolas, monospace; }
+
+button {
+  min-height: 44px;
+  min-width: 84px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+button.soft { background: var(--indigo); color: var(--indigo-ink); }
+button:hover { filter: brightness(.94); }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.warning { margin-bottom: 0; padding: 12px 18px; border-radius: 22px; background: var(--amber); }

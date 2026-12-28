@@ -1,0 +1,81 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- So that no other app can draw something over the question whether a login goes to the right place. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <!-- Chrome asks for it before it says whether it lets another app fill in. Android itself has given it no other meaning since Android 6. -->
+    <uses-permission android:name="android.permission.READ_USER_DICTIONARY" />
+
+    <!-- For the QR code of the page on a PC. Asked for on that screen. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
+    <!-- To see how the app that asks for a login is signed. Every app that you can open yourself, but not what runs hidden. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Google's own sign-in has no icon to open it with. -->
+        <package android:name="com.google.android.gms" />
+    </queries>
+
+    <application>
+        <!-- Only Android can bind to it. -->
+        <service
+            android:name=".autofill.TAutofillService"
+            android:exported="true"
+            android:label="T"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service" />
+        </service>
+
+        <!-- On top of the app that asks. Only opened by the PendingIntents that T gives to Android. A task of its own when it has to be one: never on T's. -->
+        <activity
+            android:name=".autofill.AutofillActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.T.Autofill"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Only Android can bind to it. -->
+        <service
+            android:name=".passkeys.TCredentialService"
+            android:enabled="@bool/passkeys"
+            android:exported="true"
+            android:label="T"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE"
+            tools:targetApi="34">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.credentials.provider"
+                android:resource="@xml/passkey_service" />
+        </service>
+
+        <!-- As the one for logins. -->
+        <activity
+            android:name=".passkeys.PasskeyActivity"
+            android:enabled="@bool/passkeys"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.T.Autofill"
+            android:windowSoftInputMode="adjustResize"
+            tools:targetApi="34" />
+
+        <!-- Our own alarm, a minute after something was copied. -->
+        <receiver
+            android:name=".ui.ForgetClipReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -15,13 +15,19 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import java.time.LocalDate
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** T's data in your Google Cloud. Firestore keeps a copy on the device and syncs it by itself. */
 class Cloud(context: Context) {
@@ -51,7 +57,12 @@ class Answer(
     val fromServer: Boolean,
     /** Documents with a change from this device that the server has not accepted yet. */
     val unsent: Set<String>,
+    /** The server has not accepted everything of this device yet. Also so when it deleted a document, which is then not in [unsent]. */
+    val pending: Boolean = unsent.isNotEmpty(),
 )
+
+/** A module's settings, and how far to trust that there are none. */
+class SettingsAnswer(/** Null when there is no such document. */ val fields: Fields?, val fromServer: Boolean)
 
 /** One document to [ModuleStore.save], or to delete when [fields] is null. */
 class Change(val collection: String, val id: String, val fields: Map<List<String>, Any?>?)
@@ -65,6 +76,13 @@ class ModuleStore internal constructor(
     val settings: Flow<Fields?> = whileSignedIn { emit, fail ->
         root.addSnapshotListener { snapshot, error ->
             if (error != null) fail(error) else emit(snapshot?.data.orEmpty())
+        }
+    }
+
+    /** [settings], for a caller to whom it matters whether they are gone. */
+    val settingsAnswers: Flow<SettingsAnswer?> = whileSignedIn { emit, fail ->
+        root.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+            if (error != null) fail(error) else if (snapshot != null) emit(SettingsAnswer(snapshot.data, !snapshot.metadata.isFromCache))
         }
     }
 
@@ -90,10 +108,52 @@ class ModuleStore internal constructor(
                         documents = snapshot.documents.associate { it.id to it.data.orEmpty() },
                         fromServer = !snapshot.metadata.isFromCache,
                         unsent = snapshot.documents.filter { it.metadata.hasPendingWrites() }.mapTo(HashSet()) { it.id },
+                        pending = snapshot.metadata.hasPendingWrites(),
                     ),
                 )
             }
         }
+    }
+
+    // A transaction asks the server itself. A listener or a normal question can answer with what the device last heard.
+
+    /** The settings as the server has them now, or null when there are none. Throws [IOException] without a connection. */
+    suspend fun settingsNow(): Fields? = now(root)
+
+    /** One document, like [settingsNow]. */
+    suspend fun documentNow(collection: String, id: String): Fields? = now(root.collection(collection).document(id))
+
+    private suspend fun now(document: DocumentReference): Fields? = orIOException(10.seconds) { db.runTransaction { it.get(document).data }.await() }
+
+    /**
+     * Replaces all [settings] and makes the [changes], all or nothing, if [onlyIf] agrees with the settings that the server has.
+     * Returns false if it does not. Throws [IOException] without a connection: nothing is sent later. After a lost connection it can have happened anyway.
+     */
+    suspend fun changeNow(settings: Fields, changes: List<Change> = emptyList(), onlyIf: (Fields?) -> Boolean): Boolean = orIOException {
+        db.runTransaction { transaction ->
+            val now = transaction.get(root).data
+            when {
+                // Firestore tries again by itself when it did not hear the answer to the first time.
+                now == settings -> true
+                !onlyIf(now) -> false
+                else -> {
+                    transaction.set(root, settings)
+                    changes.forEach { change ->
+                        val document = root.collection(change.collection).document(change.id)
+                        if (change.fields == null) transaction.delete(document) else transaction.set(document, data(change.fields), merging(change.fields))
+                    }
+                    true
+                }
+            }
+        }.await()
+    }
+
+    private suspend fun <T> orIOException(patience: Duration = 1.minutes, ask: suspend () -> T): T = try {
+        withTimeout(patience) { ask() }
+    } catch (_: TimeoutCancellationException) {
+        throw IOException("The cloud did not answer in time")
+    } catch (e: FirebaseFirestoreException) {
+        throw IOException("The cloud did not answer: ${e.code}")
     }
 
     fun saveSettings(vararg fields: Pair<String, Any?>) = saveSettings(fields.associate { (name, value) -> listOf(name) to value })

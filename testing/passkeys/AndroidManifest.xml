@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for scripts/passkey-test.sh: an app that asks for passkeys. Not part of T's build. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.jetty">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Any app can have this one, so what it says about a site proves nothing. -->
+    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
+    <application android:label="Jetty" android:theme="@android:style/Theme.Material.Light" android:usesCleartextTraffic="true">
+        <activity android:name="com.example.jetty.Ask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -11,15 +11,19 @@ import androidx.lifecycle.viewModelScope
 import io.github.tomasmendes94.everything.core.ai.AiException
 import io.github.tomasmendes94.everything.core.data.Days
 import io.github.tomasmendes94.everything.feature.diet.MealRef
+import io.github.tomasmendes94.everything.feature.diet.data.Ask
 import io.github.tomasmendes94.everything.feature.diet.data.Coach
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
+import io.github.tomasmendes94.everything.feature.diet.data.Estimates
 import io.github.tomasmendes94.everything.feature.diet.data.Food
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
 import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
 import io.github.tomasmendes94.everything.feature.diet.domain.newMealId
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /** How many the AI counted, at the end of a food's name: "Bread rolls (2 × 70 g)". */
 private val COUNT = Regex("""\s*\(\d+\s*[x×]\s*\d+\s*g\)$""")
@@ -68,10 +72,11 @@ internal class MealViewModel(
     private val repository: DietRepository,
     private val photos: MealPhotos,
     private val coach: Coach,
+    private val estimates: Estimates,
     private val lastChange: LastChange,
     val ref: MealRef,
 ) : ViewModel() {
-    private var original: Meal? = null
+    private var original by mutableStateOf<Meal?>(null)
     var loaded by mutableStateOf(ref.id == null)
         private set
     var slot by mutableStateOf(ref.slot)
@@ -105,7 +110,18 @@ internal class MealViewModel(
     /** What the foods were estimated from. Asking again about the same thing only costs you your corrections. */
     private var estimatedFrom by mutableStateOf<Any?>(null)
     private val source: Any get() = photoJpeg?.let { Triple(it, typedName, note.trim()) } ?: name.trim()
-    val canEstimate: Boolean get() = !estimating && (fromPhoto || name.isNotBlank())
+    private val canAsk: Boolean get() = fromPhoto || name.isNotBlank()
+    val canEstimate: Boolean get() = !estimating && canAsk
+
+    /** What the question the meal was saved with is about. */
+    private var askedAbout by mutableStateOf<Any?>(null)
+
+    /** The meal is saved and its calories are on the way, and you changed nothing about that here. */
+    val waiting: Boolean
+        get() {
+            val saved = original?.takeIf { it.ask?.failed == false } ?: return false
+            return !estimating && source == askedAbout && toMeal().let { it.foods == saved.foods && it.ownKcal == saved.ownKcal }
+        }
 
     /** Nothing counts yet, so an estimate is the next step. */
     val needsEstimate: Boolean get() = foods.isEmpty() && kcal.isBlank()
@@ -120,20 +136,38 @@ internal class MealViewModel(
     val total: Int? get() = toMeal().kcal
     val range: IntRange? get() = toMeal().range
     val foodsWithoutKcal: List<FoodForm> get() = foods.filter { it.kcal.isBlank() }
-    val canSave: Boolean get() = loaded && !estimating && (name.isNotBlank() || kcal.isNotBlank() || foods.any { it.name.isNotBlank() })
+    val canSave: Boolean get() = loaded &&
+        (canAsk || kcal.isNotBlank() || foods.any { it.name.isNotBlank() } || original?.ask != null)
 
     init {
         if (ref.id != null) viewModelScope.launch {
             val day = Days(ref.date, ref.date)
-            val meals = (if (ref.planned) repository.planned(day) else repository.eaten(day)).filterNotNull().first()
-            original = meals.firstOrNull { it.id == ref.id }?.also {
-                fill(it)
-                weighed = it.weighed
-                estimate = it.estimate
-            }
+            val meals = (if (ref.planned) repository.planned(day) else repository.eaten(day)).filterNotNull()
+            meals.first().firstOrNull { it.id == ref.id }?.let(::show)
             if (!ref.planned) photo = photos.load(ref.id)
             loaded = true
+            val ask = original?.ask?.takeIf { !it.failed } ?: return@launch
+            val answered = meals.mapNotNull { all -> all.firstOrNull { it.id == ref.id } }.first { it.ask != ask }
+            // Not over what you are entering yourself.
+            if (waiting) show(answered)
         }
+    }
+
+    private fun show(meal: Meal) {
+        original = meal
+        fill(meal)
+        weighed = meal.weighed
+        estimate = meal.estimate
+        val ask = meal.ask ?: return
+        keep = ask.keep
+        if (needsEstimate) {
+            // Back to what you entered, so that you can change it and ask again.
+            name = ask.typed
+            note = ask.note
+            if (ask.photo) photoJpeg = photos.jpeg(meal.id)
+        }
+        askedAbout = source
+        if (ask.failed && needsEstimate) problem = "The calories could not be estimated. Say more about the meal, or enter them."
     }
 
     /** Takes over a saved meal, or the one being changed. */
@@ -206,13 +240,29 @@ internal class MealViewModel(
         openFood = null
     }
 
-    /** [saved] are the meals kept to use again: the one you just used comes first the next time. */
+    /**
+     * What the AI still has to answer after saving. An estimate that is running here ends with this screen, so it
+     * is asked again.
+     */
+    private fun ask(): Ask? {
+        val old = original?.ask?.copy(keep = keep)
+        return when {
+            waiting -> old
+            !needsEstimate && !estimating -> null
+            canAsk -> Ask(UUID.randomUUID().toString(), if (fromPhoto) typedName else name.trim(), note.trim(), fromPhoto, keep)
+            else -> old
+        }
+    }
+
+    /** Does not wait for the calories. [saved] are the meals kept to use again: the one you just used comes first the next time. */
     fun save(saved: List<Meal>) {
-        val meal = toMeal()
+        val meal = toMeal().copy(ask = ask())
         if (ref.planned) repository.savePlanned(meal) else repository.saveEaten(meal)
         photoJpeg?.let { photos.save(meal.id, it) }
-        if (keep) repository.saveForReuse(meal)
-        else if (ref.id == null) saved.firstOrNull { it.name.equals(meal.name, ignoreCase = true) }?.let { repository.markUsed(it.id) }
+        estimates.start(meal)
+        if (keep) {
+            if (meal.ask == null) repository.saveForReuse(meal) // otherwise once its calories are known
+        } else if (ref.id == null) saved.firstOrNull { it.name.equals(meal.name, ignoreCase = true) }?.let { repository.markUsed(it.id) }
     }
 
     fun delete() {
@@ -220,7 +270,10 @@ internal class MealViewModel(
         val meal = original
         if (ref.planned) {
             repository.deletePlanned(id)
-            if (meal != null) lastChange.set("${meal.name}: deleted") { repository.savePlanned(meal) }
+            if (meal != null) lastChange.set("${meal.name}: deleted") {
+                repository.savePlanned(meal)
+                estimates.start(meal)
+            }
         } else {
             val jpeg = photos.jpeg(id)
             repository.deleteEaten(id)
@@ -228,6 +281,7 @@ internal class MealViewModel(
             if (meal != null) lastChange.set("${meal.name}: deleted") {
                 repository.saveEaten(meal)
                 jpeg?.let { photos.save(id, it) }
+                estimates.start(meal)
             }
         }
     }
@@ -241,7 +295,7 @@ internal class MealViewModel(
             id = ref.id ?: newId,
             date = ref.date,
             slot = slot,
-            name = name.trim().replace(Regex("\\s*\\n\\s*"), ", ").ifEmpty { foods.joinToString { it.name } }.ifEmpty { slot.title },
+            name = name.trim().replace(Regex("\\s*\\n\\s*"), ", ").ifEmpty { foods.joinToString { it.name } }.ifEmpty { original?.takeIf { it.ask != null }?.name ?: slot.title },
             ownKcal = kcal.toIntOrNull(),
             foods = foods,
             estimate = estimate,

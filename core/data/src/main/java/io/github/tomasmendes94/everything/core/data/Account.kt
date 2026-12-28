@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import java.io.IOException
 
+/** [at] in epoch seconds, as `auth_time` in the security rules, and how many seconds [ago]. Both by the server's clock. */
+class SignedIn(val at: Long, val ago: Long)
+
 /** The Google account whose data T shows. You sign in once per device; after that it works offline too. */
 class Account internal constructor(private val auth: FirebaseAuth) {
     private val _email = MutableStateFlow(auth.currentUser?.email)
@@ -37,6 +40,13 @@ class Account internal constructor(private val auth: FirebaseAuth) {
     /** Proves to T's cloud function who is asking. Null while signed out. Needs a connection about once an hour. */
     suspend fun idToken(): String? = try {
         auth.currentUser?.getIdToken(false)?.await()?.token
+    } catch (e: FirebaseException) {
+        throw IOException("Could not renew the sign-in", e)
+    }
+
+    /** When this device last signed in, asked from Google and not from this device. Null while signed out. */
+    suspend fun signedIn(): SignedIn? = try {
+        auth.currentUser?.getIdToken(true)?.await()?.let { SignedIn(it.authTimestamp, it.issuedAtTimestamp - it.authTimestamp) }
     } catch (e: FirebaseException) {
         throw IOException("Could not renew the sign-in", e)
     }

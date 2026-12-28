@@ -34,7 +34,7 @@ fun SignInCard(account: Account) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Sign in to see the same data on your phone and tablet. You do this once per device.")
-            val problem = failure ?: "This Google account has no access to T's data. Sign in with yours.".takeIf { refused }
+            val problem = failure ?: "T's data is closed to this sign-in. Did you take out your other devices in Passwords? Then sign in again here. Otherwise this is not the account that T belongs to.".takeIf { refused }
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(
                 enabled = !busy,

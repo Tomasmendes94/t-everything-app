@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android has passkeys of other apps from 14 on. -->
+    <bool name="passkeys">false</bool>
+</resources>
