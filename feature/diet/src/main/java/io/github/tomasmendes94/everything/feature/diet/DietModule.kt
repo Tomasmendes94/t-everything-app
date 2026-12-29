@@ -25,13 +25,16 @@ import io.github.tomasmendes94.everything.feature.diet.data.HealthReader
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
 import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
 import io.github.tomasmendes94.everything.feature.diet.data.Slot
+import io.github.tomasmendes94.everything.feature.diet.data.UrbanSports
 import io.github.tomasmendes94.everything.feature.diet.domain.TIP_DAYS
+import io.github.tomasmendes94.everything.feature.diet.domain.classReminders
 import io.github.tomasmendes94.everything.feature.diet.domain.formatKg
 import io.github.tomasmendes94.everything.feature.diet.domain.parseKg
 import io.github.tomasmendes94.everything.feature.diet.domain.slotAt
 import io.github.tomasmendes94.everything.feature.diet.domain.tipInput
 import io.github.tomasmendes94.everything.feature.diet.domain.tipIsDue
 import io.github.tomasmendes94.everything.feature.diet.domain.weightReminders
+import io.github.tomasmendes94.everything.feature.diet.ui.ClassesScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.HomeScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.HomeTab
 import io.github.tomasmendes94.everything.feature.diet.ui.LastChange
@@ -48,6 +51,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** What you eat, what you plan to eat, and your weight. */
@@ -61,6 +65,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     private val estimates = Estimates(context.applicationContext, repository, photos, coach)
     private val lastChange = LastChange()
     private val health = HealthReader(context.applicationContext)
+    private val urbanSports = UrbanSports(context.applicationContext)
 
     // Each device tries at most once a day, so a tip that keeps failing costs next to nothing.
     private val prefs = context.getSharedPreferences("diet", Context.MODE_PRIVATE)
@@ -74,7 +79,11 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
                 onBack = { nav.popBackStack() },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                 onOpenMeal = { nav.navigate(Routes.meal(it)) },
+                onFindClass = { nav.navigate(Routes.classes(it)) },
             )
+        }
+        composable(Routes.CLASSES) { entry ->
+            ClassesScreen(repository, urbanSports, LocalDate.parse(requireNotNull(entry.arguments).getString("date")), onBack = { nav.popBackStack() })
         }
         composable(Routes.MEAL) { entry ->
             val arguments = requireNotNull(entry.arguments)
@@ -97,7 +106,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
                 onDone = { nav.popBackStack() },
             )
         }
-        composable(Routes.SETTINGS) { SettingsScreen(repository, health, onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) { SettingsScreen(repository, health, urbanSports, onBack = { nav.popBackStack() }) }
     }
 
     @Composable
@@ -113,9 +122,10 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     override val shortcuts = listOf(Shortcut("log", "Log a meal", R.drawable.shortcut_meal, Routes.LOG))
 
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> =
-        repository.loadedWeighing()?.let { weightReminders(it.settings, it.weights, from, to, Routes.ADD_WEIGHT) }.orEmpty()
+        repository.loadedWeighing()?.let { weightReminders(it.settings, it.weights, from, to, Routes.ADD_WEIGHT) }.orEmpty() +
+            classReminders(repository.loadedClasses().orEmpty(), from, to, Routes::classes)
 
-    override val remindersChanged = repository.weighing.map { }
+    override val remindersChanged = merge(repository.weighing.map { }, repository.classes.map { })
 
     override suspend fun refresh() {
         val today = LocalDate.now()
@@ -191,7 +201,9 @@ internal object Routes {
     const val LOG = "diet/log"
     const val MEAL = "diet/meal/{date}/{slot}?planned={planned}&id={id}"
     const val SETTINGS = "diet/settings"
+    const val CLASSES = "diet/classes/{date}"
 
+    fun classes(date: LocalDate) = "diet/classes/$date"
     fun home(tab: HomeTab) = "diet/home?tab=${tab.name}"
     fun meal(ref: MealRef) = "diet/meal/${ref.date}/${ref.slot.name}?planned=${ref.planned}" + ref.id?.let { "&id=$it" }.orEmpty()
 }

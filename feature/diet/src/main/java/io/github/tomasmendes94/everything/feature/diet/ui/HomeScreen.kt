@@ -39,6 +39,7 @@ internal fun HomeScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMeal: (MealRef) -> Unit,
+    onFindClass: (LocalDate) -> Unit,
 ) {
     // A reminder can ask for another tab while this screen is already open.
     var tab by rememberSaveable(startTab, addWeight) { mutableStateOf(startTab) }
@@ -88,6 +89,7 @@ internal fun HomeScreen(
                 onStep = { dayOffset += it },
                 onToday = { dayOffset = 0 },
                 onOpenMeal = onOpenMeal,
+                onFindClass = onFindClass,
                 onLogPlanned = ::logPlanned,
             )
             HomeTab.WEEK -> WeekTab(
@@ -96,6 +98,7 @@ internal fun HomeScreen(
                 onThisWeek = { weekOffset = 0 },
                 onOpenDay = ::openDay,
                 onOpenMeal = onOpenMeal,
+                onFindClass = onFindClass,
                 onLogPlanned = ::logPlanned,
                 say = { say(it) },
             )

@@ -66,6 +66,7 @@ internal fun WeekTab(
     onThisWeek: () -> Unit,
     onOpenDay: (LocalDate) -> Unit,
     onOpenMeal: (MealRef) -> Unit,
+    onFindClass: (LocalDate) -> Unit,
     onLogPlanned: (Meal) -> Unit,
     say: (String) -> Unit,
 ) {
@@ -191,7 +192,7 @@ internal fun WeekTab(
         }
     }
     planningActivity?.let { date ->
-        ActivityDialog(date, today, activities[date]?.plan, onSave = { repository.planActivity(date, it) }, onDismiss = { planningActivity = null })
+        ActivityDialog(date, today, activities[date]?.plan, onSave = { repository.planActivity(date, it) }, onFindClass, onDismiss = { planningActivity = null })
     }
 }
 

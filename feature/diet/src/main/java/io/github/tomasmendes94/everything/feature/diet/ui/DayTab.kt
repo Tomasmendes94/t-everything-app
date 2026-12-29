@@ -51,6 +51,7 @@ internal fun DayTab(
     onStep: (Long) -> Unit,
     onToday: () -> Unit,
     onOpenMeal: (MealRef) -> Unit,
+    onFindClass: (LocalDate) -> Unit,
     onLogPlanned: (Meal) -> Unit,
 ) {
     val eaten = collected(date) { repository.eaten(Days(date, date)) }?.filter { it.date == date }
@@ -100,12 +101,12 @@ internal fun DayTab(
                 "Activity", R.drawable.ic_directions_run, Tone.Violet, if (plan == null) Icons.Default.Add else Icons.Default.Edit, "Plan activity",
                 onAction = { planningActivity = true },
             ) {
-                listOfNotNull(plan?.let { "Planned: $it" }, activity?.measured?.text()).forEach { Text(it, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
+                listOfNotNull(plan?.let { "Planned: $it" }, activity?.sport?.takeIf { date >= today }?.cancelText(), activity?.measured?.text()).forEach { Text(it, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
             }
         }
     }
     if (planningActivity) {
-        ActivityDialog(date, today, activity?.plan, onSave = { repository.planActivity(date, it) }, onDismiss = { planningActivity = false })
+        ActivityDialog(date, today, activity?.plan, onSave = { repository.planActivity(date, it) }, onFindClass, onDismiss = { planningActivity = false })
     }
 }
 
