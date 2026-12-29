@@ -2,6 +2,7 @@ package io.github.tomasmendes94.everything.wear
 
 import io.github.tomasmendes94.everything.core.watch.QuickAdd
 import io.github.tomasmendes94.everything.core.watch.WatchDay
+import io.github.tomasmendes94.everything.core.watch.WatchMeal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -52,6 +53,17 @@ class DiaryTest {
         assertEquals("b", diary.undoable(now.plusMinutes(2))?.id)
         assertEquals("a", diary.undo("b").undoable(now.plusMinutes(2))?.id)
         assertNull(diary.undoable(now.plusMinutes(11)))
+    }
+
+    @Test
+    fun `the meals for this time of day come first, and of these the last used`() {
+        val soup = WatchMeal("s", "Soup", 250, "LUNCH")
+        val oats = WatchMeal("o", "Oats", 420, "BREAKFAST")
+        val fish = WatchMeal("f", "Fish", 500, "LUNCH")
+        val diary = Diary(day(0).copy(meals = listOf(soup, oats, fish)))
+        assertEquals(listOf(oats, soup, fish), diary.meals(8))
+        assertEquals(listOf(soup, fish, oats), diary.meals(13))
+        assertEquals(emptyList<WatchMeal>(), Diary().meals(13))
     }
 
     @Test

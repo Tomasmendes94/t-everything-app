@@ -12,13 +12,17 @@ import io.github.tomasmendes94.everything.BuildConfig
 import io.github.tomasmendes94.everything.core.watch.CaloriesForWatch
 import io.github.tomasmendes94.everything.core.watch.DAY_PATH
 import io.github.tomasmendes94.everything.core.watch.ENTRY_PATH
+import io.github.tomasmendes94.everything.core.watch.MONEY_PATH
+import io.github.tomasmendes94.everything.core.watch.MoneyForWatch
 import io.github.tomasmendes94.everything.core.watch.QuickAdd
 import io.github.tomasmendes94.everything.core.watch.UPDATE_PATH
 import io.github.tomasmendes94.everything.core.watch.WATCH_PATH
 import io.github.tomasmendes94.everything.core.watch.WatchApp
 import io.github.tomasmendes94.everything.core.watch.WatchDay
+import io.github.tomasmendes94.everything.core.watch.WatchMoney
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,8 +42,13 @@ interface WatchHost {
     val watchLink: WatchLink
 }
 
-/** Tells the watch the figures of today, and saves what you add on it. Does nothing on a device without a watch. */
-class WatchLink(private val context: Context, private val scope: CoroutineScope, private val calories: CaloriesForWatch) {
+/** Tells the watch the figures of today and what is left of the month, and saves what you add on it. Does nothing on a device without a watch. */
+class WatchLink(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val calories: CaloriesForWatch,
+    private val money: MoneyForWatch,
+) {
     private val data = Wearable.getDataClient(context)
     private val busy = Mutex()
 
@@ -54,6 +63,7 @@ class WatchLink(private val context: Context, private val scope: CoroutineScope,
     private var following: Job? = null
     private var followed: LocalDate? = null
     private var lastSent: WatchDay? = null
+    private var lastMoney: WatchMoney? = null
 
     fun start() {
         scope.launch { sync() }
@@ -61,7 +71,12 @@ class WatchLink(private val context: Context, private val scope: CoroutineScope,
 
     /** The watch asks for news. */
     suspend fun refresh() {
-        withTimeoutOrNull(REFRESH_MILLIS) { calories.refresh() }
+        withTimeoutOrNull(REFRESH_MILLIS) {
+            coroutineScope {
+                launch { calories.refresh() }
+                launch { money.refresh() }
+            }
+        }
         sync()
     }
 
@@ -78,6 +93,7 @@ class WatchLink(private val context: Context, private val scope: CoroutineScope,
             }
             forgetOld()
             send(items)
+            withTimeoutOrNull(LOAD_MILLIS) { money.watchMoney(LocalDate.now()).filterNotNull().first() }?.let { send(it) }
             if (!BuildConfig.DEBUG) {
                 if (watch.versionCode < BuildConfig.VERSION_CODE) {
                     WatchUpdateWorker.runOnce(context)
@@ -89,15 +105,22 @@ class WatchLink(private val context: Context, private val scope: CoroutineScope,
         }
     }
 
-    /** Sends every change of today for as long as T runs. */
+    /** Sends every change of today and of the budget for as long as T runs. */
     private fun follow() {
         val today = LocalDate.now()
         if (followed == today && following?.isActive == true) return
         following?.cancel()
         followed = today
         following = scope.launch {
-            calories.watchDay(today).filterNotNull().conflate().collect {
-                whenThereIsAWatch { busy.withLock { send(items()) } }
+            launch {
+                calories.watchDay(today).filterNotNull().conflate().collect {
+                    whenThereIsAWatch { busy.withLock { send(items()) } }
+                }
+            }
+            launch {
+                money.watchMoney(today).filterNotNull().conflate().collect {
+                    whenThereIsAWatch { busy.withLock { send(it) } }
+                }
             }
         }
     }
@@ -114,6 +137,14 @@ class WatchLink(private val context: Context, private val scope: CoroutineScope,
         val sent = day.copy(sent = now)
         data.putDataItem(PutDataRequest.create(DAY_PATH).setData(sent.toBytes()).setUrgent()).await()
         lastSent = sent
+    }
+
+    private suspend fun send(money: WatchMoney) {
+        val now = System.currentTimeMillis()
+        lastMoney?.let { if (money == it.copy(sent = 0) && now - it.sent < REPEAT_MILLIS) return }
+        val sent = money.copy(sent = now)
+        data.putDataItem(PutDataRequest.create(MONEY_PATH).setData(sent.toBytes()).setUrgent()).await()
+        lastMoney = sent
     }
 
     private suspend fun items(): List<DataItem> {

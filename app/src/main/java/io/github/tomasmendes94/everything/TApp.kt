@@ -10,6 +10,7 @@ import io.github.tomasmendes94.everything.core.push.PushReceiver
 import io.github.tomasmendes94.everything.core.reminders.Reminders
 import io.github.tomasmendes94.everything.core.reminders.RemindersHost
 import io.github.tomasmendes94.everything.core.watch.CaloriesForWatch
+import io.github.tomasmendes94.everything.core.watch.MoneyForWatch
 import io.github.tomasmendes94.everything.feature.audiobooks.AudiobooksModule
 import io.github.tomasmendes94.everything.feature.audiobooks.player.AudiobooksHost
 import io.github.tomasmendes94.everything.feature.books.BooksModule
@@ -41,7 +42,7 @@ class TApp : Application(), RemindersHost, WatchHost, AudiobooksHost, BooksHost,
     val cloud by lazy { Cloud(this) }
     val modules by lazy { createModules(this, cloud, scope) }
     override val reminders by lazy { Reminders(this, scope, modules) }
-    override val watchLink by lazy { WatchLink(this, scope, modules.filterIsInstance<CaloriesForWatch>().single()) }
+    override val watchLink by lazy { WatchLink(this, scope, modules.filterIsInstance<CaloriesForWatch>().single(), modules.filterIsInstance<MoneyForWatch>().single()) }
     override val audiobookPlayer get() = modules.filterIsInstance<AudiobooksModule>().single().player
     override val bookStore get() = modules.filterIsInstance<BooksModule>().single().store
     override val pushReceivers get() = modules.filterIsInstance<PushReceiver>()

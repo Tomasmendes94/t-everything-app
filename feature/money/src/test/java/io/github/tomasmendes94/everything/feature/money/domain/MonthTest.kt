@@ -1,5 +1,7 @@
 package io.github.tomasmendes94.everything.feature.money.domain
 
+import io.github.tomasmendes94.everything.core.watch.WatchBill
+import io.github.tomasmendes94.everything.core.watch.WatchMoney
 import io.github.tomasmendes94.everything.feature.money.data.export
 import io.github.tomasmendes94.everything.feature.money.data.readExport
 import org.junit.Assert.assertEquals
@@ -43,6 +45,21 @@ class MonthTest {
         assertEquals(0L, view.incomeCents)
         assertEquals(0L, view.fixedCents)
         assertEquals("newest first", listOf(day(7), day(6), day(5), day(5)), view.entries.map { it.movement.date })
+    }
+
+    @Test fun `the watch gets what is left and the bills, and no balance`() {
+        val view = month(
+            day(9), caixa(day(5), -1200, "TASCA"), bills = listOf(bill("Water", 2736, day(12)), bill("Rent", 65000, day(7))),
+            balances = mapOf(Account.CAIXA to 123456L), until = day(8),
+        )
+        assertEquals(
+            WatchMoney(
+                YearMonth.of(2026, 8), view.leftCents, view.leftByCash, 70000, day(8), old = false,
+                bills = listOf(WatchBill("Rent", 65000, day(7), overdue = true), WatchBill("Water", 2736, day(12), overdue = false)),
+            ),
+            view.forWatch(),
+        )
+        assertFalse("123456" in view.forWatch().toBytes().decodeToString())
     }
 
     @Test fun `both files, read once and twice`() {

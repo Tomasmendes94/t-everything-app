@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.wear
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
@@ -7,36 +8,42 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import java.time.LocalDateTime
 
-/** The same as the tile, and how old the figures are. */
+/** The same as the Calories tile, the way to the other screens, and how old the figures are. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(MaterialTheme.colorScheme.copy(primary = Color(0xFFFFB596), onPrimary = Color(0xFF4A1700))) {
-                AppScaffold { Home(watchT.phone, watchT.updates) }
-            }
+            WatchTheme { Home(watchT.phone, watchT.updates, onMeals = { open(MealsActivity::class.java) }, onBills = { open(BillsActivity::class.java) }) }
         }
     }
+
+    private fun open(screen: Class<*>) = startActivity(Intent(this, screen))
 
     override fun onStart() {
         super.onStart()
@@ -52,10 +59,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Home(phone: Phone, updates: Updates) {
+private fun Home(phone: Phone, updates: Updates, onMeals: () -> Unit, onBills: () -> Unit) {
     val diary by phone.diary.collectAsStateWithLifecycle()
     val updateReady by updates.ready.collectAsStateWithLifecycle()
-    val now = LocalDateTime.now()
+    val now = rememberNow(diary)
     val list = rememberTransformingLazyColumnState()
     ScreenScaffold(list) { padding ->
         TransformingLazyColumn(state = list, contentPadding = padding, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -72,6 +79,8 @@ private fun Home(phone: Phone, updates: Updates) {
                 }
             }
             diary.undoable(now)?.let { last -> item { CompactButton(onClick = { phone.undo(last.id) }, colors = ButtonDefaults.filledTonalButtonColors()) { Text("Undo ${last.kcal}") } } }
+            item { FilledTonalButton(onClick = onMeals, Modifier.fillMaxWidth()) { Text("Saved meals") } }
+            item { FilledTonalButton(onClick = onBills, Modifier.fillMaxWidth()) { Text("Budget and bills") } }
             if (updateReady) item { Button(onClick = updates::installInBackground, Modifier.fillMaxWidth()) { Text("Install the new version") } }
             val waiting = diary.waiting().size
             if (waiting > 0) item { Small("$waiting not on the phone yet") }
@@ -82,5 +91,20 @@ private fun Home(phone: Phone, updates: Updates) {
 }
 
 @Composable
-private fun Small(text: String) =
+internal fun WatchTheme(primary: Color = Color(0xFFFFB596), onPrimary: Color = Color(0xFF4A1700), content: @Composable () -> Unit) =
+    MaterialTheme(MaterialTheme.colorScheme.copy(primary = primary, onPrimary = onPrimary)) { AppScaffold { content() } }
+
+/** Later than every entry in [diary], or Undo would not know the one you just made. Also read again when the screen comes back. */
+@Composable
+internal fun rememberNow(diary: Diary?): LocalDateTime {
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    return remember(diary, state) { LocalDateTime.now() }
+}
+
+/** The end of a list. Without it the round edge cuts off the last thing in it. */
+@Composable
+internal fun RoundEnd() = Spacer(Modifier.height(36.dp))
+
+@Composable
+internal fun Small(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

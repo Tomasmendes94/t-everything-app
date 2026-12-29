@@ -2,6 +2,8 @@ package io.github.tomasmendes94.everything.wear
 
 import io.github.tomasmendes94.everything.core.watch.QuickAdd
 import io.github.tomasmendes94.everything.core.watch.WatchDay
+import io.github.tomasmendes94.everything.core.watch.WatchMeal
+import io.github.tomasmendes94.everything.core.watch.mealTime
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -28,6 +30,9 @@ data class Diary(val day: WatchDay? = null, val log: List<Logged> = emptyList())
             }
         }
     }
+
+    /** The saved meals: first those for this [hour] of the day, and of these the last used. */
+    fun meals(hour: Int): List<WatchMeal> = day?.meals.orEmpty().sortedByDescending { it.time == mealTime(hour) }
 
     /** What Undo takes back: the last one, as long as it was only just added. */
     fun undoable(now: LocalDateTime): QuickAdd? =

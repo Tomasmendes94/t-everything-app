@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.feature.diet.domain
 
+import io.github.tomasmendes94.everything.core.watch.mealTime
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
 import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import java.time.DayOfWeek
@@ -25,12 +26,7 @@ internal fun copyToNextWeek(planned: List<Meal>, existing: Set<String>): List<Me
 }.filter { it.id !in existing }
 
 /** The meal you most likely mean when you log one now. */
-internal fun slotAt(time: LocalTime): Slot = when (time.hour) {
-    in 5..10 -> Slot.BREAKFAST
-    in 12..14 -> Slot.LUNCH
-    in 19..22 -> Slot.DINNER
-    else -> Slot.SNACK
-}
+internal fun slotAt(time: LocalTime): Slot = Slot.valueOf(mealTime(time.hour))
 
 /** The saved meals that fit what you [typed] so far: first those for the same meal of the day, and of these the last used. */
 internal fun suggestions(saved: List<Meal>, typed: String, slot: Slot): List<Meal> =

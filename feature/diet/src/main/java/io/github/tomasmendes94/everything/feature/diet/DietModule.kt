@@ -31,6 +31,8 @@ import io.github.tomasmendes94.everything.feature.diet.domain.parseKg
 import io.github.tomasmendes94.everything.feature.diet.domain.slotAt
 import io.github.tomasmendes94.everything.feature.diet.domain.tipInput
 import io.github.tomasmendes94.everything.feature.diet.domain.tipIsDue
+import io.github.tomasmendes94.everything.feature.diet.domain.toMeal
+import io.github.tomasmendes94.everything.feature.diet.domain.watchMeals
 import io.github.tomasmendes94.everything.feature.diet.domain.weightReminders
 import io.github.tomasmendes94.everything.feature.diet.ui.HomeScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.HomeTab
@@ -41,7 +43,6 @@ import io.github.tomasmendes94.everything.feature.diet.ui.TodayFigures
 import io.github.tomasmendes94.everything.feature.diet.ui.TodayMeals
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -138,8 +139,10 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         }
     }
 
-    override fun watchDay(today: LocalDate): Flow<WatchDay?> = combine(repository.overview(today, 0), repository.weighing) { overview, weighing ->
-        if (overview == null || weighing == null) return@combine null
+    override fun watchDay(today: LocalDate): Flow<WatchDay?> = combine(
+        repository.overview(today, 0), repository.weighing, repository.saved,
+    ) { overview, weighing, saved ->
+        if (overview == null || weighing == null || saved == null) return@combine null
         val day = overview.days.last()
         WatchDay(
             date = today,
@@ -147,6 +150,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
             burned = day.burned?.kcal,
             burnedEstimated = day.burned?.estimated == true,
             buttons = weighing.settings.quickAdds,
+            meals = watchMeals(saved),
         )
     }
 
@@ -156,12 +160,9 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         if (entry.undone) {
             repository.deleteEaten(entry.id)
         } else {
-            repository.saveEaten(
-                Meal(
-                    entry.id, entry.at.toLocalDate(), slotAt(entry.at.toLocalTime()), name = "Quick add", ownKcal = entry.kcal,
-                    added = entry.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                ),
-            )
+            val saved = entry.mealId?.let { repository.savedMeal(it) }
+            repository.saveEaten(entry.toMeal(saved))
+            saved?.let { repository.markUsed(it.id) }
         }
         return true
     }

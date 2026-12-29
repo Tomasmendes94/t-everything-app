@@ -3,5 +3,9 @@
     <string name="app_name">T</string>
     <string name="calories">Calories</string>
     <string name="calories_description">What you ate today, and buttons to add more</string>
+    <string name="meals">Saved meals</string>
+    <string name="meals_description">Log a meal you saved, with one tap</string>
+    <string name="budget">Budget</string>
+    <string name="budget_description">What is left to spend this month, and the bills due soon</string>
     <color name="ic_launcher_background">#E3E7FF</color>
 </resources>

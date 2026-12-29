@@ -8,14 +8,21 @@ import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import io.github.tomasmendes94.everything.core.watch.APK_ASSET
 import io.github.tomasmendes94.everything.core.watch.DAY_PATH
+import io.github.tomasmendes94.everything.core.watch.MONEY_PATH
 import io.github.tomasmendes94.everything.core.watch.UPDATE_PATH
 import io.github.tomasmendes94.everything.core.watch.VERSION_CODE
+import io.github.tomasmendes94.everything.core.watch.WatchBill
 import io.github.tomasmendes94.everything.core.watch.WatchDay
+import io.github.tomasmendes94.everything.core.watch.WatchMeal
+import io.github.tomasmendes94.everything.core.watch.WatchMoney
+import io.github.tomasmendes94.everything.core.watch.mealTime
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.junit.Test
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
 
 /** Not checks but what the phone does, for scripts/watch-test.sh, which looks at the watch after it. */
 class PhoneSteps {
@@ -27,8 +34,24 @@ class PhoneSteps {
     @Test
     fun day() = runBlocking {
         val handled = context.watchT.phone.diary.value.log.associate { it.entry.id to it.entry.stage }
-        val day = WatchDay(LocalDate.now(), arguments.getString("eaten")!!.toInt(), 1980, true, listOf(80, 100, 300), handled, System.currentTimeMillis())
+        val meals = listOf(
+            WatchMeal("o", "Overnight oats", 420, mealTime(LocalTime.now().hour)), WatchMeal("s", "Vegetable soup with bread and cheese", 350, mealTime(LocalTime.now().hour)),
+            WatchMeal("f", "Grilled fish", 510, "none"),
+        )
+        val day = WatchDay(LocalDate.now(), arguments.getString("eaten")!!.toInt(), 1980, true, listOf(80, 100, 300), handled, meals, System.currentTimeMillis())
         data.putDataItem(PutDataRequest.create(DAY_PATH).setData(day.toBytes()).setUrgent()).await()
+        Thread.sleep(3_000)
+    }
+
+    /** -e left 41250: what is left of the month, in cents. */
+    @Test
+    fun money() = runBlocking {
+        val today = LocalDate.now()
+        val money = WatchMoney(
+            YearMonth.from(today), arguments.getString("left")!!.toLong(), false, 90000, today.minusDays(1), false,
+            listOf(WatchBill("Water", 2736, today.minusDays(2), true), WatchBill("Internet", 3499, today.plusDays(4), false)), System.currentTimeMillis(),
+        )
+        data.putDataItem(PutDataRequest.create(MONEY_PATH).setData(money.toBytes()).setUrgent()).await()
         Thread.sleep(3_000)
     }
 

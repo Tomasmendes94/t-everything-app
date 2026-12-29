@@ -67,6 +67,9 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
         }
     }
 
+    /** Null when there is none with this ID, or T cannot tell in time. */
+    internal suspend fun savedMeal(id: String): Meal? = withTimeoutOrNull(3_000) { saved.filterNotNull().first() }?.firstOrNull { it.id == id }
+
     /** For reminders: waits for the data, but not forever, since an alarm has only a few seconds. */
     suspend fun loadedWeighing(): Weighing? = withTimeoutOrNull(3_000) { weighing.filterNotNull().first() }
 

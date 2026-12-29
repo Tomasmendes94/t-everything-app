@@ -472,7 +472,7 @@ waits up to 25 seconds. The phone answers with the code and who sent it, never w
 
 Not covered, because no code is sent: authenticator apps, passkeys, and logins that you approve in an app.
 
-## 12. The watch (step 1 built on 2026-12-27, not released)
+## 12. The watch (step 1 released as 0.20 on 2026-12-27, step 2 built on 2026-12-29, in 0.22)
 
 For a Pixel Watch 3 with Wear OS 7.1. A second, small app (`wear/`) with the same ID, key and version as T on the phone, because Google
 Play services only connects two apps when ID and key are the same [16].
@@ -480,7 +480,7 @@ Play services only connects two apps when ID and key are the same [16].
 | Step | What it adds |
 |---|---|
 | 1. Calories (built) | A tile with what you ate today, three buttons that add calories, and Undo. The same in the app itself |
-| 2. Saved meals and budget | A tile to log a meal you saved, and one with what is left to spend: never the balances, because a wrist is easy to read |
+| 2. Saved meals and budget (built) | A tile to log a meal you saved, and one with what is left to spend: never the balances, because a wrist is easy to read |
 | 3. The rest | A meal you speak, weight, figures on the watch face, alarms on the wrist |
 
 - **The phone does the work.** The watch has no sign-in and no database. It gets a few figures and sends back what you tap, so all sums stay in
@@ -490,9 +490,13 @@ Play services only connects two apps when ID and key are the same [16].
 - **Tiles, not Wear Widgets.** The new widgets are still an alpha, need a newer build, and Google's own table says that a Pixel Watch shows
   them as a tile anyway [17].
 - **Quick add** goes to the meal of that time of day. The amounts are in the Health settings.
+- **Saved meals.** The tile has the two that fit the time of day best, the last used first; a list in the app has the others. A meal without calories
+  is left out. The phone logs the saved meal with its foods, not only its calories.
+- **Budget.** What is left to spend, of which limit, and the date of the oldest bank data in it. A tap opens the bills of the next two weeks. The
+  figures of a month that is over are not shown.
 - **Updates.** The phone sends the watch the app of its own version, about 3 MB, and the watch installs it. That needs one adb command at the first
-  install (README of `wear/`). It works on an emulator; whether a real Pixel Watch allows it is the main thing step 1 has to show. Otherwise
-  every update goes over adb. Google says that its check of developers is only for phones and tablets, and not for adb [18].
+  install (README of `wear/`). It works on the real watch: on 2026-12-29 it went from 0.20 to 0.21 by itself, in under a minute.
+  Google says that its check of developers is only for phones and tablets, and not for adb [18].
 - **Testing.** Two emulators cannot be paired here, so `scripts/watch-test.sh` tests each side by itself on a watch emulator.
 
 ## 13. Passwords (built on 2026-12-27 and 28, in 0.21)

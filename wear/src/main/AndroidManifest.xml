@@ -31,6 +31,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Exported, because the system opens them for a tile. -->
+        <activity
+            android:name=".MealsActivity"
+            android:exported="true"
+            android:taskAffinity="" />
+        <activity
+            android:name=".BillsActivity"
+            android:exported="true"
+            android:taskAffinity="" />
+
         <service
             android:name=".CaloriesTile"
             android:description="@string/calories_description"
@@ -46,6 +56,36 @@
                 android:resource="@drawable/calories_preview" />
         </service>
 
+        <service
+            android:name=".MealsTile"
+            android:description="@string/meals_description"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/meals"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/meals_preview" />
+        </service>
+
+        <service
+            android:name=".BudgetTile"
+            android:description="@string/budget_description"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/budget"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/budget_preview" />
+        </service>
+
         <!-- Google Play services calls it when the phone sent something. It only passes on what T on the phone sends. -->
         <service
             android:name=".PhoneListener"
@@ -53,6 +93,7 @@
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/day" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/money" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/update" />
             </intent-filter>
         </service>

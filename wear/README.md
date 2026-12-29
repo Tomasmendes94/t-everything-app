@@ -21,7 +21,7 @@ adb shell appops set io.github.tomasmendes94.everything REQUEST_INSTALL_PACKAGES
 The last line lets T on the watch install its own updates. Then open T once on the watch, and turn "Wireless debugging" off again,
 because it uses battery.
 
-5. Add the tile: hold a tile or swipe to the end of the tiles, then add "Calories".
+5. Add the tile: hold a tile or swipe to the end of the tiles, then add "Calories", "Saved meals" and "Budget".
 
 ## Test
 

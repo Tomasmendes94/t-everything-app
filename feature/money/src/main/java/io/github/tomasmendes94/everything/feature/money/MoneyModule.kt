@@ -10,10 +10,13 @@ import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.Shortcut
+import io.github.tomasmendes94.everything.core.watch.MoneyForWatch
+import io.github.tomasmendes94.everything.core.watch.WatchMoney
 import io.github.tomasmendes94.everything.feature.money.bank.EnableBankingLink
 import io.github.tomasmendes94.everything.feature.money.data.CloudMoney
 import io.github.tomasmendes94.everything.feature.money.data.Money
 import io.github.tomasmendes94.everything.feature.money.domain.Account
+import io.github.tomasmendes94.everything.feature.money.domain.forWatch
 import io.github.tomasmendes94.everything.feature.money.ui.BillsScreen
 import io.github.tomasmendes94.everything.feature.money.ui.MoneyScreen
 import io.github.tomasmendes94.everything.feature.money.ui.MoneySettingsScreen
@@ -25,10 +28,13 @@ import io.github.tomasmendes94.everything.feature.money.ui.TrendsScreen
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** What you can still spend, where the money went, and what you own. */
-class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineScope) : FeatureModule {
+class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineScope) : FeatureModule, MoneyForWatch {
     override val id = "money"
     override val title = "Money"
 
@@ -75,6 +81,8 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
         banks.forEach { scope.launch { it.syncIfDue() } }
         cloudMoney.syncCloud()
     }
+
+    override fun watchMoney(today: LocalDate): Flow<WatchMoney?> = money.month(YearMonth.from(today), today).map { it?.forWatch() }.distinctUntilChanged()
 
     private companion object {
         const val HOME = "money/home?tab={tab}"

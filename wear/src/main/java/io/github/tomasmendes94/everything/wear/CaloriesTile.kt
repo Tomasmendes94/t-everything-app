@@ -21,6 +21,7 @@ import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.Material3TileService
 import androidx.wear.tiles.RequestBuilders.TileRequest
 import androidx.wear.tiles.TileBuilders.Tile
+import io.github.tomasmendes94.everything.core.watch.QuickAdd
 import java.time.LocalDateTime
 
 /** What you ate today, and a button for each of the usual amounts. A tap adds it without opening anything. */
@@ -65,15 +66,18 @@ class CaloriesTile : Material3TileService(allowDynamicTheme = false, defaultColo
                         },
                     ).build()
             },
-            bottomSlot = undoable?.let { last ->
-                { textEdgeButton(onClick = clickable(id = "$UNDO${last.id}"), colors = filledTonalButtonColors(), labelContent = { text("Undo ${last.kcal}".layoutString) }) }
-            },
+            bottomSlot = undoable?.let { last -> { undoButton(last) } },
         )
     }
 
     private companion object {
         const val ADD = "add:"
-        const val UNDO = "undo:"
-        const val FRESH_MILLIS = 10 * 60_000L
     }
 }
+
+/** The start of the ID of a tap on [undoButton]. What follows is the ID of the entry. */
+internal const val UNDO = "undo:"
+internal const val FRESH_MILLIS = 10 * 60_000L
+
+internal fun MaterialScope.undoButton(last: QuickAdd): LayoutElement =
+    textEdgeButton(onClick = clickable(id = "$UNDO${last.id}"), colors = filledTonalButtonColors(), labelContent = { text("Undo ${last.kcal}".layoutString) })
