@@ -4,6 +4,7 @@ import io.github.tomasmendes94.everything.core.data.Fields
 import io.github.tomasmendes94.everything.feature.diet.domain.Commute
 import io.github.tomasmendes94.everything.feature.diet.domain.Membership
 import io.github.tomasmendes94.everything.feature.diet.domain.Point
+import io.github.tomasmendes94.everything.feature.diet.domain.SportClass
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -18,6 +19,9 @@ import java.time.format.DateTimeParseException
 //   modules/diet/weights/<day> your weight on that day, e.g. "2027-01-04"
 //   modules/diet/days/<day>    the activity you planned, the class if it is one, and what Health Connect measured on the phone
 //   modules/diet/tips/<day>    the tip of that week
+// Written by backend/classes, which also changes the class in `days` when it moved or is gone:
+//   modules/diet/timetable/<day>  the classes of Urban Sports Club on that day, and when they were read
+//   modules/diet/jobs/classes     how its last run went
 
 enum class Slot(val title: String) { BREAKFAST("Breakfast"), LUNCH("Lunch"), DINNER("Dinner"), SNACK("Snacks") }
 
@@ -178,12 +182,15 @@ data class PlannedClass(
     /** Until when you can cancel for free, and what it costs after that. */
     val cancelBy: LocalDateTime? = null,
     val fee: String? = null,
+    /** It is no longer on the timetable. */
+    val gone: Boolean = false,
 ) {
     /** What the plan of the day says. */
     val plan: String get() = "$name, $studio, $start"
 
     fun fields(): Fields = mapOf(
         "id" to id, "name" to name, "studio" to studio, "start" to start.toString(), "cancelBy" to cancelBy?.toString(), "fee" to fee,
+        "gone" to true.takeIf { gone },
     ).filterValues { it != null }
 
     companion object {
@@ -191,6 +198,36 @@ data class PlannedClass(
             PlannedClass(
                 date, fields["id"] as String, fields["name"] as String, fields["studio"] as String,
                 LocalTime.parse(fields["start"] as String), (fields["cancelBy"] as? String)?.let(LocalDateTime::parse), fields["fee"] as? String,
+                fields["gone"] == true,
+            )
+        } catch (_: DateTimeParseException) {
+            null
+        } catch (_: ClassCastException) {
+            null
+        } catch (_: NullPointerException) {
+            null
+        }
+    }
+}
+
+/** The timetable of one day as it was [at] that moment, in milliseconds. */
+internal data class Timetable(val at: Long, val classes: List<SportClass>) {
+    companion object {
+        fun from(fields: Fields): Timetable? = (fields["at"] as? Number)?.let { at ->
+            Timetable(at.toLong(), (fields["classes"] as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.let(::sportClass) })
+        }
+
+        private fun sportClass(fields: Map<*, *>): SportClass? = try {
+            SportClass(
+                id = fields["id"] as String,
+                placeId = fields["placeId"] as String,
+                name = fields["name"] as String,
+                kind = fields["kind"] as String,
+                studio = fields["studio"] as String,
+                start = LocalTime.parse(fields["start"] as String),
+                end = LocalTime.parse(fields["end"] as String),
+                plans = (fields["plans"] as List<*>).mapNotNullTo(HashSet()) { it.int() },
+                spots = fields["spots"].int(),
             )
         } catch (_: DateTimeParseException) {
             null

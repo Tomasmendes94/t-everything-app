@@ -56,6 +56,13 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
         documents?.values?.mapNotNull(ActivityDay::from)?.associateBy { it.date }
     }
 
+    internal class StoredTimetable(val date: LocalDate, val timetable: Timetable?)
+
+    /** The classes on [date] as backend/classes last read them. */
+    internal fun timetable(date: LocalDate): Flow<StoredTimetable?> = store.documents(TIMETABLE, Days(date, date)).map { documents ->
+        documents?.let { StoredTimetable(date, it.values.firstOrNull()?.let(Timetable::from)) }
+    }
+
     /** The tips of the last weeks, newest first. */
     fun tips(today: LocalDate): Flow<List<Tip>?> = store.documents(TIPS, Days(today.minusDays(60), FAR)).map { documents ->
         documents?.values?.mapNotNull(Tip::from)?.sortedByDescending { it.date }
@@ -195,6 +202,7 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
         const val WEIGHTS = "weights"
         const val DAYS = "days"
         const val TIPS = "tips"
+        const val TIMETABLE = "timetable"
         val FAR: LocalDate = LocalDate.of(2999, 12, 31)
 
         fun savedId(name: String) = MessageDigest.getInstance("SHA-256").digest(name.trim().lowercase(Locale.ROOT).toByteArray())

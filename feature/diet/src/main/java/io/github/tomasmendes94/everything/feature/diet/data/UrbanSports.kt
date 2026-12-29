@@ -38,12 +38,12 @@ import javax.net.ssl.SSLContext
 /** [message] can be shown as it is. */
 internal class ClassesException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** [unplaced] studios have classes that you could go to, but T does not know where they are. */
-internal data class FoundClasses(val classes: List<NearbyClass>, val unplaced: Int)
+/** [unplaced] studios have classes that you could go to, but T does not know where they are. The timetable is from [at], in milliseconds. */
+internal data class FoundClasses(val classes: List<NearbyClass>, val unplaced: Int, val at: Long)
 
 /**
  * The public timetable of Urban Sports Club. It has no official interface, so this can stop working. T asks without your
- * account, only when you look for a class, and cannot book. Where the studios are stays on this device.
+ * account, only for the day that you look at, and cannot book. backend/classes reads the days ahead in the same way, so change both. Where the studios are stays on this device.
  */
 internal class UrbanSports(private val context: Context) {
     private val saved = context.getSharedPreferences("diet_studios", Context.MODE_PRIVATE)
@@ -52,16 +52,27 @@ internal class UrbanSports(private val context: Context) {
 
     /** The route planner takes nothing older, and the Google Play services leave it out unless you ask for it. */
     private val tls13 by lazy { SSLContext.getInstance("TLSv1.3").apply { init(null, null, null) }.socketFactory }
-    private val days = HashMap<LocalDate, Pair<Long, List<SportClass>>>()
+    private val days = HashMap<LocalDate, Timetable>()
 
     /** Throws [ClassesException]. */
     suspend fun find(date: LocalDate, membership: Membership, commute: Commute): FoundClasses = asking {
         one.withLock {
-            val classes = timetable(date).filter { membership.plan in it.plans }
-            val places = places(classes)
-            FoundClasses(reachable(classes, date, membership, commute, places), classes.map { it.placeId }.distinct().count { it !in places })
+            val timetable = timetable(date)
+            found(timetable, date, membership, commute, places(timetable.classes.filter { membership.plan in it.plans }))
         }
     }
+
+    /** The same in a timetable that T already has, without asking anybody: only at the studios of which T knows the place. */
+    suspend fun findIn(timetable: Timetable, date: LocalDate, membership: Membership, commute: Commute): FoundClasses = withContext(Dispatchers.IO) {
+        val places = timetable.classes.map { it.placeId }.distinct().mapNotNull { id -> knownPlace(id)?.let { id to it } }.toMap()
+        found(timetable, date, membership, commute, places)
+    }
+
+    private fun found(timetable: Timetable, date: LocalDate, membership: Membership, commute: Commute, places: Map<String, Point>) = FoundClasses(
+        reachable(timetable.classes, date, membership, commute, places),
+        timetable.classes.filter { membership.plan in it.plans }.map { it.placeId }.distinct().count { it !in places },
+        timetable.at,
+    )
 
     /** Throws [ClassesException]. */
     suspend fun details(id: String): ClassDetails = asking { detailsFrom(read("$SITE/class-details/$id")) }
@@ -81,11 +92,10 @@ internal class UrbanSports(private val context: Context) {
         Commute(home, work, listOf(from) + thinned(road) + to)
     }
 
-    private suspend fun timetable(date: LocalDate): List<SportClass> {
-        days[date]?.let { (at, classes) -> if (System.currentTimeMillis() - at in 0 until FRESH) return classes }
+    private suspend fun timetable(date: LocalDate): Timetable {
+        days[date]?.let { if (System.currentTimeMillis() - it.at in 0 until FRESH) return it }
         val classes = coroutineScope { CITIES.map { async { city(it, date) } }.awaitAll() }.flatten().distinctBy { it.id }
-        days[date] = System.currentTimeMillis() to classes
-        return classes
+        return Timetable(System.currentTimeMillis(), classes).also { days[date] = it }
     }
 
     private suspend fun city(city: Int, date: LocalDate): List<SportClass> {
@@ -100,18 +110,17 @@ internal class UrbanSports(private val context: Context) {
         return classes
     }
 
+    private fun knownPlace(placeId: String): Point? =
+        saved.getString(placeId, null)?.split(' ')?.takeIf { it.size == 2 }?.let { (lat, lon) -> Point(lat.toDouble(), lon.toDouble()) }
+
     /** Where the studios of [classes] are, by [SportClass.placeId]. The first time this takes a while. */
     private suspend fun places(classes: List<SportClass>): Map<String, Point> = coroutineScope {
         val today = LocalDate.now().toEpochDay()
         classes.distinctBy { it.placeId }.map { sport ->
             async {
-                val known = saved.getString(sport.placeId, null)?.split(' ').orEmpty()
-                val point = when {
-                    known.size == 2 -> Point(known[0].toDouble(), known[1].toDouble())
+                val point = knownPlace(sport.placeId)
                     // Not found before: once a week is enough.
-                    known.size == 1 && today - known[0].toLong() in 0 until 7 -> null
-                    else -> place(sport)
-                }
+                    ?: if (saved.getString(sport.placeId, null)?.toLongOrNull()?.let { today - it in 0 until 7 } == true) null else place(sport)
                 point?.let { sport.placeId to it }
             }
         }.awaitAll().filterNotNull().toMap()

@@ -101,7 +101,7 @@ internal fun DayTab(
                 "Activity", R.drawable.ic_directions_run, Tone.Violet, if (plan == null) Icons.Default.Add else Icons.Default.Edit, "Plan activity",
                 onAction = { planningActivity = true },
             ) {
-                listOfNotNull(plan?.let { "Planned: $it" }, activity?.sport?.takeIf { date >= today }?.cancelText(), activity?.measured?.text()).forEach { Text(it, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
+                listOfNotNull(plan?.let { "Planned: $it" }, activity?.sport?.takeIf { date >= today }?.let { if (it.gone) "It is no longer on the timetable." else it.cancelText() }, activity?.measured?.text()).forEach { Text(it, Modifier.padding(start = 4.dp, bottom = 4.dp)) }
             }
         }
     }

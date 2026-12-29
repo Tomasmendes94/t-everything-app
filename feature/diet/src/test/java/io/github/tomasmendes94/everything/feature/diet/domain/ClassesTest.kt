@@ -3,6 +3,7 @@ package io.github.tomasmendes94.everything.feature.diet.domain
 import io.github.tomasmendes94.everything.feature.diet.data.ActivityDay
 import io.github.tomasmendes94.everything.feature.diet.data.DietSettings
 import io.github.tomasmendes94.everything.feature.diet.data.PlannedClass
+import io.github.tomasmendes94.everything.feature.diet.data.Timetable
 import io.github.tomasmendes94.everything.feature.diet.data.fields
 import io.github.tomasmendes94.everything.feature.diet.ui.cancelText
 import org.junit.Assert.assertEquals
@@ -136,6 +137,26 @@ class ClassesTest {
         assertEquals(commute, settings.commute)
         assertEquals(Membership.L, settings.membership)
         assertNull(DietSettings.from(mapOf("commute" to mapOf("home" to "a", "work" to "b"))).commute)
+    }
+
+    @Test
+    fun aClassThatIsGoneHasNoReminder() {
+        val gone = PlannedClass.from(monday, planned.fields() + ("gone" to true))!!
+        assertTrue(gone.gone)
+        assertEquals(gone, PlannedClass.from(monday, gone.fields()))
+        assertEquals(emptyList<Any>(), classReminders(listOf(gone), monday, monday) { "" })
+    }
+
+    /** As backend/classes writes it. */
+    @Test
+    fun readsTheSavedTimetable() {
+        val fields = mapOf(
+            "id" to "111", "placeId" to "22", "name" to "Yoga", "kind" to "Yoga", "studio" to "Studio", "start" to "18:35", "end" to "19:35", "plans" to listOf(2L, 6L),
+        )
+        val timetable = Timetable.from(mapOf("date" to "2027-01-04", "at" to 5L, "classes" to listOf(fields + ("spots" to 4L), fields, fields - "end", "x")))!!
+        val expected = SportClass("111", "22", "Yoga", "Yoga", "Studio", LocalTime.of(18, 35), LocalTime.of(19, 35), setOf(2, 6), 4)
+        assertEquals(Timetable(5, listOf(expected, expected.copy(spots = null))), timetable)
+        assertNull(Timetable.from(emptyMap()))
     }
 
     private fun card(from: String, to: String) = """
