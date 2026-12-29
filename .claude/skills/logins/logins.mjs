@@ -9,14 +9,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SHARE = path.resolve(HERE, '../../../backend/share')
-const COMMANDS = 'pair | open <address> | login [who asks] | read | click <number> | fill <number> <text> | key <name> | shot | where | close'
+const COMMANDS = 'pair | open <address> | login [who asks] | read | click <number> | fill <number> <text> | key <name> | shot | where | close | secret <name> <what for> | delete'
 const PATIENCE = 230_000 // T takes a question for 4 minutes
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 
 // ---- the question. pc/Agents.kt reads it.
 
 /** Each part with its length before it, so that no two questions have the same text. */
-export const signedText = ({ site, source, at, code }) => ['T vault 1 asks for a login', site, source, String(at), code].map(part => `${part.length}:${part}`).join('')
+export const signedText = ({ site, secret, use, source, at, code }) => [...(site ? ['T vault 1 asks for a login', site] : ['T vault 1 asks for a secret', secret, use]), source, String(at), code].map(part => `${part.length}:${part}`).join('')
 
 export const signed = (question, key) => ({ ...question, signature: sign('sha256', Buffer.from(signedText(question)), key).toString('base64url') })
 
@@ -49,8 +49,8 @@ function services() {
   return { agent, headers: t.headers, share: agent.replace('//t-agent-', '//t-share-') }
 }
 
-/** Asks for a login for the page at [site], and waits until the owner approves or refuses it. */
-export async function ask(site, source) {
+/** Asks for a login for the page at { site }, or for { secret, use }: its name and what it is for. Waits until the owner approves or refuses it. */
+export async function ask(what, source) {
   const { newCode, open } = await import(pathToFileURL(path.join(SHARE, 'page/open.js')))
   const { agent, headers, share } = services()
   const code = await newCode()
@@ -58,22 +58,22 @@ export async function ask(site, source) {
   const first = await take() // T only gives something to who is waiting for it
   if (first.status !== 204) throw Error(`The service between T and this PC answered ${first.status}.`)
   const response = await fetch(`${agent}/ask_login`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify(signed({ site, source, at: Date.now(), code: code.text }, pcKey())), signal: AbortSignal.timeout(30_000) })
+    body: JSON.stringify(signed({ ...what, source, at: Date.now(), code: code.text }, pcKey())), signal: AbortSignal.timeout(30_000) })
   const answer = await response.json().catch(() => ({}))
   if (!response.ok) throw Error(`T refused the question: ${answer.error ?? response.status}`)
   if (!answer.devices) throw Error('No phone could be asked. Is this PC set up in T: Passwords > settings > Logins for agents?')
-  console.log(`Asked on the phone for a login for ${site}. Waiting for the owner…`)
+  console.log(`Asked on the phone for ${what.site ? `a login for ${what.site}` : `“${what.secret}”`}. Waiting for the owner…`)
   for (const end = Date.now() + PATIENCE; Date.now() < end; await sleep(1500)) {
     const got = await take().catch(() => null) // the next one can work again
     if (got?.status !== 200) continue
     const { sealed } = await got.json().catch(() => null) ?? {}
-    if (typeof sealed !== 'string') throw Error('The service between T and this PC gave a wrong answer. Nothing was typed.')
+    if (typeof sealed !== 'string') throw Error('The service between T and this PC gave a wrong answer.')
     try {
       return await open(code, sealed)
     } catch (error) {
       // It opened, so it is from T, but there is no login in it.
       if (error instanceof TypeError) throw Error('The owner refused. Do not ask again without a word from the owner.')
-      throw Error('Something came that does not open. Nothing was typed.')
+      throw Error('Something came that does not open.')
     }
   }
   throw Error('No answer from the phone within 4 minutes. Ask the owner before you try again.')
@@ -211,7 +211,7 @@ async function login({ inPage, loaded, key }, source) {
   if (!/^https:|^http:\/\/localhost(:|$)/.test(origin)) throw Error(`${origin} is not a safe address for a password.`)
   const before = await inPage(typeLogin, origin, '', '')
   if (before.several) throw Error('This page has more than one password field, or one for a new password. A login does not go in there.')
-  const got = await ask(origin, source)
+  const got = await ask({ site: origin }, source)
   let done = await inPage(typeLogin, origin, got.username, got.password)
   if (done.username && !done.password && got.password) { // the password is on the next page
     console.log('Typed the username. Going to the password…')
@@ -229,6 +229,39 @@ async function login({ inPage, loaded, key }, source) {
   console.log(`Typed: ${[done.username && 'username', done.password && 'password'].filter(Boolean).join(' and ')}. Nothing was sent yet: look with "read", then click the button.`)
 }
 
+// ---- a secret in a file, for a key of an API
+
+const secrets = path.resolve(path.dirname(process.env.T_AGENT_KEY ?? path.join(os.homedir(), '.t-agent', 'x')), 'secrets')
+const HOUR = 3_600_000
+
+/** All of them, or only those that an agent forgot. */
+function deleteSecrets(age = 0) {
+  if (!fs.existsSync(secrets)) return
+  for (const one of fs.readdirSync(secrets)) {
+    const folder = path.join(secrets, one)
+    if (Date.now() - fs.statSync(folder).mtimeMs >= age) fs.rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+/** Only says where it is: what a program prints ends up in the chat. */
+async function secret(name, use) {
+  const got = await ask({ secret: name, use }, 'Claude')
+  if (!got.password) throw Error('That login has no password in T. Nothing was saved.')
+  fs.mkdirSync(secrets, { recursive: true })
+  const folder = fs.mkdtempSync(path.join(secrets, 's-'))
+  // An agent can be stopped before it deletes this.
+  const later = `const fs = require('fs'), end = Date.now() + ${HOUR}
+    setInterval(() => { if (!fs.existsSync(process.argv[1])) process.exit(); if (Date.now() > end) fs.rmSync(process.argv[1], { recursive: true, force: true }) }, 5000)`
+  spawn(process.execPath, ['-e', later, folder], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.homedir() }).unref()
+  for (const part of ['username', 'password']) {
+    if (!got[part]) continue
+    const file = path.join(folder, part)
+    fs.writeFileSync(file, got[part], { mode: 0o600 })
+    console.log(`${part}: ${file}`)
+  }
+  console.log('Use it from the file and do not print it. Then run "delete". After an hour it is deleted anyway.')
+}
+
 async function pair({ send }) {
   const { default: qrcode } = await import(pathToFileURL(path.join(SHARE, 'node_modules/qrcode-generator/dist/qrcode.mjs')))
   const qr = qrcode(0, 'M')
@@ -242,6 +275,15 @@ async function pair({ send }) {
 
 async function main([command, ...args]) {
   if (!COMMANDS.split(' | ').some(one => one.split(' ')[0] === command)) throw Error(COMMANDS)
+  if (command === 'delete') {
+    deleteSecrets()
+    return console.log('Every secret from T is deleted from this PC.')
+  }
+  deleteSecrets(HOUR)
+  if (command === 'secret') {
+    if (args.length !== 2 || !args[0].trim() || !args[1].trim()) throw Error('Give two texts: secret "<name>" "<what for>"')
+    return secret(...args)
+  }
   if (command === 'open' && !/^https?:\/\//.test(args[0] ?? '')) throw Error('Give the whole address, with https://')
   if (!await alive()) {
     await forget() // somebody closed the window, or the PC was off

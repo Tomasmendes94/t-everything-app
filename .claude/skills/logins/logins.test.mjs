@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile, fork } from 'node:child_process'
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -150,6 +150,33 @@ test('the owner refuses, or no phone is set up', async () => {
   assert.doesNotMatch((await run('read')).text, /filled in/)
   answer = null
   assert.match((await run('login')).text, /No phone could be asked/)
+})
+
+test('a secret goes to a file without a browser, and no line has it', async () => {
+  const folder = path.join(temp, 'secrets')
+  answer = LOGIN
+  const text = quiet(await run('secret', 'Weather API key', 'Test the forecast'))
+  assert.deepEqual([asked.secret, asked.use, asked.site, asked.source], ['Weather API key', 'Test the forecast', undefined, 'Claude'])
+  assert.ok(verify('sha256', Buffer.from(signedText(asked)), createPublicKey(readFileSync(env.T_AGENT_KEY)), Buffer.from(asked.signature, 'base64url')))
+  const file = name => readFileSync(new RegExp(`^${name}: (.+)$`, 'm').exec(text)[1].trim(), 'utf8')
+  assert.deepEqual([file('username'), file('password')], [LOGIN.username, LOGIN.password])
+  assert.match((await run('delete')).text, /deleted/)
+  assert.deepEqual(readdirSync(folder), [])
+
+  answer = { refused: true }
+  assert.match((await run('secret', 'x', 'y')).text, /refused/)
+  answer = { ...LOGIN, password: '' }
+  assert.match((await run('secret', 'x', 'y')).text, /no password/)
+  assert.match((await run('secret', 'x')).text, /Give two texts/)
+  assert.deepEqual(readdirSync(folder), [])
+
+  // One that an agent forgot goes with the next command, a new one stays.
+  for (const [name, hours] of [['s-old', 2], ['s-new', 0]]) {
+    mkdirSync(path.join(folder, name))
+    utimesSync(path.join(folder, name), new Date(), new Date(Date.now() - hours * 3_600_000))
+  }
+  await run('close')
+  assert.deepEqual(readdirSync(folder), ['s-new'])
 })
 
 test('after it is closed nothing is left, also when the window was closed or Chrome crashed', async () => {

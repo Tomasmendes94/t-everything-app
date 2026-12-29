@@ -87,6 +87,7 @@ see Meals today
 scroll Audiobooks
 wait 2
 tap Not set up yet
+maybe Not set up yet
 $make_vault
 tap [New login]
 type 0=Harbour Library
@@ -291,7 +292,7 @@ test_agents() {
   node backend/agent/dev.mjs > $OUT/agent-service.log 2>&1 & local service=$!
   node -e "require('http').createServer((q,a)=>a.setHeader('content-type','text/html').end(require('fs').readFileSync('$OUT/agent-page.html'))).listen(8791)" & local site=$!
   # asks <site>: as the program does. What came goes to a file.
-  asks() { node --input-type=module -e "import { ask } from './$agent'; try { console.log(JSON.stringify(await ask('$1', 'Claude'))) } catch (e) { console.log(e.message) }; process.exit(0)" > $OUT/agent-answer.txt 2>&1; }
+  asks() { node --input-type=module -e "import { ask } from './$agent'; try { console.log(JSON.stringify(await ask({ site: '$1' }, 'Claude'))) } catch (e) { console.log(e.message) }; process.exit(0)" > $OUT/agent-answer.txt 2>&1; }
   # Every play stops T, and Android then drops its notifications. So the question comes when the phone is there: `at ask asks <site>`.
   local asked="home
 shell touch /sdcard/pc-ask
@@ -368,7 +369,7 @@ back"
   # The same signed question twice, as somebody who took over the service could send it. The first is answered: an open one may show again.
   repeated() { node --input-type=module -e "import { ask } from './$agent'; import { writeFileSync } from 'node:fs'; const real = fetch
     globalThis.fetch = (url, options) => { if (String(url).endsWith('/ask_login')) writeFileSync('$OUT/agent-question.json', options.body); return real(url, options) }
-    try { await ask('https://again.example.org', 'Claude') } catch (e) { console.log(e.message) }; process.exit(0)" > $OUT/agent-answer.txt 2>&1; }
+    try { await ask({ site: 'https://again.example.org' }, 'Claude') } catch (e) { console.log(e.message) }; process.exit(0)" > $OUT/agent-answer.txt 2>&1; }
   on $phone shell rm -f /sdcard/pc-ask; at ask repeated & asking=$!
   phone_does 'a question comes once' "$asked
 see again.example.org
@@ -379,6 +380,20 @@ home"
   on $phone shell dumpsys notification --noredact | grep -q "Claude asks for a login" && echo "note: it was there before the repeat"
   echo "repeat: $(curl -s -m 20 -w ' %{http_code}' -H 'authorization: Bearer code' -d @$OUT/agent-question.json localhost:8788/ask_login)"; sleep 5
   that '... and not again when somebody repeats it' eval '! on $phone shell dumpsys notification --noredact | grep -q "Claude asks for a login"'
+
+  on $phone shell rm -f /sdcard/pc-ask; at ask node $agent secret 'Harbour Library' 'Test the forecast' > $OUT/agent-secret.txt 2>&1 & asking=$!
+  phone_does 'a secret without a website, by its name' "${asked/asks for a login/asks for “Harbour Library”}
+see What for: Test the forecast
+see It is saved in a file on the PC
+shot a-6-secret
+type 0=$MASTER
+tap Approve
+see Sent. The program saves it in a file on the PC."
+  wait $asking
+  that 'it is in the file' grep -qx 'Kite-Lantern-1' "$(sed -n 's/^password: //p' $OUT/agent-secret.txt)"
+  that '... and not in what the agent reads' eval '! grep -q "Kite-Lantern-1\|ana.harbour" $OUT/agent-secret.txt'
+  node $agent delete > /dev/null
+  that '... and deleted' eval '[ -z "$(ls -A $OUT/secrets)" ]'
 
   node $agent open http://localhost:8791/ > /dev/null 2>&1
   on $phone shell rm -f /sdcard/pc-ask; at ask node $agent login > $OUT/agent-login.txt 2>&1 & browser=$!
@@ -398,7 +413,7 @@ see Sent."
   cp $OUT/agent-key.pem $OUT/agent-key-first.pem; rm $OUT/agent-key.pem
   node $agent pair > /dev/null 2>&1; node $agent close > /dev/null
   # The service takes it, but T does not know who signed it.
-  timeout 12 node --input-type=module -e "import { ask } from './$agent'; await ask('https://harbour.example.com', 'Claude')" > $OUT/agent-other.txt 2>&1
+  timeout 12 node --input-type=module -e "import { ask } from './$agent'; await ask({ site: 'https://harbour.example.com' }, 'Claude')" > $OUT/agent-other.txt 2>&1
   that 'another PC with the key of the service cannot ask' eval 'grep -q "Asked on the phone" $OUT/agent-other.txt && ! on $phone shell dumpsys notification --noredact | grep -q "Claude asks for a login"'
   mv $OUT/agent-key-first.pem $OUT/agent-key.pem
 

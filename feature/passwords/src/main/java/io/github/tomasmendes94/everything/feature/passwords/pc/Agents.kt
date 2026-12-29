@@ -33,9 +33,12 @@ private const val CLOCKS_DIFFER = 60_000L
 internal class AgentPc private constructor(val text: String, val name: String, private val key: PublicKey) {
     /** Null for anything that this PC did not sign, or that is over. So nothing between the PC and T can ask, or change what is asked. */
     fun question(data: Map<String, String>, now: Long): Question? {
-        val (site, source, at) = listOf("site", "source", "at").map { data[it] ?: return null }
-        val code = data["code"] ?: return null
-        val signed = listOf("T vault 1 asks for a login", site, source, at, code).joinToString("") { "${it.length}:$it" }.toByteArray()
+        val (source, at, code) = listOf("source", "at", "code").map { data[it] ?: return null }
+        // For a page, or to save in a file. Each has a name of its own in what is signed, so one cannot pass for the other.
+        val site = data["site"]
+        val what = if (site != null) listOf("T vault 1 asks for a login", site)
+        else listOf("T vault 1 asks for a secret", data["secret"] ?: return null, data["use"] ?: return null)
+        val signed = (what + listOf(source, at, code)).joinToString("") { "${it.length}:$it" }.toByteArray()
         val good = try {
             Signature.getInstance("SHA256withECDSA").run {
                 initVerify(key)
@@ -49,10 +52,12 @@ internal class AgentPc private constructor(val text: String, val name: String, p
         }
         if (!good) return null
         val time = at.toLongOrNull()?.takeIf { now - it in -CLOCKS_DIFFER..ANSWER_WITHIN } ?: return null
+        val answer = PcCode.read(code) ?: return null
+        if (site == null) return Question(answer, what[1], null, what[2], source, time)
         val address = Address.read(site) ?: return null
         val local = address.scheme == "http" && address.host == "localhost"
         if (address.scheme != "https" && !local) return null
-        return Question(PcCode.read(code) ?: return null, address.toString(), SiteAsker(address.host, local), source, time)
+        return Question(answer, address.toString(), SiteAsker(address.host, local), null, source, time)
     }
 
     companion object {
@@ -79,8 +84,11 @@ internal class AgentPc private constructor(val text: String, val name: String, p
     }
 }
 
-/** An agent asks for a login for [site]. Nothing in it is secret. */
-internal class Question(val code: PcCode, val site: String, val asker: SiteAsker, val source: String, val at: Long) {
+/**
+ * An agent asks for a login for a site, which is [wanted] and [asker]. Or, without an [asker], for something that is called [wanted], to save it in a file
+ * on the PC and [use] it for something. Nothing in it is secret.
+ */
+internal class Question(val code: PcCode, val wanted: String, val asker: SiteAsker?, val use: String?, val source: String, val at: Long) {
     val until get() = at + ANSWER_WITHIN
 }
 

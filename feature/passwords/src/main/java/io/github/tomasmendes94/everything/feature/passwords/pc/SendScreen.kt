@@ -249,7 +249,7 @@ internal fun ChooseLogin(
                     GroupRow(groupShape(i, found.size), onClick = { if (!busy) onChoose(saved) }) {
                         Letter(login.name)
                         TwoLines(login.name, login.username.ifBlank { null }.takeIf { it != login.name })
-                        if (question != null && saved.fit(question) == Fit.YES) Tag("This site", Tone.Teal)
+                        if (question != null && saved.fit(question) == Fit.YES) Tag(if (question.asker == null) "This name" else "This site", Tone.Teal)
                         if (saved.versions.size > 1) Tag("Two versions", Tone.Amber)
                     }
                 }
@@ -264,8 +264,9 @@ private fun Note(text: String) = Box(Modifier.padding(bottom = 8.dp)) { Detail(t
 
 @Composable
 private fun Asks(question: Question) {
-    Text("${question.source} asks for a login for")
-    Text(question.site, style = MaterialTheme.typography.titleLarge)
+    Text(if (question.asker == null) "${question.source} asks for" else "${question.source} asks for a login for")
+    Text(question.wanted, style = MaterialTheme.typography.titleLarge)
+    if (question.use != null) Text("What for: ${question.use}")
 }
 
 @Composable
@@ -296,8 +297,10 @@ internal fun ApproveLogin(
         Text("The PC gets the ${what.joinToString(" and ")} of “${login.name}”.", style = MaterialTheme.typography.titleLarge)
         if (question == null) {
             Text("The page shows this for 30 seconds. But whoever controls that PC can keep it.")
+        } else if (question.asker == null) {
+            Problem("It is saved in a file on the PC. The agent, and every program that runs there as you, can read it until it is deleted.")
         } else {
-            if (question.asker.fit(login) != Fit.YES) Problem("This login is not saved for ${question.site}. Send it only when you are sure.")
+            if (question.asker.fit(login) != Fit.YES) Problem("This login is not saved for ${question.wanted}. Send it only when you are sure.")
             Text("A program types it into the page and does not show it to the agent. But whoever controls that PC can keep it.")
         }
         if (!news) Detail(MAYBE_OLD)
