@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { hunt } from './agent.mjs';
 import { checker } from './check.mjs';
 import { addDays, quoteSays, readMoment } from './dates.mjs';
-import { collect, priceOf, sameEvent } from './sources.mjs';
+import { collect, euros, fromStructured, priceOf, sameEvent } from './sources.mjs';
 import { decode, isPublic, structuredEvents, web } from './web.mjs';
 
 const html = (body, head = '') => new Response(`<html><head>${head}</head><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } });
@@ -61,11 +61,20 @@ test('the same event on two calendars is one, two concerts with a common name ar
   assert.ok(!sameEvent(event('Muse', 'MEO Arena'), event('Muse', 'MEO Arena', '2027-01-10')));
 });
 
+test('a night that ends in the morning is one day, two evenings are two', () => {
+  const days = (startDate, endDate) => { const { start, end } = fromStructured('x', { name: 'n', startDate, endDate }); return [start, end]; };
+  assert.deepEqual(days('2026-12-31T23:00:00+00:00', '2027-01-01T06:00:00+00:00'), ['2026-12-31', '2026-12-31']);
+  assert.deepEqual(days('2027-04-06T21:30:00', '2027-04-07T21:30:00'), ['2027-04-06', '2027-04-07']);
+});
+
 test('prices', () => {
   assert.equal(priceOf({ isAccessibleForFree: true }), 'free');
   assert.equal(priceOf({ offers: [{ price: '12' }, { price: 20 }] }), '€12 to €20');
   assert.equal(priceOf({ offers: { price: '0' } }), 'free');
   assert.equal(priceOf({}), null);
+  assert.equal(euros('a:1:{i:0;a:1:{s:5:"value";s:14:"15 € a €18";}}'), '15 € a €18');
+  assert.equal(euros('24,50'), '€24,50');
+  assert.equal(euros(''), null);
 });
 
 test('collecting: a source that fails is reported, and what is far away or over is left out', async () => {
@@ -89,6 +98,8 @@ test('the check: no date on the page is out, whatever the model says', async () 
   assert.deepEqual([said.event.title, said.event.days, said.event.place, said.event.price], ['Vinyl market', ['2027-01-10'], 'Mill Hall', null]);
   const data = await check(ld({ '@type': 'Event', name: 'Real name', startDate: '2027-01-09T21:00:00Z', url: 'https://a.pt/1' }), { title: 'Buy now' })({ url: 'https://a.pt/1' });
   assert.deepEqual([data.event.title, data.event.days, data.event.time], ['Real name', ['2027-01-09'], '21:00']);
+  const later = await check(ld([{ '@type': 'Event', name: 'M', startDate: '2027-01-10', url: 'https://a.pt/1' }, { '@type': 'Event', name: 'M', startDate: '2027-02-07', url: 'https://a.pt/1' }]))({ url: 'https://a.pt/1' });
+  assert.deepEqual(later.event.days, ['2027-01-10']);
   const list = await check('Sunday 10 January 2027', { own_page: false })({ url: 'https://a.pt/1' });
   assert.match(list.refused, /not the page of one event/);
 });

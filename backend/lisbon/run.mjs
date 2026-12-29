@@ -1,4 +1,4 @@
-// One run on this PC: node run.mjs --from 2027-01-05 --to 2027-01-11 --settings <folder> [--ahead] [--model ...] [--name ...]
+// One run on this PC: node run.mjs --from 2027-01-05 --to 2027-01-11 --settings <folder> [--ahead] [--model ...] [--name ...] [--reuse <name of a run>]
 // The folder is outside the repo's history (private/): config.json, taste.md, seen.json, and the results in runs/.
 // T_PROJECT and T_ACCESS_TOKEN (gcloud auth print-access-token) are needed. Nothing is written to the cloud.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, appendFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { web as newWeb } from './web.mjs';
 const { values: options } = parseArgs({ options: {
   from: { type: 'string' }, to: { type: 'string' }, settings: { type: 'string' }, ahead: { type: 'boolean', default: false },
   model: { type: 'string', default: 'gemini-4-hydrogen' }, thinking: { type: 'string', default: 'LOW' }, 'check-model': { type: 'string', default: 'gemini-4-hydrogen' },
-  budget: { type: 'string', default: '1.2' }, name: { type: 'string' }, minutes: { type: 'string', default: '10' },
+  budget: { type: 'string', default: '1.2' }, name: { type: 'string' }, minutes: { type: 'string', default: '10' }, reuse: { type: 'string' },
 } });
 const { T_PROJECT: project, T_ACCESS_TOKEN: token } = process.env;
 if (!project || !token || !options.from || !options.to || !options.settings) throw new Error('see the first lines of this file');
@@ -33,7 +33,9 @@ const log = (line) => appendFileSync(file(`runs/${name}.log`), `${((Date.now() -
 const web = newWeb();
 const meter = newMeter({ budget: Number(options.budget) });
 const vertex = newVertex({ project, accessToken: async () => token, meter });
-const { events: candidates, report } = await collect({ web, from, to, ...config });
+// While trying things out, the candidates of an earlier run spare the sites.
+const { events: candidates, report } = options.reuse ? JSON.parse(readFileSync(file(`runs/${options.reuse}-candidates.json`))) : await collect({ web, from, to, ...config });
+writeFileSync(file(`runs/${name}-candidates.json`), JSON.stringify({ events: candidates, report }, null, 1));
 const collected = (Date.now() - started) / 1000;
 const about = { today, from, to, area: config.area, taste, ahead, startPages: config.startPages };
 const check = checker({ web, ask: vertex.ask, model: options['check-model'], thinking: 'LOW', ...about });

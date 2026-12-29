@@ -35,8 +35,10 @@ export function fromStructured(source, event, kind = null) {
   const location = [event.location].flat()[0];
   const address = location?.address;
   if (!start || !event.name) return null;
+  // A night that ends in the morning is one day.
+  const night = end && start.time >= '17:00' && end.time < '12:00' && end.time && end.day === addDays(start.day, 1);
   return {
-    source, title: plain(event.name), start: start.day, time: start.time, end: end && end.day >= start.day ? end.day : start.day,
+    source, title: plain(event.name), start: start.day, time: start.time, end: end && !night && end.day >= start.day ? end.day : start.day,
     place: plain(location?.name ?? (typeof address === 'string' ? address : address?.streetAddress)) || null,
     area: plain(address?.addressLocality) || null,
     online: /Online/.test(event.eventAttendanceMode ?? '') || location?.['@type'] === 'VirtualLocation',
@@ -50,6 +52,12 @@ const structured = (source, addresses, kind) => async ({ web }) => {
   return pages.filter((page) => page.value).flatMap((page) =>
     structuredEvents(page.value.body).map((event) => fromStructured(source, event, kind)).filter(Boolean));
 };
+
+/** Its price is free text, wrapped in the way PHP stores a list. */
+export function euros(value) {
+  const text = plain([...String(value ?? '').matchAll(/s:\d+:"([^"]*)"/g)].map(([, part]) => part).filter((part) => !/^(value|description)$/.test(part)).join(', ') || value);
+  return /^\d+([.,]\d+)?$/.test(text) ? `€${text}` : text || null;
+}
 
 async function agendaLx({ web }) {
   const events = [];
@@ -69,7 +77,7 @@ async function agendaLx({ web }) {
   return events.filter((event) => event?.occurences?.length).map((event) => ({
     source: 'Agenda LX', title: plain(event.title?.rendered), start: event.occurences[0], end: event.occurences.at(-1), days: event.occurences,
     time: null, place: Object.values(event.venue ?? {}).map((venue) => plain(venue.name)).join(', ') || null, area: 'Lisboa',
-    price: event.price_cat === 'free' ? 'free' : plain(String(event.price_val ?? '').match(/"value";s:\d+:"([^"]*)"/)?.[1] ?? event.price_val) || null,
+    price: event.price_cat === 'free' ? 'free' : euros(event.price_val),
     kind: [...Object.values(event.categories_name_list ?? {}).map((one) => plain(one.name)), plain(event.subject)].filter(Boolean).join(', '),
     children: /crian|infantil|famíl|bebé/i.test(JSON.stringify([event.categories_name_list, event.tags_name_list, event.target_audience])),
     url: event.link,
@@ -94,20 +102,22 @@ function readViral(html, kind) {
   }).filter((event) => event?.title);
 }
 
-/** Each list holds the next 20 events. The site refuses programs that ask for more, so breadth comes from many lists. */
-async function viralAgenda({ web, viralAreas = [] }) {
-  const lists = [...viralKinds, ...viralAreas].values();
+/**
+ * Each list holds the next 20 events, so breadth comes from many lists. The site shuts out programs that ask much or
+ * fast (it did on 2026-12-29), so: one list at a time, with a pause, and at the first refusal no more.
+ */
+async function viralAgenda({ web, viralAreas = [], pause = 1500 }) {
   const events = [];
-  let failed;
-  await Promise.all([0, 1, 2, 3].map(async () => {
-    for (const list of lists) {
-      try {
-        const { body } = await web.get(`https://www.viralagenda.com/pt/lisboa/${list}`);
-        events.push(...readViral(body, viralKinds.includes(list) ? list : null));
-      } catch (error) { failed = error; }
+  for (const list of [...viralKinds, ...viralAreas]) {
+    try {
+      const { body } = await web.get(`https://www.viralagenda.com/pt/lisboa/${list}`);
+      events.push(...readViral(body, viralKinds.includes(list) ? list : null));
+    } catch (error) {
+      if (!events.length) throw error;
+      break;
     }
-  }));
-  if (!events.length) throw failed;
+    await new Promise((done) => setTimeout(done, pause));
+  }
   return events;
 }
 
@@ -124,11 +134,17 @@ async function dice({ web }) {
   }).filter(Boolean);
 }
 
-/** A page of links to events without readable dates, such as a town's own site. The dates come when a page is opened. */
+/** A page of links to events, such as a town's own site. Each is opened for its days: those of its "add to calendar", if it has that. */
 const linkList = ({ name, address, pattern, area }) => async ({ web }) => {
   const page = await web.open(address);
-  return page.links.filter((link) => new RegExp(pattern).test(link.href))
-    .map((link) => ({ source: name, title: link.text, start: null, end: null, time: null, place: null, area, price: null, kind: null, url: link.href }));
+  return Promise.all(page.links.filter((link) => new RegExp(pattern).test(link.href)).slice(0, 30).map(async (link) => {
+    const own = await web.open(link.href).catch(() => null);
+    const [start, end] = (own?.text.match(/\b20\d\d-\d\d-\d\d(?: \d\d:\d\d)?/g) ?? []).map(readMoment);
+    return {
+      source: name, title: link.text, start: start?.day ?? null, end: end && end.day >= start.day ? end.day : start?.day ?? null, time: start?.time ?? null,
+      place: null, area, price: null, kind: null, url: link.href,
+    };
+  }));
 };
 
 export function sources({ from, to, linkLists = [] }) {

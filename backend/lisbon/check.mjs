@@ -20,7 +20,7 @@ const schema = {
     how_to_get_in: { ...text, nullable: true, description: 'only if something must be done: buy, book, pick up a ticket, and when' },
     sold_out: { type: 'BOOLEAN' },
     routine: { type: 'BOOLEAN', description: 'happens every week or is always there: a permanent attraction, a tour or show for tourists, a weekly class or market with nothing special in this edition. A monthly market or a walk with its own theme and date is not routine' },
-    score: { type: 'INTEGER', description: '0 to 10, strictly: 9-10 rare or exceptional and right for this taste; 7-8 the owner would thank you for the tip; 5-6 fine but ordinary; 0-4 not for them. An exhibition that has weeks to go is 6 at most, unless it opens or closes in the wanted window or is extraordinary' },
+    score: { type: 'INTEGER', description: '0 to 10, strictly: 9-10 rare or exceptional and right for this taste; 7-8 the owner would thank you for the tip; 5-6 fine but ordinary; 0-4 not for them. An exhibition that has weeks to go is 6 at most, unless it opens or closes in the wanted window or is extraordinary. A concert months away is 7 or more only if it is special for this taste and likely to sell out' },
     verdict: { ...text, description: 'one or two sentences: what decided the score, also what speaks against it' },
     summary: { ...text, description: 'for the owner: in one or two plain sentences, what it is and what makes it worth going. Only facts from the page. No hype.' },
     kind: { type: 'STRING', enum: ['market', 'music', 'nightlife', 'tech', 'food', 'outdoors', 'art', 'stage', 'film', 'talk', 'workshop', 'festival', 'sport', 'other'] },
@@ -67,7 +67,9 @@ ${page.text.slice(0, 9000)}`,
       (holds(page.text, quote) || holds(page.title, quote)) && quoteSays(day, quote, `${page.title} ${page.text.slice(0, 9000)}`)).map(({ day }) => day);
     // An agenda in which the days are data, such as Agenda LX, is as good as the page.
     const listed = candidate?.days ?? [];
-    const days = [...new Set([...known, ...quoted, ...listed])].filter((day) => day >= today && wanted(day)).sort();
+    const possible = [...new Set([...known, ...quoted, ...listed])].filter((day) => day >= today && wanted(day)).sort();
+    // What can be done in the period is shown for the period, also if there are later days.
+    const days = possible.some((day) => day <= to) ? possible.filter((day) => day <= to) : possible;
     if (!days.length) return { refused: `no confirmed date in the wanted period on the page (it says: ${answer.dates.map(({ quote }) => quote).join('; ').slice(0, 120) || 'nothing'})` };
     if (!answer.in_area) return { refused: 'outside the area' };
     if (answer.sold_out) return { refused: 'sold out' };
