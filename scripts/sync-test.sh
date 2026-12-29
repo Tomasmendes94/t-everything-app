@@ -288,6 +288,7 @@ check 'a meal from a photo: the phone corrects the estimate, and the tablet show
 tap [Add to Breakfast]
 tap Choose a photo
 tap [Photo taken
+maybe =Done
 type 1=with butter
 tap Estimate first
 see Total: 572 kcal
