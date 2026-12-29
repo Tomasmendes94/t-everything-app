@@ -105,7 +105,7 @@ internal fun cancelReminderAt(cancelBy: LocalDateTime): LocalDateTime {
 }
 
 internal fun classReminders(classes: List<PlannedClass>, from: LocalDate, to: LocalDate, route: (LocalDate) -> String): List<Reminder> =
-    classes.mapNotNull { planned ->
+    classes.filter { !it.gone }.mapNotNull { planned ->
         val cancelBy = planned.cancelBy ?: return@mapNotNull null
         val at = cancelReminderAt(cancelBy)
         if (at.toLocalDate() !in from..to) return@mapNotNull null

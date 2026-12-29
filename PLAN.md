@@ -34,7 +34,8 @@ One native Android app, in Kotlin and Jetpack Compose like Birthday Boy, plus tw
 | One function for AI | Keeps provider keys out of the APK and makes the provider a server setting. |
 
 A second function, `backend/agent`, is how agents reach T: it sends alerts, can read T's data and can ask your phone
-for a login code (section 11).
+for a login code (section 11). `backend/classes` is a job: nobody can call it, it starts twice a day by itself (section 4). A job that another module needs
+is made the same way: its README says what to copy.
 
 ## 2. Modules
 
@@ -185,12 +186,30 @@ logging or copying twice, even on two devices that are offline, never gives a me
 - **The reminder.** A class you add to the plan keeps the moment until which you can cancel for free. T reminds you two hours before it, or at 20:00 the evening
   before when that would be at night. T does not know whether you booked, so it says "If you booked it".
 - **T does not book.** The button opens the class in the app of Urban Sports Club (tried on the phone on 2026-12-29), or on the site without the app. You book and cancel there. Booking from T would need your login, and a booking or cancellation that fails unseen costs money.
-- **The timetable is read from the public website** (`data/UrbanSports.kt`, `domain/ClassPages.kt`), without an account and only when you look for a class. There is
+- **The timetable is read from the public website** (`data/UrbanSports.kt`, `domain/ClassPages.kt`), without an account. There is
   no official interface, so it can stop; T then says so and the rest of Health goes on. The membership terms do not mention automatic reading, but say that a member
   may not "reproduce, process, share" the contents without consent.
 - **Places.** The site gives only addresses. Android's geocoder turns each into a point once, which stays on the device. The route comes once from the public
   OSRM server, which only gets home and work rounded to about a kilometre. The addresses and the route are in Firestore, never in this repo.
 - **Not built:** gyms, padel and other offers without a timetable; a suggestion on Today.
+
+#### The job that keeps them fresh (decided and built on 2026-12-29)
+
+`backend/classes` is a Cloud Run job. At 07:00 and 15:00 Lisbon time it reads today and the next seven days: no AI, no browser, no login, about 75 to 100 requests one after
+the other.
+
+- **T shows the saved list at once**, with its time, and still asks the site for the day that is open, because the free places change all day. If the site does not
+  answer, the saved list stays.
+- **A planned class that moved or is gone gives an alert** (priority high). When it moved, the plan and its cancellation reminder go along. When it is gone, the plan says so and
+  the reminder stops. This looks at most seven days ahead.
+- **A failed reading never looks like a cancelled class.** The site says how many classes there are, and a day only counts when T read them all. A class is gone when two complete
+  readings of the day do not have it.
+- **After two failed runs in a row, one alert** that the job does not work. That does not cover a schedule that never starts: then only the time of the list shows it.
+- **It has an identity of its own**, which can use the database, send alerts and start the job. Google cannot limit that to some documents, so the code does: it writes only the
+  timetable, its own status, and the plan of a class that changed.
+- **The login of Urban Sports Club is stored for it**, in Secret Manager, and only this identity can read it. That is for reading your bookings, later: signing in from Google's
+  servers was tried on 2026-12-29 and works with plain HTTP. No code uses the login yet, because nobody has seen how a booked class looks there. It will only read. Section 13 says why this
+  login is not in the vault.
 
 ### Google Fit, not Google Feed - and really Health Connect
 
@@ -572,6 +591,9 @@ fingerprint or the master password, or refuse. Each time, one login.
 - **A question is over after four minutes.** "Never send to a PC" also counts here.
 - **Not the master password on the PC**, although that was the first idea: it opens everything, and what an agent has read cannot be made unread.
 - Not possible: passkeys, logins inside a frame of another site.
+
+**One login is kept outside the vault:** that of Urban Sports Club, for `backend/classes` (section 4, decided by the owner on 2026-12-29). A job that runs by itself at 07:00 cannot wait for
+an approval on the phone, and the vault gives nothing without one. So there is a copy in Secret Manager, which only that job can read. After changing the password, change the copy too.
 
 ### How it syncs
 

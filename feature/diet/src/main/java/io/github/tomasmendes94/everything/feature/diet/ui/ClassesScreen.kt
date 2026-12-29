@@ -66,9 +66,11 @@ import io.github.tomasmendes94.everything.feature.diet.domain.NearbyClass
 import io.github.tomasmendes94.everything.feature.diet.domain.SportClass
 import io.github.tomasmendes94.everything.feature.diet.domain.classLink
 import io.github.tomasmendes94.everything.feature.diet.domain.isWeekend
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -104,7 +106,7 @@ internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports,
             when {
                 settings == null -> Unit
                 commute == null -> CommuteSection(settings, repository, urbanSports)
-                else -> Found(date, today, settings.membership, commute, tries, urbanSports, onPlan = repository::planClass)
+                else -> Found(date, today, settings.membership, commute, tries, repository, urbanSports, onPlan = repository::planClass)
             }
         }
     }
@@ -116,7 +118,8 @@ private fun PlannedTile(sport: PlannedClass, onRemove: () -> Unit) {
     Tile(Modifier.fillMaxWidth(), color = Tone.Violet.soft) {
         Text("Your plan", style = MaterialTheme.typography.labelLarge)
         Text(sport.plan, style = MaterialTheme.typography.titleMedium)
-        sport.cancelText()?.let { Text(it) }
+        if (sport.gone) Text("It is no longer on the timetable. If you booked it, look in Urban Sports Club whether it was cancelled.")
+        else sport.cancelText()?.let { Text(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = { context.openClass(sport.id) }) { Text("Open in Urban Sports Club") }
             TextButton(onClick = onRemove) { Text("Remove from plan") }
@@ -132,12 +135,14 @@ private fun Found(
     membership: Membership,
     commute: Commute,
     tries: Int,
+    repository: DietRepository,
     urbanSports: UrbanSports,
     onPlan: (PlannedClass) -> Unit,
 ) {
     var again by remember { mutableIntStateOf(0) }
     // Starts empty for another day, so that you never see the classes of the day before.
-    var found by remember(date, membership, commute, tries, again) { mutableStateOf<FoundClasses?>(null) }
+    var live by remember(date, membership, commute, tries, again) { mutableStateOf<FoundClasses?>(null) }
+    var saved by remember(date, membership, commute) { mutableStateOf<FoundClasses?>(null) }
     var problem by remember(date, membership, commute, tries, again) { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var showEarly by rememberSaveable { mutableStateOf(false) }
@@ -145,23 +150,30 @@ private fun Found(
 
     LaunchedEffect(date, membership, commute, tries, again) {
         try {
-            found = urbanSports.find(date, membership, commute)
+            live = urbanSports.find(date, membership, commute)
         } catch (e: ClassesException) {
             problem = e.message
         }
     }
+    val timetable = collected(date) { repository.timetable(date) }?.takeIf { it.date == date }?.timetable
+    LaunchedEffect(timetable, membership, commute, problem) {
+        // Before T knows the place of any studio, this has nothing to show.
+        saved = timetable?.let { urbanSports.findIn(it, date, membership, commute) }?.takeIf { it.classes.isNotEmpty() || it.unplaced == 0 }
+    }
 
+    val answer = live ?: saved
     problem?.let {
-        Text(it)
+        Text(if (answer == null) it else "$it This is the list of ${answer.at.moment()}.")
         FilledTonalButton(onClick = { again++ }) { Text("Try again") }
-        return
     }
-    val answer = found
-    if (answer == null) {
-        Text("Looking at Urban Sports Club. The first time takes a little longer.")
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-        return
+    when {
+        problem != null -> Unit
+        answer == null -> Text("Looking at Urban Sports Club. The first time takes a little longer.")
+        live == null -> Text("The list of ${answer.at.moment()}. Looking for what changed…", style = MaterialTheme.typography.bodySmall)
+        else -> Text("Updated ${answer.at.moment()}", style = MaterialTheme.typography.bodySmall)
     }
+    if (problem == null && live == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (answer == null) return
 
     val open = answer.classes.filter { date > today || it.sport.start > LocalTime.now() }
     val kinds = open.map { it.sport.kind }.distinct().sorted()
@@ -293,6 +305,12 @@ private fun SportClass.spotsText(): String? = when (spots) {
     0 -> "Full"
     1 -> "1 place left"
     else -> "$spots places left"
+}
+
+/** "07:10", or "Mon 4 Jan, 07:10" on another day. */
+private fun Long.moment(): String {
+    val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(this), ZoneId.systemDefault())
+    return (if (at.toLocalDate() == LocalDate.now()) "" else "${at.toLocalDate().short()}, ") + at.format(HOUR)
 }
 
 private fun kmText(km: Double): String = String.format(Locale.getDefault(), "%.1f km", km)
