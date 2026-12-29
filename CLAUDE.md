@@ -18,4 +18,6 @@ SDK is in `%LOCALAPPDATA%\Android\Sdk`.
 The security tests (`npm test` in `firebase/`) and the Firebase emulators need Java 21. For the two-device sync test, see
 `scripts/sync-test.sh`; for the watch, `scripts/watch-test.sh`. After changing `firebase/firestore.rules`, publish it with `firebase/deploy.mjs`.
 
-To release, push a tag: `git tag v0.3 && git push origin v0.3`. The tag is the version; no file holds it.
+To release, push a tag: `git tag v0.3 && git push origin v0.3`. The tag is the version; no file holds it. GitHub then makes a draft, which no device sees.
+The owner signs and publishes it in PowerShell: `node scripts/sign-release.mjs sign 0.3 --key <the key file>`. Only the owner has the passphrase. Before that,
+run it with `--dry-run` instead of `--key`: it builds the tag here and checks that the draft is the same.

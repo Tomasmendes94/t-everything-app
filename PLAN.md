@@ -254,7 +254,8 @@ cheaper Gemini, change the model on Vertex.
 always serves the newest version.
 
 1. You (or an agent) push a version tag.
-2. GitHub Actions runs the tests, builds the APK, signs it and publishes the release.
+2. GitHub Actions runs the tests, builds the APK, signs it and makes a draft of the release. You sign that on the PC with the second key
+   (`scripts/sign-release.mjs`, section 13), and only then it is published.
 3. T checks once a day and when opened. It downloads the new version, checks its checksum and installs it.
    Installing closes the app, so an update found while T is open goes in when you leave it, or when you tap
    "Update now".
@@ -531,7 +532,8 @@ No desktop app. In Windows programs you copy and paste.
 - **"Never send to a PC"** can be set per login, for the bank and the main Google account.
 - **Agents never reach the vault.** They can already get login codes (section 11), and both together would be a whole login.
 - **Updates need a second signature.** Today, whoever takes over the GitHub account could send T an update that reads the vault. T will only install
-  an update that is also signed with a key kept off GitHub. That is one extra step for the owner per release.
+  an update that is also signed with a key kept off GitHub: on the PC, with a passphrase, and a copy on a USB stick next to the recovery sheet. That is one extra
+  step for the owner per release.
 
 ### How it syncs
 
