@@ -12,13 +12,13 @@ const SEALED = /^[\w-]+$/;
  * Between T and a web page on a PC. The page makes a random token and shows its hash, the ID, in a QR code. T leaves one encrypted login under the ID,
  * and only who has the token can take it, once.
  *
- * POST /give {id, sealed} with the Firebase sign-in token of the owner. 410: no page is waiting for it, so the code is too old. 409: there is one already.
+ * POST /give {id, sealed} with the key of auth.mjs. 410: no page is waiting for it, so the code is too old. 409: there is one already.
  * GET /take with the token in the header T-Token. 204: nothing yet.
  * Anything else is a file of the page: [files] by path, see files.mjs.
  *
  * All of it is only in memory, so it has to run as one instance. The log has the kind of an unexpected error and nothing else.
  */
-export function shareServer({ isOwner, files, keepFor = 60_000, waitFor = 15_000, log = console.log }) {
+export function shareServer({ mayGive, files, keepFor = 60_000, waitFor = 15_000, log = console.log }) {
   /** What was left, by ID, with the timer that ends it. */
   const held = new Map();
   /** When a page last asked, by ID, the longest ago first. */
@@ -34,8 +34,8 @@ export function shareServer({ isOwner, files, keepFor = 60_000, waitFor = 15_000
   }
 
   async function give(request) {
-    const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
-    if (!token || !(await isOwner(token))) return [401];
+    const key = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
+    if (!key || !mayGive(key)) return [401];
     const body = await readBody(request);
     if (body === null) return [413];
     const { id, sealed } = parse(body);

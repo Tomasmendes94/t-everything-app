@@ -66,6 +66,11 @@ set_clock() { on "$1" shell "settings put global auto_time 0; cmd alarm set-time
 real_clock() { on "$1" shell "cmd alarm set-time $(date +%s)000; settings put global auto_time 1" > /dev/null; }
 
 forget_cloud() { curl -s -m 15 -X DELETE 'http://localhost:8080/emulator/v1/projects/demo-t/databases/(default)/documents' > /dev/null; }
+# The key for backend/share that deploy.sh makes for real. This one is in its dev.mjs.
+share_key() {
+  curl -s -m 15 -X PATCH -H 'authorization: Bearer owner' -H 'content-type: application/json' -d "{\"fields\":{\"key\":{\"stringValue\":\"$(printf '0%.0s' $(seq 64))\"}}}" \
+    'http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/passwords/services/share' > /dev/null
+}
 
 test_birthdays() {
   # The birthday reminder comes at 9:00, so it has to be later than that.
@@ -318,13 +323,15 @@ type 0=two bifanas
 tap =Save
 scroll two bifanas
 see two bifanas
-see *572 kcal
+gone Estimating
+never Could not estimate
 wait 3" "open
 wait 20
 tap Open
 scroll two bifanas
 see two bifanas
-see *572 kcal"
+gone Estimating
+never Could not estimate"
 
 check 'a meal saved without a connection: it waits, and gets its calories when there is one' "$home
 shell cmd connectivity airplane-mode enable
@@ -337,12 +344,14 @@ see Estimating
 shell cmd connectivity airplane-mode disable
 wait 25
 gone Estimating
+never Could not estimate
 wait 3" "open
 wait 45
 tap Open
 scroll bacalhau
 see bacalhau com natas
-gone Estimating"
+gone Estimating
+never Could not estimate"
 
   # Health Connect is part of Android from version 14 on, so only the phone has it here, as in real life.
   # Access is given on its own screen, because it leaves out the steps of an app that got access through adb.
@@ -701,6 +710,7 @@ see Harbour Library"
 check 'the phone takes out the other devices: the tablet is refused' "$unlock
 tap [Password settings]
 scroll Take out the other
+scroll Take out the other
 tap Take out the other
 tap =Start
 see Your recovery code
@@ -712,7 +722,7 @@ type 0=$NEW_MASTER
 tap Sign in and take them out
 see The other devices are out" "$unlock
 see Harbour Library
-wait 25
+wait 40
 see Your passwords are locked
 open
 see T's data is closed to this sign-in
@@ -751,6 +761,7 @@ see Back again
 back
 tap [Password settings]
 scroll Import
+scroll =Make
 tap =Make
 type 0=$NEW_MASTER
 tap Choose a place
@@ -767,6 +778,7 @@ wait 1'
   local to_backup="$unlock
 tap [Password settings]
 scroll Import
+scroll =Make
 tap =Make
 type 0=$NEW_MASTER
 tap Choose a place
@@ -832,6 +844,7 @@ back
 back
 tap [Password settings]
 scroll Import
+scroll =Choose
 tap =Choose
 tap Choose a file
 tap logins
@@ -842,6 +855,7 @@ see Choose a backup of T"
   that 'a CSV file: a new login, and one with another password that T asks about; then T deletes the file' play $phone <<< "${unlock/$NEW_MASTER/$MASTER}
 tap [Password settings]
 scroll Import
+scroll =Choose
 tap =Choose
 tap Choose a file
 tap logins

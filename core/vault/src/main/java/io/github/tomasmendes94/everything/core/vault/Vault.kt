@@ -9,6 +9,7 @@ import android.os.SystemClock
 import io.github.tomasmendes94.everything.core.data.Answer
 import io.github.tomasmendes94.everything.core.data.Change
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.data.Expected
 import io.github.tomasmendes94.everything.core.data.Fields
 import io.github.tomasmendes94.everything.core.data.SettingsAnswer
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +85,7 @@ data class Version internal constructor(internal val content: Content) {
 
 /** A login in the vault. More than one of [versions], newest first: it was changed on two devices apart, and the owner has to choose. */
 @ConsistentCopyVisibility
-data class Saved internal constructor(val id: String, val versions: List<Version>, internal val current: Set<String>) {
+data class Saved internal constructor(val id: String, val versions: List<Version>, /** Which versions these are: another set after every change. */ val current: Set<String>) {
     override fun toString() = "Saved"
 }
 
@@ -450,9 +451,12 @@ class Vault internal constructor(
         stayOpen()
         // Not while there may be other keys in the cloud: Firestore would send it by itself later, under a key that a lost phone has too.
         // [takeIn] sends it once it is sure.
-        if (agreed) cloud.change(made.map { it.toSave() } + newLast()) else session.done = null
+        if (agreed) send(made.map { it.toSave() }) else session.done = null
         return VaultResult.DONE
     }
+
+    /** [LAST] goes along with every part that arrives by itself, or [takeOutOthers] could miss a part. */
+    private fun send(changes: List<Change>) = changes.chunked(MOST_AT_ONCE - 1).forEach { cloud.change(it + newLast()) }
 
     /**
      * Fetches what other devices changed, so that an old password is not filled in. False when that did not work within the [timeout]: then
@@ -511,9 +515,9 @@ class Vault internal constructor(
         replaceKeys(session, keys.copy(recovery = wrap, change = keys.change + 1))
     }
 
-    /** False when the cloud has something else than [before]. The answer can get lost after the cloud did it: then what it has now tells. */
-    private suspend fun changeKeys(keys: KeyDocument, before: Fields?, changes: List<Change> = emptyList()): Boolean = try {
-        cloud.changeNow(keys.fields(), changes) { it == before }
+    /** False when the cloud has something else than [before] or [expected]. The answer can get lost after the cloud did it: then what it has now tells. */
+    private suspend fun changeKeys(keys: KeyDocument, before: Fields?, changes: List<Change> = emptyList(), expected: Expected? = null): Boolean = try {
+        cloud.changeNow(keys.fields(), changes, expected) { it == before }
     } catch (e: IOException) {
         var done = false
         quietly { done = cloud.keysNow() == keys.fields() }
@@ -546,7 +550,8 @@ class Vault internal constructor(
         if (signedIn == null || signedIn.ago > SIGN_IN_GOOD_FOR) return@change VaultResult.SIGN_IN_FIRST
         // What the others sent until now comes along.
         if (!upToDate()) return@change VaultResult.NO_CONNECTION
-        versionsAnswer?.let { takeInVersions(it, live = false) }
+        val answer = versionsAnswer ?: return@change VaultResult.NO_CONNECTION
+        takeInVersions(answer, live = false)
         if (current() !== session) return@change VaultResult.LOCKED
         val others = devicesAnswer?.documents?.keys.orEmpty() - own.device
 
@@ -555,7 +560,8 @@ class Vault internal constructor(
         val (moved, contents) = encryptAgain(session.contents, key, next)
         val before = keys.fields()
         val changes = moved.versions.values.map { it.sealed.toSave() } + others.map { Change(DEVICES, it, null) } + newLast()
-        if (!changeKeys(next, before, changes)) return@change VaultResult.CHANGED_MEANWHILE
+        // A login that another device saved since [answer] would stay behind under the old key.
+        if (!changeKeys(next, before, changes, Expected(VERSIONS, LAST, answer.documents[LAST]))) return@change VaultResult.CHANGED_MEANWHILE
         keep(moved)
         finger.delete()
         unproven = true
@@ -719,7 +725,8 @@ class Vault internal constructor(
         }
         val missing = merged.missing.filter { mayTryAgain(it.id) }.map { it.toSave() }
         val done = merged.done.filter { mayTryAgain("delete $it") }.map { Change(VERSIONS, it, null) }
-        cloud.change(done + missing + listOfNotNull(newLast().takeIf { missing.isNotEmpty() }))
+        cloud.change(done)
+        send(missing)
     }
 
     /**
@@ -732,7 +739,7 @@ class Vault internal constructor(
         // A new vault key may be there and not have been told yet. A lost phone has the old one.
         if (waiting.isEmpty() || cloud.keysNow() != own.keys?.fields()) return
         val send = waiting.filter { mayTryAgain(it.sealed.id) }
-        if (send.isNotEmpty()) cloud.change(send.map { it.sealed.toSave() } + newLast())
+        send(send.map { it.sealed.toSave() })
     }
 
     private fun mayTryAgain(id: String): Boolean {
@@ -865,6 +872,9 @@ class Vault internal constructor(
 
     companion object {
         const val SHORTEST_PASSWORD = 12
+
+        /** See `ModuleStore.change`. */
+        private const val MOST_AT_ONCE = 500
 
         /** For a new master password. */
         fun longEnough(password: String) = normal(password).let { it.codePointCount(0, it.length) } >= SHORTEST_PASSWORD

@@ -521,11 +521,11 @@ No desktop app. In Windows programs you copy and paste.
 - **Only on the right site or app.** The extension compares the exact address; on Android, T checks the browser or app that asks. Suggestions inside a
   page are a target for clickjacking [22], so the extension sends nothing without the approval. The QR page cannot check the site: you do.
 - **On Android, exactly:** T believes what a browser says about the site only for nine browsers, each known by its signing certificate. A login fits only the same
-  host, and never a part of the page that is from another site. An app fits by its certificate, or when the login's own site says that the app is its own.
+  host (with or without "www."), and never a part of the page that is from another site. An app fits by its certificate, or when the login's own site says that the app is its own.
   Anywhere else T offers nothing by itself: you choose a login, and T first shows both names and asks.
 - **The QR page, exactly:** the page makes a key pair and a random token that never go into the code; the code has the public key and the token's hash. T encrypts one
   login for that key (HPKE), after the fingerprint or the master password each time. A small service, `backend/share`, keeps it unreadable in memory for at most a minute
-  and gives it once, to whoever has the token. What remains: whoever can publish a changed page there could read later logins, and T cannot see whose code you scan.
+  and gives it once, to whoever has the token. T shows it a key that is good for nothing else, never the Google sign-in, so a hacked service reaches nothing of T. What remains: whoever can publish a changed page there could read later logins, and T cannot see whose code you scan.
 - **Passkeys, exactly:** T makes or uses one only for the site that the browser names (the same nine browsers) or that names the app as its own, after the fingerprint or the master
   password each time. It is in the vault before the site hears of it. A site that shares passkeys with another domain ("related origins") gets nothing yet.
 - **"Never send to a PC"** can be set per login, for the bank and the main Google account.

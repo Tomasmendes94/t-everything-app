@@ -70,7 +70,7 @@ phone_does() { that "$1" play $phone <<< "$2"; }
 a_vault() {
   # T on the tablet would put a vault of an earlier test back in the cloud.
   on $tablet shell am force-stop $APP > /dev/null 2>&1
-  prepare $phone; forget_cloud
+  prepare $phone; forget_cloud; share_key
   on $phone shell "setprop debug.t.screenshots $([ -n "${SHOTS:-}" ] && echo 1 || echo 0); logcat -G 16M; logcat -c; pm revoke $APP android.permission.CAMERA; rm -f /sdcard/pc-*
     settings put global stay_on_while_plugged_in 3; input keyevent WAKEUP; wm dismiss-keyguard; settings put system accelerometer_rotation 0; settings put system user_rotation 0" > /dev/null 2>&1
   on $phone emu automation play "$MACROS/Walk_to_image_room" > /dev/null

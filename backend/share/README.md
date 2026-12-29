@@ -9,7 +9,7 @@ project number (`feature/passwords/src/release`).
 | `page/` | The page: makes the code, asks for the login, opens it, shows it and wipes it |
 | `page/open.js` | The encryption of the page. The side of T is `core/vault`, `ToPc.kt` |
 | `server.mjs` | Keeps an encrypted login for at most 60 seconds, in memory, and gives it out once |
-| `auth.mjs` | Lets the owner's Google account leave a login, and nobody else |
+| `auth.mjs` | Lets T leave a login, by a key that is only for this service |
 | `files.mjs` | The files that a browser may get |
 | `vector.json` | A login encrypted by each side, that the tests of the other side open. The key in it is the public example of RFC 9180 |
 | `dev.mjs` | For debug builds of T, on this PC |
@@ -19,6 +19,8 @@ project number (`feature/passwords/src/release`).
 - The page makes a random token and a key pair, and both stay in the page. The QR code has only the hash of the token (the ID) and the public key. Who sees
   the code cannot take the login, because taking it needs the token, and could not open it, because that needs the private key.
 - T encrypts the login for that key (HPKE: P-256, HKDF-SHA256, AES-256-GCM), tied to the ID and always the same length. The service cannot read it.
+- T proves who it is with a key that this service alone accepts. The Google sign-in never comes here, so whoever takes the service over cannot use it to reach
+  T's data. The key is in Secret Manager (`t-share-key`) and in the document `modules/passwords/services/share`, which only the owner can read.
 - The service writes no log of its requests, and `deploy.sh` tells Cloud Run not to either.
 
 What it cannot do:

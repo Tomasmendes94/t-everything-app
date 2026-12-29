@@ -2,6 +2,7 @@ package io.github.tomasmendes94.everything.core.vault
 
 import io.github.tomasmendes94.everything.core.data.Answer
 import io.github.tomasmendes94.everything.core.data.Change
+import io.github.tomasmendes94.everything.core.data.Expected
 import io.github.tomasmendes94.everything.core.data.Fields
 import io.github.tomasmendes94.everything.core.data.SettingsAnswer
 import io.github.tomasmendes94.everything.core.data.SignedIn
@@ -76,6 +77,9 @@ internal class FakeServer {
 
         var whileSigningIn: suspend () -> Unit = {}
 
+        /** What another device does just before the server gets the next [changeNow]. */
+        var justBefore: suspend () -> Unit = {}
+
         /** The connection breaks at the next [changeNow]: before the server did it, or after. See [Cut]. */
         var cut: Cut? = null
 
@@ -139,10 +143,12 @@ internal class FakeServer {
             return if (id == LAST) last else collections[collection]?.get(id)
         }
 
-        override suspend fun changeNow(keys: Fields, changes: List<Change>, onlyIf: (Fields?) -> Boolean): Boolean {
+        override suspend fun changeNow(keys: Fields, changes: List<Change>, expected: Expected?, onlyIf: (Fields?) -> Boolean): Boolean {
             needServer()
+            justBefore().also { justBefore = {} }
             if (cut == Cut.BEFORE) throw IOException("cut").also { cut = null }
             if (!onlyIf(this@FakeServer.keys)) return false
+            if (expected != null && documentNow(expected.collection, expected.id) != expected.fields) return false
             this@FakeServer.keys = keys
             changes.forEach(::store)
             if (cut == Cut.AFTER || cut == Cut.ANSWER) {

@@ -67,6 +67,9 @@ class SettingsAnswer(/** Null when there is no such document. */ val fields: Fie
 /** One document to [ModuleStore.save], or to delete when [fields] is null. */
 class Change(val collection: String, val id: String, val fields: Map<List<String>, Any?>?)
 
+/** What a document has to be on the server for [ModuleStore.changeNow]. */
+class Expected(val collection: String, val id: String, val fields: Fields?)
+
 class ModuleStore internal constructor(
     private val db: FirebaseFirestore,
     private val account: Account,
@@ -126,16 +129,17 @@ class ModuleStore internal constructor(
     private suspend fun now(document: DocumentReference): Fields? = orIOException(10.seconds) { db.runTransaction { it.get(document).data }.await() }
 
     /**
-     * Replaces all [settings] and makes the [changes], all or nothing, if [onlyIf] agrees with the settings that the server has.
+     * Replaces all [settings] and makes the [changes], all or nothing, if [onlyIf] agrees with the settings that the server has, and [expected] is there.
      * Returns false if it does not. Throws [IOException] without a connection: nothing is sent later. After a lost connection it can have happened anyway.
      */
-    suspend fun changeNow(settings: Fields, changes: List<Change> = emptyList(), onlyIf: (Fields?) -> Boolean): Boolean = orIOException {
+    suspend fun changeNow(settings: Fields, changes: List<Change> = emptyList(), expected: Expected? = null, onlyIf: (Fields?) -> Boolean): Boolean = orIOException {
         db.runTransaction { transaction ->
             val now = transaction.get(root).data
             when {
                 // Firestore tries again by itself when it did not hear the answer to the first time.
                 now == settings -> true
                 !onlyIf(now) -> false
+                expected != null && transaction.get(root.collection(expected.collection).document(expected.id)).data != expected.fields -> false
                 else -> {
                     transaction.set(root, settings)
                     changes.forEach { change ->

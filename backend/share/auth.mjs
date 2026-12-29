@@ -1,25 +1,13 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
-const KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const hash = (text) => createHash('sha256').update(text).digest();
 
 /**
- * Lets in one Google account: the same check as firebase/firestore.rules. Without it, anyone who finds the
- * address could leave something for a page that waits. A copy of backend/ai/auth.mjs: each service is published by itself.
+ * Lets in T, by a key that is good for this service only. T reads it from the owner's part of the database, where deploy.sh puts it. Without it, anyone who
+ * finds the address could leave something for a page that waits. Not the Google sign-in: whoever took this service over could open T's data with that.
  */
-export function ownerCheck({ project, owner, keys = createRemoteJWKSet(new URL(KEYS)) }) {
-  if (!project || !owner) throw new Error('T_PROJECT and T_OWNER_EMAIL have to be set');
-  return async (token) => {
-    try {
-      const { payload } = await jwtVerify(token, keys, {
-        algorithms: ['RS256'],
-        audience: project,
-        issuer: `https://securetoken.google.com/${project}`,
-        requiredClaims: ['exp', 'sub'],
-      });
-      return payload.email === owner && payload.email_verified === true && payload.firebase?.sign_in_provider === 'google.com';
-    } catch (e) {
-      if (e.code?.startsWith('ERR_J')) return false; // a bad token; anything else, such as no network, is our problem
-      throw e;
-    }
-  };
+export function keyCheck(key) {
+  if (!/^[0-9a-f]{64}$/.test(key ?? '')) throw new Error('T_SHARE_KEY has to be 64 hexadecimal digits');
+  const good = hash(key);
+  return (given) => timingSafeEqual(hash(given), good);
 }

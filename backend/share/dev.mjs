@@ -1,9 +1,6 @@
-// For debug builds of T on emulators: `npm run dev`. Listens on this PC only, and accepts the unsigned tokens of the Firebase Auth emulator.
-import { decodeJwt } from 'jose';
+// For debug builds of T on emulators: `npm run dev`. Listens on this PC only. The key is the one that scripts/sync-test.sh puts in the Firestore emulator.
+import { keyCheck } from './auth.mjs';
 import { pageFiles } from './files.mjs';
 import { shareServer } from './server.mjs';
 
-shareServer({
-  isOwner: async (jwt) => decodeJwt(jwt).email === 'owner@example.com',
-  files: pageFiles(),
-}).listen(8789, '127.0.0.1', () => console.log('http://localhost:8789'));
+shareServer({ mayGive: keyCheck('0'.repeat(64)), files: pageFiles() }).listen(8789, '127.0.0.1', () => console.log('http://localhost:8789'));

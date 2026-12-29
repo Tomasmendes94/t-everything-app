@@ -92,9 +92,10 @@ internal fun ChooseScreen(vault: Vault, autofill: Autofill, target: Target, onFi
     var query by kept("query") { mutableStateOf("") }
     var question by kept<MutableState<Question?>>("question") { mutableStateOf(null) }
     var news by kept("news") { mutableStateOf(true) }
-    var fits by kept("fits") { mutableStateOf(emptySet<String>()) }
+    // By version: after a change on the other device, a login first has to fit again.
+    var fits by kept("fits") { mutableStateOf(emptySet<Set<String>>()) }
     LaunchedEffect(Unit) { news = autofill.sync(WHEN_UNLOCKED) }
-    LaunchedEffect(logins) { fits = autofill.matches(asker, WHEN_OPEN).map { it.id }.toSet() }
+    LaunchedEffect(logins) { fits = autofill.matches(asker, WHEN_OPEN).map { it.current }.toSet() }
 
     // While it is being remembered, there is no way back.
     var busy by kept("busy") { mutableStateOf(false) }
@@ -113,7 +114,7 @@ internal fun ChooseScreen(vault: Vault, autofill: Autofill, target: Target, onFi
             nothing = "“${login.name}” has no ${listOfNotNull("username".takeIf { target.username != null }, "password".takeIf { target.password != null }).joinToString(" or ")}, so there is nothing to fill in here."
             return
         }
-        val mine = saved.id in fits && (saved.versions.size == 1 || asker.fit(login) == Fit.YES)
+        val mine = saved.current in fits && (saved.versions.size == 1 || asker.fit(login) == Fit.YES)
         // On this device itself nothing is offered, but its own logins need no question.
         val local = asker is SiteAsker && asker.local && asker.fit(login) != Fit.NO
         if (mine || local) fill(login) else question = Question(saved, login)
@@ -133,7 +134,7 @@ internal fun ChooseScreen(vault: Vault, autofill: Autofill, target: Target, onFi
     ) {
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             val found = remember(logins, query) { logins.search(query) }
-            val (mine, others) = found.partition { it.id in fits }
+            val (mine, others) = found.partition { it.current in fits }
             val (maybe, rest) = others.partition { saved -> saved.versions.any { version -> version.login?.let(asker::fit).let { it != null && it != Fit.NO } } }
             val tap = { saved: Saved -> saved.versions.singleOrNull()?.login?.let { chosen(saved, it) } ?: run { question = Question(saved, null) } }
             LazyColumn(Modifier.widthIn(max = FORM_WIDTH).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

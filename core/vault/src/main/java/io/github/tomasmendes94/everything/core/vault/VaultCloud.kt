@@ -3,6 +3,7 @@ package io.github.tomasmendes94.everything.core.vault
 import io.github.tomasmendes94.everything.core.data.Answer
 import io.github.tomasmendes94.everything.core.data.Change
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.data.Expected
 import io.github.tomasmendes94.everything.core.data.Fields
 import io.github.tomasmendes94.everything.core.data.SettingsAnswer
 import io.github.tomasmendes94.everything.core.data.SignedIn
@@ -15,7 +16,7 @@ internal interface VaultCloud {
     fun answers(collection: String): Flow<Answer?>
     suspend fun keysNow(): Fields?
     suspend fun documentNow(collection: String, id: String): Fields?
-    suspend fun changeNow(keys: Fields, changes: List<Change> = emptyList(), onlyIf: (Fields?) -> Boolean): Boolean
+    suspend fun changeNow(keys: Fields, changes: List<Change> = emptyList(), expected: Expected? = null, onlyIf: (Fields?) -> Boolean): Boolean
     fun change(changes: List<Change>)
     suspend fun signedIn(): SignedIn?
 }
@@ -27,7 +28,7 @@ internal class FirestoreVaultCloud(private val cloud: Cloud) : VaultCloud {
     override fun answers(collection: String) = store.answers(collection)
     override suspend fun keysNow() = store.settingsNow()
     override suspend fun documentNow(collection: String, id: String) = store.documentNow(collection, id)
-    override suspend fun changeNow(keys: Fields, changes: List<Change>, onlyIf: (Fields?) -> Boolean) = store.changeNow(keys, changes, onlyIf)
+    override suspend fun changeNow(keys: Fields, changes: List<Change>, expected: Expected?, onlyIf: (Fields?) -> Boolean) = store.changeNow(keys, changes, expected, onlyIf)
     override fun change(changes: List<Change>) = store.change(changes)
     override suspend fun signedIn() = cloud.account.signedIn()
 }

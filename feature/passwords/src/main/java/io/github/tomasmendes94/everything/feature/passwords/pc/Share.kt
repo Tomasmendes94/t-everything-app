@@ -18,18 +18,22 @@ internal enum class Given(/** Null when it went well. */ val problem: String?, /
     NO_CONNECTION("T has no connection, so nothing was sent. Try again when there is one."),
     NO_ANSWER("T got no answer, so it does not know whether the PC got the login. Look at the PC. If it is not there, try again."),
     SIGNED_OUT("Only your Google account can send something, and T is signed out here. Sign in to T first."),
-    REFUSED("The service in between does not accept this Google account, so nothing was sent."),
+    REFUSED("The service in between does not accept T’s key, so nothing was sent."),
     FAILED("The service in between does not work right now, so nothing was sent. Try again later."),
 }
 
 /** The service between T and the page on the PC (backend/share). What it gets is encrypted for the page. */
 internal class Share(private val cloud: Cloud) {
+    private val store = cloud.module("passwords")
+
     /** Of the page, as you type it on the PC. */
     val page: String get() = address(cloud).removePrefix("https://")
 
     suspend fun give(code: PcCode, sealed: ForPc.Sealed): Given = withContext(Dispatchers.IO) {
-        val token = try {
-            cloud.account.idToken() ?: return@withContext Given.SIGNED_OUT
+        if (cloud.account.email.value == null) return@withContext Given.SIGNED_OUT
+        // A key for this service only. The sign-in would also open T's data to whoever takes the service over.
+        val key = try {
+            store.documentNow("services", "share")?.get("key") as? String ?: return@withContext Given.FAILED
         } catch (_: IOException) {
             return@withContext Given.NO_CONNECTION
         }
@@ -42,7 +46,7 @@ internal class Share(private val cloud: Cloud) {
             connection.doOutput = true
             // Also keeps Android from quietly sending it twice.
             connection.setFixedLengthStreamingMode(body.size)
-            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Authorization", "Bearer $key")
             connection.setRequestProperty("Content-Type", "application/json")
             try {
                 connection.connect()

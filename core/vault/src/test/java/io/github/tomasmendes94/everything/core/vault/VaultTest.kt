@@ -618,6 +618,20 @@ class VaultTest {
     }
 
     @Test
+    fun aLoginThatIsSavedWhileTheOthersAreTakenOutIsNotLeftBehind() = runTest {
+        val phone = newVault()
+        phone.add("one")
+        val tablet = second()
+        phone.link.signIn()
+        phone.link.justBefore = { tablet.add("two") }
+        assertEquals(CHANGED_MEANWHILE, phone.vault.takeOutOthers(PASSWORD, RecoveryCode.random()))
+        assertEquals(DONE, phone.vault.takeOutOthers(PASSWORD, RecoveryCode.random()))
+        runCurrent()
+        assertEquals(setOf(2L), server.versions.values.map { it["keyId"] }.toSet())
+        assertEquals(one("one") + one("two"), phone.passwords)
+    }
+
+    @Test
     fun theNewestAnswerCountsWhileSomethingElseIsGoingOn() = runTest {
         val phone = newVault()
         phone.add("one")
