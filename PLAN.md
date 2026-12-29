@@ -536,8 +536,8 @@ No desktop app. In Windows programs you copy and paste.
 - **"Never send to a PC"** can be set per login, for the bank and the main Google account.
 - **Agents never reach the vault.** They can already get login codes (section 11), and both together would be a whole login.
 - **Updates need a second signature.** Today, whoever takes over the GitHub account could send T an update that reads the vault. T will only install
-  an update that is also signed with a key kept off GitHub: on the PC, with a passphrase, and a copy on a USB stick next to the recovery sheet. That is one extra
-  step for the owner per release.
+  an update that is also signed with a key kept off GitHub: on the PC, with a passphrase, and a copy on a USB stick next to the recovery sheet. The owner decided on
+  2026-12-29 that agents sign releases with the passphrase from a variable on the PC. So it protects against a taken-over GitHub account, not against a taken-over PC.
 
 ### How it syncs
 

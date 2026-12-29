@@ -19,5 +19,6 @@ The security tests (`npm test` in `firebase/`) and the Firebase emulators need J
 `scripts/sync-test.sh`; for the watch, `scripts/watch-test.sh`. After changing `firebase/firestore.rules`, publish it with `firebase/deploy.mjs`.
 
 To release, push a tag: `git tag v0.3 && git push origin v0.3`. The tag is the version; no file holds it. GitHub then makes a draft, which no device sees.
-The owner signs and publishes it in PowerShell: `node scripts/sign-release.mjs sign 0.3 --key <the key file>`. Only the owner has the passphrase. Before that,
-run it with `--dry-run` instead of `--key`: it builds the tag here and checks that the draft is the same.
+Then sign and publish it: `node scripts/sign-release.mjs sign 0.3 --key <the key file>`. It builds the tag here, which takes about 10 minutes, and
+checks that the draft is the same. The owner put the passphrase in the user environment variable `SIGN_PASS`, so that agents can do this when a
+release was asked for. Never print it. `--dry-run` instead of `--key` only checks.

@@ -4,6 +4,7 @@
 //   node scripts/sign-release.mjs sign <version> --key <file>        per release: checks the draft, asks the passphrase, signs, publishes
 //        [--google-services <file>]   default app/src/release/google-services.json; only read
 //        [--dry-run]                  only the checks; needs no key
+//        With the passphrase in the environment variable SIGN_PASS it does not ask, so an agent can run it too.
 //
 // GitHub holds T's signing key, so the draft it made is not trusted: this builds the tag again here and signs only
 // what is byte for byte the same. Otherwise a taken-over account could swap an APK just before you sign.
@@ -271,7 +272,10 @@ export function gradleBuild(googleServices, root = ROOT) {
     execFileSync(
       javaBinary(),
       ['-classpath', 'gradle/wrapper/gradle-wrapper.jar', 'org.gradle.wrapper.GradleWrapperMain', 'assembleRelease',
-        '--no-daemon', '--no-build-cache', '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8', `-Pt.version=${version}`],
+        '--no-daemon', '--no-build-cache',
+        // A list of its own: "gradlew --stop" in another window stops every build in the shared one.
+        `-Dorg.gradle.daemon.registry.base=${join(work, 'daemon')}`,
+        '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8', `-Pt.version=${version}`],
       { cwd: source, env, stdio: 'inherit' },
     )
     return APKS.map((apk) => join(source, apk.built))
@@ -311,7 +315,8 @@ function ask(prompt) {
 }
 
 /** Again after a typing mistake: the build before it took ten minutes. */
-async function openKey(file) {
+async function openKey(file, given) {
+  if (given) return loadKey(file, given)
   for (;;) {
     const passphrase = await ask('Passphrase of the key (Ctrl+C to stop): ')
     try {
@@ -328,6 +333,9 @@ node scripts/sign-release.mjs sign <version> --key <file> [--google-services <fi
 node scripts/sign-release.mjs sign <version> --dry-run [--google-services <file>]`
 
 async function main(args) {
+  // Out of the environment at once: the build and the other programs started here must not get it.
+  const given = process.env.SIGN_PASS
+  delete process.env.SIGN_PASS
   const [command, target, ...rest] = args
   if (command === 'new-key' && target && !rest.length) {
     const passphrase = await ask('Passphrase for the new key: ')
@@ -345,12 +353,12 @@ async function main(args) {
   }
   if (command !== 'sign' || !target || !(options.key || options.dryRun)) stop(USAGE)
   if (options.key && !existsSync(options.key)) stop(`${options.key} is not there`)
-  if (!options.dryRun) needConsole()
+  if (!options.dryRun && !given) needConsole()
   const version = target.replace(/^v/, '')
   const googleServices = resolve(options['google-services'])
   if (!existsSync(googleServices)) stop(`${googleServices} is not there. Name your copy with --google-services <file>.`)
   await signRelease({
-    version, key: () => openKey(options.key), dryRun: options.dryRun, remote: `https://github.com/${REPO}.git`,
+    version, key: () => openKey(options.key, given), dryRun: options.dryRun, remote: `https://github.com/${REPO}.git`,
     github, certificates, build: gradleBuild(googleServices),
   })
 }
