@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${T_PROJECT:?}" "${T_OWNER_EMAIL:?}"
-gcloud() { "${GCLOUD:-gcloud}" --project "$T_PROJECT" --account "$T_OWNER_EMAIL" --quiet "$@"; }
+gcloud() { command "${GCLOUD:-gcloud}" --project "$T_PROJECT" --account "$T_OWNER_EMAIL" --quiet "$@"; }
 identity=t-share-function@$T_PROJECT.iam.gserviceaccount.com
 
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com iam.googleapis.com logging.googleapis.com
