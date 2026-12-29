@@ -20,7 +20,7 @@ Run as `t-agent` in `europe-southwest1` (Madrid), only while somebody calls it.
 | `dev.mjs` | For debug builds of T on emulators, with the Firestore emulator |
 
 - `npm test` runs the tests; `scripts/sync-test.sh alerts` and `codes` try everything on emulators.
-- `POST /ask_login`, with the code key, is for `.claude/skills/logins`: it passes a signed question on to the phone (`logins.mjs`). It is no tool of the MCP server, and the login does not come here.
+- `POST /ask_login`, with the code key, is for `.claude/skills/logins`: it passes a signed question, for a login or for a secret such as an API key, on to the phone (`logins.mjs`). It is no tool of the MCP server, and the login does not come here.
 - The keys are separate so that a key left in a script cannot give away your bank data or your login codes. The service itself can reach the whole database.
 
 ## Publish it

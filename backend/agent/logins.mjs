@@ -5,16 +5,21 @@ import { problem } from './alerts.mjs';
 export const LOGIN_DEVICES = 'modules/logins/devices';
 
 const SECONDS = 240;
+const line = (longest) => z.string().min(1).max(longest).regex(/^[^\p{Cc}]*$/u, 'one line of text');
 
 /** From .claude/skills/logins/logins.mjs. Nothing here may change a text: it is signed. T checks the signature, so this service cannot ask for a login by itself, and cannot change what is asked. */
-export const loginQuestion = z.object({
-  site: z.url({ protocol: /^https?$/ }).max(300),
-  source: z.string().min(1).max(40).regex(/^[^\p{Cc}]*$/u, 'one line of text'),
+const asked = z.object({
+  source: line(40),
   at: z.int().min(0),
   /** What a QR code of backend/share says: who can open the answer. */
   code: z.string().regex(/^T1\.[\w-]{43}\.[\w-]{87}$/),
   signature: z.string().regex(/^[\w-]{80,110}$/),
 });
+export const loginQuestion = z.union([
+  asked.extend({ site: z.url({ protocol: /^https?$/ }).max(300) }),
+  /** A key for an API, for example: its name, and what it is for. It ends up in a file on the PC. */
+  asked.extend({ secret: line(80), use: line(160) }),
+]);
 
 /** Only passes the question on. The answer goes, encrypted, through backend/share: nothing from the vault comes here. */
 export function loginAsker({ database, push, log }) {

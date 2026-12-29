@@ -100,7 +100,7 @@ private fun Asked(vault: Vault, autofill: Autofill, share: Share, question: Ques
             val made = seal(saved, login.name, question.code)
             if (made is ForPc.Sealed) {
                 password = ""
-                give(made, "Sent. The program types it into ${question.site}.")
+                give(made, if (question.asker == null) "Sent. The program saves it in a file on the PC." else "Sent. The program types it into ${question.wanted}.")
             } else {
                 problem = made.notMade()
                 busy = false
@@ -132,8 +132,10 @@ private fun Asked(vault: Vault, autofill: Autofill, share: Share, question: Ques
     }
 }
 
-/** With two versions: when one of them is for this site. */
-internal fun Saved.fit(question: Question): Fit = versions.mapNotNull { it.login }.minOfOrNull { question.asker.fit(it) } ?: Fit.NO
+/** With two versions: when one of them is for this site, or has this name. */
+internal fun Saved.fit(question: Question): Fit = versions.mapNotNull { it.login }.minOfOrNull { login ->
+    question.asker?.fit(login) ?: if (login.name.trim().equals(question.wanted.trim(), ignoreCase = true)) Fit.YES else Fit.NO
+} ?: Fit.NO
 
 /** In the settings of the passwords. */
 @Composable
