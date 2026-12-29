@@ -72,7 +72,8 @@ async function assertNoPasswords(db) {
 async function assertPasswords(db) {
   await assertSucceeds(getDoc(doc(db, keys)));
   await assertSucceeds(getDocs(collection(db, `${keys}/versions`)));
-  await assertSucceeds(setDoc(doc(db, `${keys}/versions/v2`), { data: 'y' }));
+  await assertSucceeds(setDoc(doc(db, `${keys}/versions/last`), { change: 'y' }));
+  await assertSucceeds(setDoc(doc(db, `${keys}/devices/d1`), { data: 'y' }));
   await assertSucceeds(deleteDoc(doc(db, `${keys}/versions/v2`)));
 }
 
@@ -92,6 +93,21 @@ test('a sign-in from before the others were taken out gets nothing, and cannot u
   // Not in one step with something else either.
   const old = owner(1000);
   await assertFails(runTransaction(old, async (t) => { t.set(doc(old, keys), { signInsAfter: 0 }).set(doc(old, version), { data: 'z' }); }));
+});
+
+test('a login has to be under the key that the cloud has after the same write', async () => {
+  const db = owner(1000);
+  const v2 = doc(db, `${keys}/versions/v2`);
+  await withKeys(null);
+  await assertFails(setDoc(v2, { keyId: 1 }));
+  await withKeys({ keyId: 2 });
+  await assertSucceeds(setDoc(v2, { keyId: 2 }));
+  await assertFails(setDoc(v2, { keyId: 1 }));
+  await assertFails(setDoc(v2, { data: 'none' }));
+  // "Take out the other devices" replaces all of it at once.
+  await assertSucceeds(runTransaction(db, async (t) => { t.set(doc(db, keys), { keyId: 3 }).set(v2, { keyId: 3 }).set(doc(db, `${keys}/versions/last`), { change: 'z' }); }));
+  await assertFails(runTransaction(db, async (t) => { t.set(doc(db, `${keys}/versions/last`), { change: 'late' }).set(v2, { keyId: 2 }); }));
+  await assertSucceeds(deleteDoc(v2));
 });
 
 test('nobody else gets to the passwords', async () => {

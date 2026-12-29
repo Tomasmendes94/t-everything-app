@@ -73,10 +73,9 @@ const pc = {
     const suite = new CipherSuite({ kem: new DhkemP256HkdfSha256(), kdf: new HkdfSha256(), aead: new Aes256Gcm() });
     const recipientPublicKey = await suite.kem.deserializePublicKey(new Uint8Array(Buffer.from(key, 'base64url')));
     const { enc, ct } = await suite.seal({ recipientPublicKey, info: infoFor(id) }, new TextEncoder().encode(JSON.stringify(login).padEnd(2048)));
-    const part = (json) => Buffer.from(JSON.stringify(json)).toString('base64url');
     const answer = await fetch(`${SITE}/give`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${part({ alg: 'none' })}.${part({ email: 'owner@example.com' })}.` },
+      headers: { authorization: `Bearer ${'0'.repeat(64)}` }, // the key of dev.mjs
       body: JSON.stringify({ id, sealed: Buffer.concat([Buffer.from(enc), Buffer.from(ct)]).toString('base64url') }),
     });
     return answer.status;

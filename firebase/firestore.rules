@@ -22,8 +22,19 @@ service cloud.firestore {
       let keys = /databases/$(database)/documents/modules/passwords;
       return !exists(keys) || request.auth.token.auth_time >= get(keys).data.get('signInsAfter', 0);
     }
+    // A login under a key that was replaced comes too late: no new device could open it. T encrypts it again. getAfter() sees the key document as it is
+    // after the same write, which can replace both. The document "last" only says that something changed.
+    function isUnderTheKey() {
+      return request.resource.data.keyId == getAfter(/databases/$(database)/documents/modules/passwords).data.keyId;
+    }
     match /modules/passwords/{document=**} {
-      allow read, write: if isOwner() && isInTime();
+      allow read, delete: if isOwner() && isInTime();
+    }
+    match /modules/passwords {
+      allow create, update: if isOwner() && isInTime();
+    }
+    match /modules/passwords/{collection}/{id} {
+      allow create, update: if isOwner() && isInTime() && (collection != 'versions' || id == 'last' || isUnderTheKey());
     }
   }
 }

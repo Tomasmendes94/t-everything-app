@@ -107,8 +107,19 @@ internal fun ChooseScreen(vault: Vault, autofill: Autofill, target: Target, onFi
         onFill(target.valuesOf(login))
     }
 
+    /** A list or a question can still show a login as it was before a change came in. */
+    fun isStill(saved: Saved): Boolean {
+        val same = vault.logins.value.any { it.id == saved.id && it.current == saved.current }
+        if (!same) {
+            question = null
+            nothing = "This login was changed on another device just now. Choose it again."
+        }
+        return same
+    }
+
     fun chosen(saved: Saved, login: Login) {
         nothing = null
+        if (!isStill(saved)) return
         if (target.valuesOf(login).isEmpty()) {
             question = null
             nothing = "“${login.name}” has no ${listOfNotNull("username".takeIf { target.username != null }, "password".takeIf { target.password != null }).joinToString(" or ")}, so there is nothing to fill in here."
@@ -151,6 +162,7 @@ internal fun ChooseScreen(vault: Vault, autofill: Autofill, target: Target, onFi
     val login = asked.login
     if (login == null) WhichVersion(asked.saved, onDismiss = { question = null }) { chosen(asked.saved, it) }
     else Sure(asker, login, canRemember = asker.known && asked.saved.versions.size == 1, busy, onDismiss = { question = null }) { remember ->
+        if (!isStill(asked.saved)) return@Sure
         busy = true
         scope.launch {
             // Also when it could not be kept: you want to log in now, and T asks again the next time.

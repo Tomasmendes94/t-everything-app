@@ -24,7 +24,10 @@ gcloud logging sinks describe _Default --format 'value(exclusions[].name)' | gre
 gcloud services enable secretmanager.googleapis.com
 gcloud secrets describe t-share-key > /dev/null 2>&1 || openssl rand -hex 32 | tr -d '\r\n' | gcloud secrets create t-share-key --data-file -
 gcloud secrets add-iam-policy-binding t-share-key --member "serviceAccount:$identity" --role roles/secretmanager.secretAccessor > /dev/null
-KEY=$(gcloud secrets versions access latest --secret t-share-key) TOKEN=$(gcloud auth print-access-token) node --input-type=module -e '
+KEY=$(gcloud secrets versions access latest --secret t-share-key)
+TOKEN=$(gcloud auth print-access-token)
+[[ $KEY =~ ^[0-9a-f]{64}$ ]]
+KEY=$KEY TOKEN=$TOKEN node --input-type=module -e '
   const { KEY, TOKEN, T_PROJECT } = process.env;
   const answer = await fetch(`https://firestore.googleapis.com/v1/projects/${T_PROJECT}/databases/(default)/documents/modules/passwords/services/share`, {
     method: "PATCH",
