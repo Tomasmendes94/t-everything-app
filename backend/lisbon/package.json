@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "hunt": "node run.mjs",
+    "test": "node --test"
+  }
+}
