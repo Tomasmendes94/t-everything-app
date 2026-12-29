@@ -495,7 +495,7 @@ Play services only connects two apps when ID and key are the same [16].
   every update goes over adb. Google says that its check of developers is only for phones and tablets, and not for adb [18].
 - **Testing.** Two emulators cannot be paired here, so `scripts/watch-test.sh` tests each side by itself on a watch emulator.
 
-## 13. Passwords (being built since 2026-12-27, not released)
+## 13. Passwords (built on 2026-12-27 and 28, in 0.21)
 
 T as the password manager on the phone, the tablet and a personal PC. The vault lives in T; a PC asks the phone for one login at a time.
 
