@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hunt } from './agent.mjs';
+import { hunt, pick } from './agent.mjs';
 import { checker } from './check.mjs';
 import { addDays, quoteSays, readMoment } from './dates.mjs';
 import { collect, euros, fromStructured, priceOf, sameEvent } from './sources.mjs';
@@ -22,6 +22,7 @@ test('a quote only confirms the day that it says', () => {
   assert.ok(quoteSays('2027-01-09', 'January 9, 2027'));
   assert.ok(quoteSays('2027-01-09', '09/01/2027 21h30'));
   assert.ok(quoteSays('2027-01-14', 'THU, JAN 14'));
+  assert.ok(quoteSays('2026-09-03', 'Início de venda 03-09-2026 12:44'));
   assert.ok(!quoteSays('2027-01-21', 'every Saturday until 21:00'));
 });
 
@@ -82,14 +83,25 @@ test('collecting: a source that fails is reported, and what is far away or over 
   const pages = web({ fetch: async (url) => (url === 'https://www.bol.pt/'
     ? html(['near 2027-01-09 Lisboa', 'far 2027-01-09 Porto', 'over 2027-01-01 Lisboa', 'between 2027-01-20 Lisboa', 'ahead 2027-03-01 Lisboa']
       .map((one) => ld(event(...one.split(' ')))).join('')) : new Response('', { status: 500 })) });
-  const { events, report } = await collect({ web: pages, from: '2027-01-05', to: '2027-01-11', areas: ['lisbo'] });
-  assert.deepEqual(events.map(({ title, when }) => [title, when]), [['near', 'period'], ['ahead', 'ahead']]);
+  const { events, report } = await collect({ web: pages, today: '2027-01-04', known: ['https://www.bol.pt/ahead'], from: '2027-01-05', to: '2027-01-11', areas: ['lisbo'] });
+  assert.deepEqual(events.map(({ title, when }) => [title, when]), [['near', 'period'], ['between', 'new'], ['ahead', 'ahead']]);
   assert.match(report['Agenda LX'].error, /500/);
 });
 
-const about = { today: '2026-12-29', from: '2027-01-05', to: '2027-01-11', area: 'Lisbon', taste: 'markets', ahead: false };
-const answer = { own_page: true, title: 'Vinyl market', dates: [], in_area: true, sold_out: false, routine: false, score: 8, verdict: 'v', summary: 's', kind: 'market' };
+const about = { today: '2026-12-29', from: '2027-01-05', to: '2027-01-11', area: 'Lisbon', taste: 'markets' };
+const answer = { own_page: true, title: 'Vinyl market', dates: [], in_area: true, sold_out: false, big: false, book_now: false, routine: false, score: 8, verdict: 'v', summary: 's', kind: 'market' };
 const check = (body, said) => checker({ ...about, web: web({ fetch: async () => html(body) }), ask: async () => ({ ...answer, ...said }) });
+
+test('a hall is watched for ticket sales that open about now, and for what is new', async () => {
+  const pages = web({ fetch: async (url) => {
+    if (url === 'https://hall.pt/') return html(['old', 'soon', 'new', 'known'].map((name) => `<a href="/show/${name}">Show ${name}</a>`).join(''));
+    const day = { old: '03-09-2026', soon: '08-01-2027' }[url.split('/').pop()];
+    return url.startsWith('https://hall.pt/') ? html(day ? `Início de venda ${day} 10:00` : 'no sale date') : new Response('', { status: 500 });
+  } });
+  const watchLists = [{ name: 'Hall', address: 'https://hall.pt/', pattern: '/show/', saleDate: 'venda (\\d\\d)-(\\d\\d)-(\\d{4})' }];
+  const { events } = await collect({ web: pages, today: '2027-01-04', known: ['https://hall.pt/show/known'], from: '2027-01-04', to: '2027-01-10', areas: ['lisbo'], watchLists });
+  assert.deepEqual(events.map(({ title, when, saleStart }) => [title, when, saleStart]), [['Show soon', 'new', '2027-01-08'], ['Show new', 'new', null]]);
+});
 
 test('the check: no date on the page is out, whatever the model says', async () => {
   const invented = await check('<h1>Vinyl market</h1> every Sunday', { dates: [{ day: '2027-01-10', quote: 'Sunday 10 January 2027' }] })({ url: 'https://a.pt/1' });
@@ -102,6 +114,28 @@ test('the check: no date on the page is out, whatever the model says', async () 
   assert.deepEqual(later.event.days, ['2027-01-10']);
   const list = await check('Sunday 10 January 2027', { own_page: false })({ url: 'https://a.pt/1' });
   assert.match(list.refused, /not the page of one event/);
+});
+
+test('a big show is a tip when its sale opens, not later and not in its own week', async () => {
+  const page = (day, more = '') => ld({ '@type': 'Event', name: 'Big show', startDate: day, url: 'https://a.pt/1' }) + more;
+  const url = 'https://a.pt/1';
+  const on = (day) => ({ url, candidate: { title: 'Big show', start: '2027-05-01', end: '2027-05-01', saleStart: day, when: 'ahead' } });
+  assert.match((await check(page('2027-01-08'), { big: true })({ url })).refused, /too late/);
+  assert.match((await check(page('2027-05-01'), { big: true })(on('2026-10-01'))).refused, /2026-10-01/);
+  assert.equal((await check(page('2027-05-01'), { big: true })(on('2027-01-02'))).event.saleDay, '2027-01-02');
+  const quoted = { day: '2027-01-04', quote: 'à venda a 4 de janeiro de 2027' };
+  assert.equal((await check(page('2027-05-01', 'Bilhetes à venda a 4 de janeiro de 2027'), { big: true, sale_opens: quoted })({ url })).event.saleDay, '2027-01-04');
+  assert.match((await check(page('2027-05-01'), { big: true, sale_opens: quoted })({ url })).refused, /did not open/);
+  assert.match((await check(page('2027-02-01'), {})({ url })).refused, /no hurry/);
+  assert.ok((await check(page('2027-02-01'), { book_now: true })({ url })).event);
+});
+
+test('the pick keeps to its number and is not all of one kind', () => {
+  const events = [...Array(6)].map(() => ({ kind: 'music', score: 8 })).concat({ kind: 'market', score: 7 });
+  const { picked, left } = pick(events, 5);
+  assert.equal(picked.length, 5);
+  assert.equal(left.length, 2);
+  assert.ok(picked.some((event) => event.kind === 'market'));
 });
 
 test('the agent only opens addresses that it was shown, and keeps to its limits', async () => {

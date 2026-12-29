@@ -129,10 +129,25 @@ async function dice({ web }) {
     return start && {
       source: 'Dice', title: plain(event.name), start: start.day, time: start.time, end: start.day, place: event.venues?.[0]?.name ?? null,
       area: event.venues?.[0]?.city?.name ?? null, price: cents === 0 ? 'free' : cents ? `from €${cents / 100}` : null, kind: 'music, nightlife',
-      soldOut: event.status === 'sold-out', url: `https://dice.fm/event/${event.id}`,
+      saleStart: readMoment(event.dates.sale_start_date)?.day ?? null, soldOut: event.status === 'sold-out', url: `https://dice.fm/event/${event.id}`,
     };
   }).filter(Boolean);
 }
+
+/**
+ * What a promoter or a big hall has on its page. What counts is which of them are new since the last run or, if their own
+ * pages say when the ticket sale starts ([saleDate], with the day, month and year as groups), which go on sale about now.
+ */
+const watchList = ({ name, address, pattern, saleDate }) => async ({ web }) => {
+  const page = await web.open(address);
+  return Promise.all(page.allLinks.filter((link) => new RegExp(pattern).test(link.href)).slice(0, 60).map(async (link) => {
+    const [, day, month, year] = (saleDate && (await web.open(link.href).catch(() => null))?.text.match(new RegExp(saleDate, 'i'))) || [];
+    return {
+      source: name, title: link.text, start: null, end: null, time: null, place: null, area: null, price: null, kind: null, url: link.href, watched: true,
+      saleStart: year ? `${year}-${month}-${day}` : null,
+    };
+  }));
+};
 
 /** A page of links to events, such as a town's own site. Each is opened for its days: those of its "add to calendar", if it has that. */
 const linkList = ({ name, address, pattern, area }) => async ({ web }) => {
@@ -147,19 +162,20 @@ const linkList = ({ name, address, pattern, area }) => async ({ web }) => {
   }));
 };
 
-export function sources({ from, to, linkLists = [] }) {
+export function sources({ from, to, linkLists = [], watchLists = [] }) {
   const pages = (count, address) => Array.from({ length: count }, (_, index) => address(index + 1));
   return {
     'Agenda LX': agendaLx,
     'Eventbrite': structured('Eventbrite', pages(7, (page) => `https://www.eventbrite.pt/d/portugal--lisboa/events/?start_date=${from}&end_date=${to}&page=${page}`)),
     'Viral Agenda': viralAgenda,
     'Dice': dice,
-    'Songkick': structured('Songkick', pages(4, (page) => `https://www.songkick.com/metro-areas/31802-portugal-lisbon?page=${page}`), 'concert'),
+    'Songkick': structured('Songkick', pages(8, (page) => `https://www.songkick.com/metro-areas/31802-portugal-lisbon?page=${page}`), 'concert'),
     'BOL': structured('BOL', ['https://www.bol.pt/']),
     'Luma': structured('Luma', ['https://luma.com/lisbon']),
     'Meetup': structured('Meetup', ['https://www.meetup.com/find/pt--lisbon/', 'https://www.meetup.com/find/?location=pt--Lisbon&source=EVENTS&categoryId=546']),
     'Hot Clube': structured('Hot Clube', ['https://hcp.pt/'], 'jazz'),
     ...Object.fromEntries(linkLists.map((list) => [list.name, linkList(list)])),
+    ...Object.fromEntries(watchLists.map((list) => [list.name, watchList(list)])),
   };
 }
 
@@ -179,11 +195,20 @@ export function sameEvent(a, b) {
   return samePlace ? both >= 2 || least === 1 : both >= 3 && a.start === b.start;
 }
 
-/** All sources together: in the period or further ahead, near the city, each event once, with a short id. */
-export async function collect({ web, from, to, areas, linkLists, viralAreas }) {
+// These show all they have. The others show only the next so many events, so what is first seen there may be old news.
+const whole = new Set(['Agenda LX', 'Songkick', 'BOL']);
+
+/** Tickets are news in the week around the day that the sale opens. */
+export const isSaleNews = (saleStart, today) => saleStart >= addDays(today, -7) && saleStart <= addDays(today, 7);
+
+/**
+ * All sources together: in the period or later, near the city, each event once, with a short id. [known] holds the
+ * addresses of earlier runs. What is not in it was announced since, or its ticket sale opens about now: "new".
+ */
+export async function collect({ web, today, from, to, areas, linkLists, watchLists, viralAreas, known = null }) {
   const report = {};
   const near = new RegExp(areas.join('|'), 'i');
-  const lists = await Promise.all(Object.entries(sources({ from, to, linkLists })).map(async ([name, read]) => {
+  const lists = await Promise.all(Object.entries(sources({ from, to, linkLists, watchLists })).map(async ([name, read]) => {
     try {
       const events = await read({ web, from, to, viralAreas });
       report[name] = { read: events.length };
@@ -194,10 +219,16 @@ export async function collect({ web, from, to, areas, linkLists, viralAreas }) {
     }
   }));
   const kept = [];
+  const before = new Set(known ?? []);
   for (const event of lists.flat()) {
     const days = event.days?.filter((day) => day >= from && day <= to);
+    if (event.watched) {
+      // Without an earlier run there is nothing to compare with, and the whole list would be "new".
+      if (event.saleStart ? isSaleNews(event.saleStart, today) : known && !before.has(event.url)) kept.push({ ...event, when: 'new' });
+      continue;
+    }
     const inPeriod = event.start === null || (days ? days.length > 0 : event.start <= to && event.end >= from);
-    const ahead = event.start >= addDays(from, 21);
+    const ahead = event.start > to;
     if ((!inPeriod && !ahead) || event.online || event.children || childish.test(event.title) || !event.url) continue;
     if (event.area && !near.test(event.area)) continue;
     const long = event.start && addDays(event.start, 21) < event.end;
@@ -209,9 +240,9 @@ export async function collect({ web, from, to, areas, linkLists, viralAreas }) {
       continue;
     }
     const { days: _, children, online, ...rest } = event;
-    kept.push({ ...rest, days, when: ahead && !inPeriod ? 'ahead' : !event.start ? 'unknown' : long ? (event.end <= to ? 'last days' : 'long-running') : 'period' });
+    kept.push({ ...rest, days, when: ahead && !inPeriod ? (event.saleStart ? isSaleNews(event.saleStart, today) : whole.has(event.source) && known && !before.has(event.url)) ? 'new' : 'ahead' : !event.start ? 'unknown' : long ? (event.end <= to ? 'last days' : 'long-running') : 'period' });
   }
   kept.sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
   kept.forEach((event, index) => { event.id = `c${index + 1}`; report[event.source].kept = (report[event.source].kept ?? 0) + 1; });
-  return { events: kept, report };
+  return { events: kept, report, urls: [...new Set([...before, ...lists.flat().map((event) => event.url).filter(Boolean)])] };
 }

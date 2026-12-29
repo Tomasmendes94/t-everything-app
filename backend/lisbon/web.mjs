@@ -50,20 +50,31 @@ export function nextData(html) {
 function readPage(url, html) {
   const main = html.match(/<(main|article)\b[\s\S]*<\/\1>/i)?.[0];
   const mainText = main ? htmlToText(main) : '';
-  const links = new Map();
-  for (const [, href, inner] of (main && mainText.length > 600 ? main : html).matchAll(/<a\b[^>]*?href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-    const text = plain(inner).slice(0, 90);
-    try {
-      const target = new URL(decode(href), url).href;
-      if (text.length > 3 && /^https?:/.test(target) && !links.has(target)) links.set(target, text);
-    } catch { /* not a link */ }
-  }
+  const linksOf = (part, unnamed = false) => {
+    const links = new Map();
+    const bareLinks = new Set();
+    for (const [, href, inner] of part.matchAll(/<a\b[^>]*?href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+      let text = plain(inner).slice(0, 90);
+      try {
+        const target = new URL(decode(href), url).href;
+        // A picture that links has no words of its own; the address has some.
+        const bare = text.length <= 3;
+        if (unnamed && bare) text = decodeURIComponent(new URL(target).pathname.split('/').filter((part) => /\p{L}/u.test(part)).pop() ?? '').replaceAll('-', ' ');
+        if (text.length > 3 && /^https?:/.test(target) && (!links.has(target) || (!bare && bareLinks.delete(target)))) {
+            links.set(target, text);
+            if (bare) bareLinks.add(target);
+          }
+      } catch { /* not a link */ }
+    }
+    return [...links].map(([href, text]) => ({ href, text }));
+  };
   return {
     url,
     title: plain(html.match(/property=["']og:title["'][^>]*content="([^"]*)"/i)?.[1] ?? html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]),
     text: mainText.length > 600 ? mainText : htmlToText(html.replace(/^[\s\S]*?<body/i, '<body')),
     events: structuredEvents(html),
-    links: [...links].map(([href, text]) => ({ href, text })),
+    links: linksOf(main && mainText.length > 600 ? main : html),
+    allLinks: linksOf(html, true),
   };
 }
 

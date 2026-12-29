@@ -30,6 +30,7 @@ function written(quote) {
   const found = [];
   const rest = text
     .replace(/(\d{4})-(\d\d)-(\d\d)/g, (_, y, m, d) => (found.push([+m, +d]), ' '))
+    .replace(/\b(\d{1,2})-(\d{1,2})-20\d\d\b/g, (_, d, m) => (found.push([+m, +d]), ' '))
     .replace(/\b(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}|\d\d))?\b/g, (_, d, m) => (found.push([+m, +d]), ' '))
     .replace(/\b\d{1,2}(?::|h)\d{0,2}\b/g, ' ').replace(/\b20\d\d\b/g, ' ');
   let days = [];
