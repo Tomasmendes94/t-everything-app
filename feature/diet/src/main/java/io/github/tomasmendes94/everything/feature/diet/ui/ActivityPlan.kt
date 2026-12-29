@@ -1,7 +1,10 @@
 package io.github.tomasmendes94.everything.feature.diet.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -10,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.feature.diet.data.Measured
 import java.time.LocalDate
@@ -21,18 +25,32 @@ internal fun Measured.text(): String? = listOfNotNull(
 ).joinToString(" · ").ifEmpty { null }
 
 @Composable
-internal fun ActivityDialog(date: LocalDate, today: LocalDate, plan: String?, onSave: (String?) -> Unit, onDismiss: () -> Unit) {
+internal fun ActivityDialog(
+    date: LocalDate,
+    today: LocalDate,
+    plan: String?,
+    onSave: (String?) -> Unit,
+    onFindClass: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var text by rememberSaveable { mutableStateOf(plan.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Activity, ${date.relative(today)}") },
         text = {
-            TTextField(
-                text, { text = it }, label = { Text("Plan") }, placeholder = { Text("Run 5 km") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TTextField(
+                    text, { text = it }, label = { Text("Plan") }, placeholder = { Text("Run 5 km") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                if (date >= today) FilledTonalButton(onClick = { onDismiss(); onFindClass(date) }) { Text("Find a class") }
+            }
         },
-        confirmButton = { TextButton(onClick = { onSave(text.trim().ifEmpty { null }); onDismiss() }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = {
+            // A class stays a class when you change nothing.
+            text.trim().ifEmpty { null }.let { if (it != plan) onSave(it) }
+            onDismiss()
+        }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

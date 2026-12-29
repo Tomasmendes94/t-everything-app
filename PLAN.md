@@ -153,6 +153,7 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
 | Calories afterwards | Save does not wait for the AI: the meal is there at once as "Estimating…", and its calories follow, also when T is closed (WorkManager, `feature/diet/.../Estimates.kt`). Without a connection it waits for one. The question is saved in the meal (`ask`); an answer only counts while the meal still has the same one, so deleting the meal, changing its text or entering calories drops it. After 8 tries, or when the AI finds no food, the meal says "Could not estimate". "Estimate first" waits, as before. |
 | Photo calories | Take a photo, add an optional note ("fried in butter, I ate two"). The AI also gets what you typed as the name of the meal, and an amount in either counts over what the photo shows. It returns each food with grams, kcal and a low-high range, and shows what it counted: "Bread rolls (2 × 70 g)". You correct it, then save. |
 | Activity | Plan an activity per day; actual steps, exercise and calories come from Health Connect. |
+| Classes | "Find a class" in the activity of a day: classes of Urban Sports Club near your way home, and a reminder before cancelling one costs money. See below. |
 | Balance | Calories eaten against calories burned, per day and as a 7-day average. |
 | Weight | Reminder on Monday and Thursday morning, skipped if you logged in the last two days. Type the number in the notification itself. |
 | Tips | At most one a week, from a summary of your last 14 days. Shown as a card on Today, with no notification. |
@@ -176,6 +177,20 @@ undone for a few seconds. The week shows what you ate on the days that are over,
 **Data.** Everything is under `modules/diet` in Firestore. What grows with time (meals, weights, days) is read by
 date range, because Google charges per document read. Planned meals and the meal eaten from them share one ID, so
 logging or copying twice, even on two devices that are offline, never gives a meal twice.
+
+### Classes near your way (built on 2026-12-29)
+
+- **Which ones.** You type home and work once. T shows the classes of Urban Sports Club for your membership up to 3 km from the way by car, and up to 4 km as
+  "A bit further". On a working day those from 17:00, with those from 16:00 folded under "Earlier"; in the weekend at any hour, near home only.
+- **The reminder.** A class you add to the plan keeps the moment until which you can cancel for free. T reminds you two hours before it, or at 20:00 the evening
+  before when that would be at night. T does not know whether you booked, so it says "If you booked it".
+- **T does not book.** The button opens the class in the app of Urban Sports Club (tried on the phone on 2026-12-29), or on the site without the app. You book and cancel there. Booking from T would need your login, and a booking or cancellation that fails unseen costs money.
+- **The timetable is read from the public website** (`data/UrbanSports.kt`, `domain/ClassPages.kt`), without an account and only when you look for a class. There is
+  no official interface, so it can stop; T then says so and the rest of Health goes on. The membership terms do not mention automatic reading, but say that a member
+  may not "reproduce, process, share" the contents without consent.
+- **Places.** The site gives only addresses. Android's geocoder turns each into a point once, which stays on the device. The route comes once from the public
+  OSRM server, which only gets home and work rounded to about a kilometre. The addresses and the route are in Firestore, never in this repo.
+- **Not built:** gyms, padel and other offers without a timetable; a suggestion on Today.
 
 ### Google Fit, not Google Feed - and really Health Connect
 

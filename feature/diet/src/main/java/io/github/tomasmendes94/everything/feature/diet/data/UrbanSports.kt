@@ -1,0 +1,178 @@
+package io.github.tomasmendes94.everything.feature.diet.data
+
+import android.content.Context
+import android.location.Geocoder
+import android.util.Log
+import androidx.core.content.edit
+import io.github.tomasmendes94.everything.feature.diet.domain.ClassDetails
+import io.github.tomasmendes94.everything.feature.diet.domain.Commute
+import io.github.tomasmendes94.everything.feature.diet.domain.EARLIEST
+import io.github.tomasmendes94.everything.feature.diet.domain.Membership
+import io.github.tomasmendes94.everything.feature.diet.domain.NearbyClass
+import io.github.tomasmendes94.everything.feature.diet.domain.Point
+import io.github.tomasmendes94.everything.feature.diet.domain.SportClass
+import io.github.tomasmendes94.everything.feature.diet.domain.UnreadablePage
+import io.github.tomasmendes94.everything.feature.diet.domain.classesFrom
+import io.github.tomasmendes94.everything.feature.diet.domain.detailsFrom
+import io.github.tomasmendes94.everything.feature.diet.domain.isWeekend
+import io.github.tomasmendes94.everything.feature.diet.domain.reachable
+import io.github.tomasmendes94.everything.feature.diet.domain.thinned
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.net.URL
+import java.time.LocalDate
+import java.util.Locale
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+
+/** [message] can be shown as it is. */
+internal class ClassesException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** [unplaced] studios have classes that you could go to, but T does not know where they are. */
+internal data class FoundClasses(val classes: List<NearbyClass>, val unplaced: Int)
+
+/**
+ * The public timetable of Urban Sports Club. It has no official interface, so this can stop working. T asks without your
+ * account, only when you look for a class, and cannot book. Where the studios are stays on this device.
+ */
+internal class UrbanSports(private val context: Context) {
+    private val saved = context.getSharedPreferences("diet_studios", Context.MODE_PRIVATE)
+    private val one = Mutex()
+    private val few = Semaphore(4)
+
+    /** The route planner takes nothing older, and the Google Play services leave it out unless you ask for it. */
+    private val tls13 by lazy { SSLContext.getInstance("TLSv1.3").apply { init(null, null, null) }.socketFactory }
+    private val days = HashMap<LocalDate, Pair<Long, List<SportClass>>>()
+
+    /** Throws [ClassesException]. */
+    suspend fun find(date: LocalDate, membership: Membership, commute: Commute): FoundClasses = asking {
+        one.withLock {
+            val classes = timetable(date).filter { membership.plan in it.plans }
+            val places = places(classes)
+            FoundClasses(reachable(classes, date, membership, commute, places), classes.map { it.placeId }.distinct().count { it !in places })
+        }
+    }
+
+    /** Throws [ClassesException]. */
+    suspend fun details(id: String): ClassDetails = asking { detailsFrom(read("$SITE/class-details/$id")) }
+
+    /** Forgets the timetable of [date], because the free places change. */
+    suspend fun forget(date: LocalDate) = one.withLock { days.remove(date) }
+
+    /** The way by car between two places you typed. Throws [ClassesException]. */
+    suspend fun commute(home: String, work: String): Commute = asking {
+        val from = locate("$home, Portugal") ?: throw ClassesException("\"$home\" was not found on the map.")
+        val to = locate("$work, Portugal") ?: throw ClassesException("\"$work\" was not found on the map.")
+        // The route planner only hears the neighbourhood.
+        fun Point.rough() = String.format(Locale.ROOT, "%.2f,%.2f", lon, lat)
+        val answer = JSONObject(read("https://router.project-osrm.org/route/v1/driving/${from.rough()};${to.rough()}?overview=full&geometries=geojson"))
+        val route = answer.getJSONArray("routes").getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
+        val road = (0 until route.length()).map(route::getJSONArray).map { Point(lat = it.getDouble(1), lon = it.getDouble(0)) }
+        Commute(home, work, listOf(from) + thinned(road) + to)
+    }
+
+    private suspend fun timetable(date: LocalDate): List<SportClass> {
+        days[date]?.let { (at, classes) -> if (System.currentTimeMillis() - at in 0 until FRESH) return classes }
+        val classes = coroutineScope { CITIES.map { async { city(it, date) } }.awaitAll() }.flatten().distinctBy { it.id }
+        days[date] = System.currentTimeMillis() to classes
+        return classes
+    }
+
+    private suspend fun city(city: Int, date: LocalDate): List<SportClass> {
+        val classes = ArrayList<SportClass>()
+        val from = if (date.isWeekend) 5 else EARLIEST.hour
+        for (page in 1..MOST_PAGES) {
+            val data = JSONObject(read("$SITE/activities?city_id=$city&date=$date&type%5B%5D=onsite&time-from=$from&time-to=24&page=$page")).getJSONObject("data")
+            val more = classesFrom(data.getString("content"))
+            classes += more
+            if (more.isEmpty() || !data.optBoolean("showMore")) break
+        }
+        return classes
+    }
+
+    /** Where the studios of [classes] are, by [SportClass.placeId]. The first time this takes a while. */
+    private suspend fun places(classes: List<SportClass>): Map<String, Point> = coroutineScope {
+        val today = LocalDate.now().toEpochDay()
+        classes.distinctBy { it.placeId }.map { sport ->
+            async {
+                val known = saved.getString(sport.placeId, null)?.split(' ').orEmpty()
+                val point = when {
+                    known.size == 2 -> Point(known[0].toDouble(), known[1].toDouble())
+                    // Not found before: once a week is enough.
+                    known.size == 1 && today - known[0].toLong() in 0 until 7 -> null
+                    else -> place(sport)
+                }
+                point?.let { sport.placeId to it }
+            }
+        }.awaitAll().filterNotNull().toMap()
+    }
+
+    private suspend fun place(sport: SportClass): Point? {
+        val address = detailsFrom(read("$SITE/class-details/${sport.id}")).address
+        val point = try {
+            address?.let { locate("$it, Portugal") }
+        } catch (e: IOException) {
+            Log.i(TAG, "No answer for an address", e)
+            return null
+        }
+        saved.edit { putString(sport.placeId, point?.let { "${it.lat} ${it.lon}" } ?: LocalDate.now().toEpochDay().toString()) }
+        return point
+    }
+
+    private suspend fun locate(address: String): Point? = few.withPermit {
+        withContext(Dispatchers.IO) {
+            @Suppress("DEPRECATION") // the other one needs Android 13
+            Geocoder(context, Locale.ROOT).getFromLocationName(address, 1)?.firstOrNull()?.let { Point(it.latitude, it.longitude) }
+        }
+    }
+
+    private suspend fun read(url: String): String = few.withPermit {
+        withContext(Dispatchers.IO) {
+            val connection = URL(url).openConnection() as HttpsURLConnection
+            try {
+                connection.sslSocketFactory = tls13
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 20_000
+                // Android would send the model of the phone.
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0")
+                connection.setRequestProperty("X-Requested-With", "XMLHttpRequest")
+                if (connection.responseCode != 200) throw ClassesException("${connection.url.host} gave no answer (${connection.responseCode}).")
+                connection.inputStream.use { it.readBytes() }.decodeToString()
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private suspend fun <T> asking(ask: suspend () -> T): T = try {
+        ask()
+    } catch (e: IOException) {
+        Log.i(TAG, "No answer", e)
+        throw ClassesException("No connection. Try again later.", e)
+    } catch (e: JSONException) {
+        throw ClassesException(CHANGED, e)
+    } catch (e: UnreadablePage) {
+        throw ClassesException(CHANGED, e)
+    }
+
+    private companion object {
+        const val TAG = "UrbanSports"
+        const val SITE = "https://urbansportsclub.com/en"
+        const val CHANGED = "T could not read the answer. The website may have changed."
+        const val FRESH = 30 * 60_000L
+        const val MOST_PAGES = 30
+
+        /** The numbers of Lisbon and the towns around it: Lisboa, Amadora, Odivelas, Oeiras, Loures and Sintra. */
+        val CITIES = listOf(37, 3979, 4247, 4237, 4485, 4113)
+    }
+}

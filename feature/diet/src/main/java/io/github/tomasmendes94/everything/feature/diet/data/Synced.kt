@@ -1,8 +1,12 @@
 package io.github.tomasmendes94.everything.feature.diet.data
 
 import io.github.tomasmendes94.everything.core.data.Fields
+import io.github.tomasmendes94.everything.feature.diet.domain.Commute
+import io.github.tomasmendes94.everything.feature.diet.domain.Membership
+import io.github.tomasmendes94.everything.feature.diet.domain.Point
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
@@ -12,7 +16,7 @@ import java.time.format.DateTimeParseException
 //   modules/diet/planned/<id>  a meal you plan to eat
 //   modules/diet/saved/<id>    a meal you keep to use again
 //   modules/diet/weights/<day> your weight on that day, e.g. "2027-01-04"
-//   modules/diet/days/<day>    the activity you planned, and what Health Connect measured on the phone
+//   modules/diet/days/<day>    the activity you planned, the class if it is one, and what Health Connect measured on the phone
 //   modules/diet/tips/<day>    the tip of that week
 
 enum class Slot(val title: String) { BREAKFAST("Breakfast"), LUNCH("Lunch"), DINNER("Dinner"), SNACK("Snacks") }
@@ -164,12 +168,49 @@ data class Measured(val steps: Int? = null, val exerciseMinutes: Int? = null, va
     }
 }
 
-data class ActivityDay(val date: LocalDate, val plan: String?, val measured: Measured) {
+/** A class of Urban Sports Club that you chose as the activity of [date]. T does not know whether you booked it. */
+data class PlannedClass(
+    val date: LocalDate,
+    val id: String,
+    val name: String,
+    val studio: String,
+    val start: LocalTime,
+    /** Until when you can cancel for free, and what it costs after that. */
+    val cancelBy: LocalDateTime? = null,
+    val fee: String? = null,
+) {
+    /** What the plan of the day says. */
+    val plan: String get() = "$name, $studio, $start"
+
+    fun fields(): Fields = mapOf(
+        "id" to id, "name" to name, "studio" to studio, "start" to start.toString(), "cancelBy" to cancelBy?.toString(), "fee" to fee,
+    ).filterValues { it != null }
+
+    companion object {
+        fun from(date: LocalDate, fields: Map<*, *>): PlannedClass? = try {
+            PlannedClass(
+                date, fields["id"] as String, fields["name"] as String, fields["studio"] as String,
+                LocalTime.parse(fields["start"] as String), (fields["cancelBy"] as? String)?.let(LocalDateTime::parse), fields["fee"] as? String,
+            )
+        } catch (_: DateTimeParseException) {
+            null
+        } catch (_: ClassCastException) {
+            null
+        } catch (_: NullPointerException) {
+            null
+        }
+    }
+}
+
+data class ActivityDay(val date: LocalDate, val plan: String?, val measured: Measured, val sport: PlannedClass? = null) {
     companion object {
         const val PLAN = "plan"
+        const val SPORT = "class"
 
         fun from(fields: Fields): ActivityDay? =
-            fields["date"].date()?.let { ActivityDay(it, fields[PLAN] as? String, Measured.from(fields)) }
+            fields["date"].date()?.let { date ->
+                ActivityDay(date, fields[PLAN] as? String, Measured.from(fields), (fields[SPORT] as? Map<*, *>)?.let { PlannedClass.from(date, it) })
+            }
     }
 }
 
@@ -190,6 +231,9 @@ data class DietSettings(
     val profile: Profile = Profile(),
     /** The amounts on the buttons of the watch, in kcal. */
     val quickAdds: List<Int> = listOf(50, 100, 250),
+    /** For classes near your way. Null until you say where you live and work. */
+    val commute: Commute? = null,
+    val membership: Membership = Membership.M,
 ) {
     val weightTime: LocalTime get() = LocalTime.of(weightMinuteOfDay / 60, weightMinuteOfDay % 60)
 
@@ -200,6 +244,8 @@ data class DietSettings(
         const val BIRTH_YEAR = "birthYear"
         const val MALE = "male"
         const val QUICK_ADDS = "quickAdds"
+        const val COMMUTE = "commute"
+        const val MEMBERSHIP = "membership"
 
         fun from(fields: Fields): DietSettings {
             val defaults = DietSettings()
@@ -215,9 +261,19 @@ data class DietSettings(
                 ),
                 quickAdds = (fields[QUICK_ADDS] as? List<*>)?.mapNotNull { kcal -> kcal.int()?.takeIf { it in 1..5000 } }
                     ?.takeIf { it.size == defaults.quickAdds.size } ?: defaults.quickAdds,
+                commute = (fields[COMMUTE] as? Map<*, *>)?.let(::commuteFrom),
+                membership = Membership.entries.firstOrNull { it.name == fields[MEMBERSHIP] } ?: defaults.membership,
             )
         }
     }
+}
+
+/** The line is one list of numbers, because Firestore has no lists within lists. */
+internal fun Commute.fields(): Fields = mapOf("home" to home, "work" to work, "line" to line.flatMap { listOf(it.lat, it.lon) })
+
+internal fun commuteFrom(fields: Map<*, *>): Commute? {
+    val line = (fields["line"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toDouble() }.chunked(2).filter { it.size == 2 }.map { (lat, lon) -> Point(lat, lon) }
+    return Commute(fields["home"] as? String ?: return null, fields["work"] as? String ?: return null, line.ifEmpty { return null })
 }
 
 /** Firestore returns every whole number as a Long. */

@@ -3,7 +3,9 @@ package io.github.tomasmendes94.everything.feature.diet.data
 import io.github.tomasmendes94.everything.core.data.Days
 import io.github.tomasmendes94.everything.core.data.Fields
 import io.github.tomasmendes94.everything.core.data.ModuleStore
+import io.github.tomasmendes94.everything.feature.diet.domain.Commute
 import io.github.tomasmendes94.everything.feature.diet.domain.DayBalance
+import io.github.tomasmendes94.everything.feature.diet.domain.Membership
 import io.github.tomasmendes94.everything.feature.diet.domain.copyToNextWeek
 import io.github.tomasmendes94.everything.feature.diet.domain.dayBalances
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,11 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
         if (settings == null || weights == null) return@combine null
         Weighing(DietSettings.from(settings), weights.values.mapNotNull(Weight::from).sortedBy { it.date })
     }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The classes you planned, from the days around today on. For the reminders, so it is one query that stays. */
+    val classes: StateFlow<List<PlannedClass>?> = activity(Days(LocalDate.now().minusDays(7), FAR))
+        .map { days -> days?.values?.mapNotNull { it.sport }?.sortedBy { it.date } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
     fun eaten(days: Days): Flow<List<Meal>?> = meals(MEALS, days)
 
@@ -72,6 +79,8 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
 
     /** For reminders: waits for the data, but not forever, since an alarm has only a few seconds. */
     suspend fun loadedWeighing(): Weighing? = withTimeoutOrNull(3_000) { weighing.filterNotNull().first() }
+
+    suspend fun loadedClasses(): List<PlannedClass>? = withTimeoutOrNull(3_000) { classes.filterNotNull().first() }
 
     fun saveEaten(meal: Meal) = store.save(MEALS, meal.id, meal.fields().paths())
 
@@ -132,8 +141,14 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
 
     fun deleteWeight(date: LocalDate) = store.delete(WEIGHTS, date.toString())
 
+    /** In your own words, so it replaces a class. */
     fun planActivity(date: LocalDate, plan: String?) =
-        store.save(DAYS, date.toString(), mapOf("date" to date.toString(), ActivityDay.PLAN to plan).paths())
+        store.save(DAYS, date.toString(), mapOf("date" to date.toString(), ActivityDay.PLAN to plan, ActivityDay.SPORT to null).paths())
+
+    /** Makes a class the activity of its day. */
+    fun planClass(sport: PlannedClass) = store.save(
+        DAYS, sport.date.toString(), mapOf("date" to sport.date.toString(), ActivityDay.PLAN to sport.plan, ActivityDay.SPORT to sport.fields()).paths(),
+    )
 
     /** Only writes the days that changed since they were last saved. */
     suspend fun saveMeasured(measured: Map<LocalDate, Measured>) {
@@ -154,6 +169,10 @@ class DietRepository(private val store: ModuleStore, scope: CoroutineScope) {
     )
 
     fun setQuickAdds(kcal: List<Int>) = store.saveSettings(DietSettings.QUICK_ADDS to kcal)
+
+    fun setCommute(commute: Commute) = store.saveSettings(DietSettings.COMMUTE to commute.fields())
+
+    fun setMembership(membership: Membership) = store.saveSettings(DietSettings.MEMBERSHIP to membership.name)
 
     fun setWeightDays(days: Set<DayOfWeek>) = store.saveSettings(DietSettings.WEIGHT_DAYS to days.map { it.value }.sorted())
 
