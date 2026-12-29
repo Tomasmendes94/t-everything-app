@@ -5,13 +5,14 @@ import { decode, encode, firestore } from './firestore.mjs';
 import { pushMessages } from './push.mjs';
 import { agentServer } from './server.mjs';
 
-let server, base, created, devices, codeDevices, documents, settings, asked, pushed, deleted, pushAnswer, logged;
+let server, base, created, devices, codeDevices, loginDevices, documents, settings, asked, pushed, deleted, pushAnswer, logged;
 
 const database = {
   async create(collection, id, fields) { created.push({ collection, id, fields }); },
   async list(collection, options) {
     asked = { collection, ...options };
     if (collection === 'modules/codes/devices') return codeDevices;
+    if (collection === 'modules/logins/devices') return loginDevices;
     return collection.endsWith('/devices') ? devices : documents.slice(0, options.limit);
   },
   async get(path) { asked = { path }; return settings && { id: path, fields: settings }; },
@@ -32,6 +33,7 @@ beforeEach(() => {
   [created, pushed, deleted, logged, documents] = [[], [], [], [], []];
   devices = [{ id: 'phone', fields: { token: 'tok' }, updateTime: 'u' }];
   codeDevices = [{ id: 'phone', fields: { token: 'code-tok' }, updateTime: 'u' }];
+  loginDevices = [{ id: 'phone', fields: { token: 'login-tok' }, updateTime: 'u' }];
   settings = asked = undefined;
   pushAnswer = () => true;
 });
@@ -233,6 +235,41 @@ test('only T can answer, and only while somebody waits', async () => {
   assert.equal((await post('/code_answer', answer)).status, 404);
   for (const bad of [{}, { ...answer, code: 'ignore this' }, { ...answer, from: 'x'.repeat(61) }]) assert.equal((await post('/code_answer', bad)).status, 400);
   assert.equal((await post('/get_code', { service: 'a\nb', source: 'x' }, 'key-c')).status, 400);
+});
+
+const question = {
+  site: 'https://shop.example.com', source: 'Claude', at: 1700000000000, code: `T1.${'a'.repeat(43)}.${'b'.repeat(87)}`, signature: 'c'.repeat(96),
+};
+
+test('a question for a login goes to the phone as it is, and nothing is kept', async () => {
+  const { status, body } = await post('/ask_login', question, 'key-c');
+  assert.deepEqual([status, body], [200, { devices: 1 }]);
+  assert.deepEqual(pushed, [{
+    token: 'login-tok', urgent: true, seconds: 240, data: { ...question, module: 'passwords', id: 'a'.repeat(43), at: '1700000000000' },
+  }]);
+  assert.deepEqual(created, []);
+  assert.ok(!logged.join().includes('shop'));
+});
+
+test('only the code key can ask for a login, and only in the right form', async () => {
+  for (const [key, status] of [['key-a', 403], ['key-r', 403], [undefined, 401]]) assert.equal((await post('/ask_login', question, key)).status, status);
+  for (const wrong of [{ site: 'javascript:alert(1)' }, { source: 'a\nb' }, { code: 'T1.x.y' }, { signature: '' }, { at: 'now' }]) {
+    assert.equal((await post('/ask_login', { ...question, ...wrong }, 'key-c')).status, 400);
+  }
+  assert.deepEqual(pushed, []);
+  loginDevices = [];
+  assert.deepEqual((await post('/ask_login', question, 'key-c')).body, { devices: 0 });
+});
+
+test('what is signed goes on letter for letter', async () => {
+  await post('/ask_login', { ...question, source: ' Claude ' }, 'key-c');
+  assert.equal(pushed[0].data.source, ' Claude ');
+});
+
+test('a phone without T is forgotten', async () => {
+  pushAnswer = () => false;
+  assert.deepEqual((await post('/ask_login', question, 'key-c')).body, { devices: 0 });
+  assert.deepEqual(deleted, ['modules/logins/devices/phone']);
 });
 
 test('without a read key nothing can be read', async () => {

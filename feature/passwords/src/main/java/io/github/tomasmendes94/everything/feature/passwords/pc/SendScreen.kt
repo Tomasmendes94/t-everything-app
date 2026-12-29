@@ -5,6 +5,7 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -49,6 +50,7 @@ import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.core.vault.VaultResult
 import io.github.tomasmendes94.everything.core.vault.sealForPc
 import io.github.tomasmendes94.everything.feature.passwords.autofill.Autofill
+import io.github.tomasmendes94.everything.feature.passwords.autofill.Fit
 import io.github.tomasmendes94.everything.feature.passwords.autofill.MAYBE_OLD
 import io.github.tomasmendes94.everything.feature.passwords.autofill.WHEN_UNLOCKED
 import io.github.tomasmendes94.everything.feature.passwords.domain.name
@@ -114,14 +116,8 @@ internal fun SendScreen(vault: Vault, autofill: Autofill, share: Share, onSettle
                     }
                     if (sent) chosen = null
                 }
-                is ForPc.NotOpen -> when (made.why) {
-                    VaultResult.WRONG_SECRET -> problem = "That was not right, so nothing was sent. Type your master password."
-                    VaultResult.CHANGED_MEANWHILE -> problem = "This login was changed in the meantime, so nothing was sent. Look at it again first."
-                    VaultResult.LOCKED -> failed = "The vault was locked in the meantime, so nothing was sent."
-                    else -> problem = "T could not check that, so nothing was sent. Try again."
-                }
-                ForPc.Never -> problem = "This login is marked “Never send to a PC”, so nothing was sent."
-                ForPc.TooLong -> problem = "This login is too long to send. Nothing was sent."
+                ForPc.NotOpen(VaultResult.LOCKED) -> failed = made.notMade()
+                else -> problem = made.notMade()
             }
             busy = false
         }
@@ -159,14 +155,37 @@ internal fun SendScreen(vault: Vault, autofill: Autofill, share: Share, onSettle
             failed = null
             if (it.versions.size > 1) onSettle(it.id) else chosen = it.id
         }
-        else -> ApproveLogin(vault, login, news, password, { password = it }, busy, problem ?: failed, onProblem = { problem = it }, ::send, back)
+        else -> ApproveLogin(vault, login, news, password, { password = it }, busy, problem ?: failed, onProblem = { problem = it }, ::send, onOther = back, back)
     }
 }
 
-private val Saved.never get() = versions.any { it.login?.neverToPc == true }
+/** Why there is nothing to send. */
+internal fun ForPc.notMade(): String? = when (this) {
+    is ForPc.Sealed -> null
+    is ForPc.NotOpen -> when (why) {
+        VaultResult.WRONG_SECRET -> "That was not right, so nothing was sent. Type your master password."
+        VaultResult.CHANGED_MEANWHILE -> "This login was changed in the meantime, so nothing was sent. Look at it again first."
+        VaultResult.LOCKED -> "The vault was locked in the meantime, so nothing was sent."
+        else -> "T could not check that, so nothing was sent. Try again."
+    }
+    ForPc.Never -> "This login is marked “Never send to a PC”, so nothing was sent."
+    ForPc.TooLong -> "This login is too long to send. Nothing was sent."
+}
+
+internal val Saved.never get() = versions.any { it.login?.neverToPc == true }
 
 @Composable
 private fun Scan(page: String, forLogin: String?, failed: String?, onBack: () -> Unit, onCode: (PcCode) -> Unit) = Page(TITLE, onBack) {
+    Problem(failed)
+    Text("On the PC, open this page, and scan the code that it shows:")
+    Text(page, style = MaterialTheme.typography.titleLarge)
+    if (forLogin != null) Detail("For “$forLogin”")
+    CodeCamera { text -> PcCode.read(text)?.also(onCode) != null }
+}
+
+/** The camera, after you allowed it. [onText] says whether the text of a QR code is what it was looking for. */
+@Composable
+internal fun CodeCamera(onText: (String) -> Boolean) {
     val context = LocalContext.current
     fun allowed() = context.checkSelfPermission(CAMERA) == PERMISSION_GRANTED
     var camera by remember { mutableStateOf(allowed()) }
@@ -177,17 +196,10 @@ private fun Scan(page: String, forLogin: String?, failed: String?, onBack: () ->
         camera = allowed()
         onPauseOrDispose { }
     }
-    Problem(failed)
-    Text("On the PC, open this page, and scan the code that it shows:")
-    Text(page, style = MaterialTheme.typography.titleLarge)
-    if (forLogin != null) Detail("For “$forLogin”")
     if (camera) {
         Box(Modifier.fillMaxWidth(), Alignment.TopCenter) {
             Scanner(
-                onText = { text ->
-                    val code = PcCode.read(text)
-                    if (code == null) other = true else onCode(code)
-                },
+                onText = { text -> if (!onText(text)) other = true },
                 Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium),
             )
         }
@@ -198,11 +210,21 @@ private fun Scan(page: String, forLogin: String?, failed: String?, onBack: () ->
     }
 }
 
+/** With a [question] of an agent, the logins for its site come first. */
 @Composable
-private fun ChooseLogin(logins: List<Saved>, news: Boolean, onBack: () -> Unit, onChoose: (Saved) -> Unit) {
+internal fun ChooseLogin(
+    logins: List<Saved>,
+    news: Boolean,
+    onBack: () -> Unit,
+    question: Question? = null,
+    problem: String? = null,
+    busy: Boolean = false,
+    onRefuse: () -> Unit = {},
+    onChoose: (Saved) -> Unit,
+) {
     var query by kept("query") { mutableStateOf("") }
     val (left, good) = logins.partition { it.never }
-    val found = remember(good, query) { good.search(query) }
+    val found = remember(good, query, question) { good.search(query).let { all -> if (question == null) all else all.sortedBy { it.fit(question) } } }
     TScreen(
         "Choose a login", Tint.Passwords, onBack,
         header = {
@@ -213,13 +235,21 @@ private fun ChooseLogin(logins: List<Saved>, news: Boolean, onBack: () -> Unit, 
     ) {
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = FORM_WIDTH).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (question != null) item {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        Asks(question)
+                        Problem(problem)
+                        TextButton(onRefuse, enabled = !busy) { Text("Refuse") }
+                    }
+                }
                 if (left.isNotEmpty()) item { Note("Left out: ${count(left.size, "login")} marked “Never send to a PC”.") }
                 if (!news) item { Note(MAYBE_OLD) }
                 itemsIndexed(found, key = { _, saved -> saved.id }) { i, saved ->
                     val login = saved.shown
-                    GroupRow(groupShape(i, found.size), onClick = { onChoose(saved) }) {
+                    GroupRow(groupShape(i, found.size), onClick = { if (!busy) onChoose(saved) }) {
                         Letter(login.name)
                         TwoLines(login.name, login.username.ifBlank { null }.takeIf { it != login.name })
+                        if (question != null && saved.fit(question) == Fit.YES) Tag("This site", Tone.Teal)
                         if (saved.versions.size > 1) Tag("Two versions", Tone.Amber)
                     }
                 }
@@ -233,7 +263,13 @@ private fun ChooseLogin(logins: List<Saved>, news: Boolean, onBack: () -> Unit, 
 private fun Note(text: String) = Box(Modifier.padding(bottom = 8.dp)) { Detail(text) }
 
 @Composable
-private fun ApproveLogin(
+private fun Asks(question: Question) {
+    Text("${question.source} asks for a login for")
+    Text(question.site, style = MaterialTheme.typography.titleLarge)
+}
+
+@Composable
+internal fun ApproveLogin(
     vault: Vault,
     login: Login,
     news: Boolean,
@@ -243,8 +279,12 @@ private fun ApproveLogin(
     problem: String?,
     onProblem: (String?) -> Unit,
     send: (suspend (Saved, String, PcCode) -> ForPc) -> Unit,
+    onOther: () -> Unit,
     onBack: () -> Unit,
-) = Page(TITLE, onBack) {
+    question: Question? = null,
+    onRefuse: () -> Unit = {},
+) = Page(if (question == null) TITLE else "Login for an agent", onBack) {
+    if (question != null) Asks(question)
     val what = listOfNotNull("username".takeIf { login.username.isNotEmpty() }, "password".takeIf { login.password.isNotEmpty() })
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Letter(login.name)
@@ -254,7 +294,12 @@ private fun ApproveLogin(
         Text("This login has no username and no password, so there is nothing to send.")
     } else {
         Text("The PC gets the ${what.joinToString(" and ")} of “${login.name}”.", style = MaterialTheme.typography.titleLarge)
-        Text("The page shows this for 30 seconds. But whoever controls that PC can keep it.")
+        if (question == null) {
+            Text("The page shows this for 30 seconds. But whoever controls that PC can keep it.")
+        } else {
+            if (question.asker.fit(login) != Fit.YES) Problem("This login is not saved for ${question.site}. Send it only when you are sure.")
+            Text("A program types it into the page and does not show it to the agent. But whoever controls that PC can keep it.")
+        }
         if (!news) Detail(MAYBE_OLD)
         Problem(problem)
         Approve(vault, "Send “${login.name}” to the PC", password, onPassword, busy, onProblem) { proof ->
@@ -266,7 +311,8 @@ private fun ApproveLogin(
             }
         }
     }
-    TextButton(onBack, enabled = !busy) { Text("Choose another login") }
+    TextButton(onOther, enabled = !busy) { Text("Choose another login") }
+    if (question != null) TextButton(onRefuse, enabled = !busy) { Text("Refuse") }
 }
 
 @Composable

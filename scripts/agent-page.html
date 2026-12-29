@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<title>Made-up login page of pc-test.sh</title>
+<form><label>Email <input type="email" name="email"></label> <label>Password <input type="password" name="password"></label></form>
+<p id="got"></p>
+<script>addEventListener('input', () => { got.textContent = `page has ${document.forms[0].email.value.length} and ${document.forms[0].password.value.length}` })</script>

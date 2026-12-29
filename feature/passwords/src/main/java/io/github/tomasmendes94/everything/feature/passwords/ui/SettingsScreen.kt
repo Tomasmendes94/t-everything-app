@@ -34,6 +34,7 @@ internal fun PasswordSettingsScreen(
     onTakeOut: () -> Unit,
     onBackup: () -> Unit,
     onImport: () -> Unit,
+    agents: @Composable () -> Unit,
     onLock: () -> Unit,
     onBack: () -> Unit,
 ) = Page("Password settings", onBack) {
@@ -47,6 +48,7 @@ internal fun PasswordSettingsScreen(
     }
     AutofillSettings()
     PasskeySettings()
+    agents()
     SectionCard("Devices") {
         devices.sortedByDescending { it.at }.forEach { device ->
             LabeledRow(device.name, supporting = if (device.thisOne) "This device" else "Last opened around ${date(device.at)}") {}

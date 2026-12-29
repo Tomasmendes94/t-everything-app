@@ -38,7 +38,7 @@ class ToPcTest {
     private val code = checkNotNull(PcCode.read(text))
     private val login = vector.getJSONObject("login").texts()
 
-    private fun JSONObject.texts() = keys().asSequence().associateWith { getString(it) }
+    private fun JSONObject.texts() = keys().asSequence().associateWith { get(it).toString() }
 
     /** What the page does. Null when it does not open. */
     private fun openOnPage(sealed: String, id: String = code.id): Map<String, String>? {
@@ -76,6 +76,14 @@ class ToPcTest {
         assertEquals(padded("", "", "")?.size, padded("Bänk", "ana@example.com", "\"\\é".repeat(40))?.size)
         assertNull(padded("Bank", "ana@example.com", "x".repeat(2048)))
         assertNotNull(padded("x".repeat(5000), "ana@example.com", "short"))
+    }
+
+    @Test
+    fun aRefusalLooksLikeALoginFromOutside() = runTest {
+        val (vault, saved) = with(harbour)
+        val no = code.refusal().text
+        assertEquals((vault.sealForPc(saved, "Harbour", code, PASSWORD) as ForPc.Sealed).text.length, no.length)
+        assertEquals(mapOf("refused" to "true"), openOnPage(no))
     }
 
     @Test

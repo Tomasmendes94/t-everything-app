@@ -12,10 +12,17 @@ import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import io.github.tomasmendes94.everything.core.module.Shortcut
+import io.github.tomasmendes94.everything.core.push.PushReceiver
+import io.github.tomasmendes94.everything.core.reminders.reminders
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.feature.passwords.autofill.Autofill
 import io.github.tomasmendes94.everything.feature.passwords.domain.day
 import io.github.tomasmendes94.everything.feature.passwords.passkeys.Passkeys
+import io.github.tomasmendes94.everything.feature.passwords.pc.AgentPcScreen
+import io.github.tomasmendes94.everything.feature.passwords.pc.AgentSettings
+import io.github.tomasmendes94.everything.feature.passwords.pc.Agents
+import io.github.tomasmendes94.everything.feature.passwords.pc.AskedScreen
+import io.github.tomasmendes94.everything.feature.passwords.pc.Question
 import io.github.tomasmendes94.everything.feature.passwords.pc.SendScreen
 import io.github.tomasmendes94.everything.feature.passwords.pc.Share
 import io.github.tomasmendes94.everything.feature.passwords.ui.BackupScreen
@@ -31,15 +38,18 @@ import io.github.tomasmendes94.everything.feature.passwords.ui.ThisTime
 import io.github.tomasmendes94.everything.feature.passwords.ui.TodayPasswords
 import io.github.tomasmendes94.everything.feature.passwords.ui.VaultGate
 import io.github.tomasmendes94.everything.feature.passwords.ui.date
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** T as the password manager. The vault is made here, once, and stays open or locked for all of T. */
-class PasswordsModule(context: Context, cloud: Cloud, private val scope: CoroutineScope) : FeatureModule {
+class PasswordsModule(private val context: Context, cloud: Cloud, private val scope: CoroutineScope) : FeatureModule, PushReceiver {
     override val id = "passwords"
     override val title = "Passwords"
 
@@ -49,6 +59,7 @@ class PasswordsModule(context: Context, cloud: Cloud, private val scope: Corouti
     internal val autofill = Autofill(vault, scope)
     internal val passkeys = Passkeys(scope)
     private val share = Share(cloud)
+    private val agents = Agents(context.applicationContext, cloud, scope)
     private val memory = Memory(context.applicationContext, vault, scope)
 
     init {
@@ -84,6 +95,7 @@ class PasswordsModule(context: Context, cloud: Cloud, private val scope: Corouti
             PasswordSettingsScreen(
                 vault, onPassword = { nav.navigate(PASSWORD) }, onCode = { nav.navigate(CODE) }, onTakeOut = { nav.navigate(TAKE_OUT) },
                 onBackup = { nav.navigate(BACKUP) }, onImport = { nav.navigate(IMPORT) },
+                agents = { AgentSettings(agents, onSetUp = { nav.navigate(AGENT_PC) }) },
                 onLock = {
                     vault.lock()
                     nav.popBackStack("today", inclusive = false)
@@ -96,6 +108,8 @@ class PasswordsModule(context: Context, cloud: Cloud, private val scope: Corouti
         screen(TAKE_OUT) { TakeOutScreen(vault, account, back) }
         screen(BACKUP) { BackupScreen(vault, back) }
         screen(IMPORT) { ImportScreen(vault, back) }
+        screen(AGENT_PC) { AgentPcScreen(agents, back) }
+        screen(ASKED) { AskedScreen(vault, autofill, share, agents, onSettle = { nav.navigate("passwords/login/$it") }, onBack = back) }
         screen(TO_PC) { SendScreen(vault, autofill, share, onSettle = { nav.navigate("passwords/login/$it") }, onBack = back) }
     }
 
@@ -114,7 +128,7 @@ class PasswordsModule(context: Context, cloud: Cloud, private val scope: Corouti
         val zone = ZoneId.systemDefault()
         val times = memory.times.value
         val text = if (times.lastBackup == 0L) "There is no backup yet." else "The last backup is from ${date(times.lastBackup)}."
-        return times.reminders(from, to, zone).map { day ->
+        return listOfNotNull(agents.question.value?.reminder(zone)) + times.reminders(from, to, zone).map { day ->
             // The due day is part of the ID: after a backup it is another one.
             Reminder(
                 "backup-${times.lastBackup.day(zone)}-$day", day.atTime(10, 0), day.plusDays(14).atTime(10, 0), "Back up your passwords", text,
@@ -123,7 +137,26 @@ class PasswordsModule(context: Context, cloud: Cloud, private val scope: Corouti
         }
     }
 
-    override val remindersChanged = memory.times.map { }
+    override val remindersChanged = merge(memory.times.map { }, agents.question.map { })
+
+    private fun Question.reminder(zone: ZoneId): Reminder {
+        fun time(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime()
+        // The clock of the PC can be ahead, and then it would come too late.
+        return Reminder(
+            "asked-${code.id}", minOf(time(at), LocalDateTime.now()), time(until), "$source asks for a login", "For $site. Tap to choose, approve or refuse.",
+            ReminderChannel("logins_for_agents", "Logins for agents", "When an agent on your PC asks for a login", Priority.HIGH), ASKED,
+        )
+    }
+
+    /** A question of an agent, through backend/agent. */
+    override suspend fun pushed(data: Map<String, String>) {
+        val question = agents.received(data) ?: return
+        context.reminders.showNow(id, listOf(question.reminder(ZoneId.systemDefault())))
+    }
+
+    override fun addressChanged() = agents.addressChanged()
+
+    override suspend fun refresh() = agents.register()
 
     companion object {
         @Volatile private var current: PasswordsModule? = null
@@ -141,6 +174,8 @@ class PasswordsModule(context: Context, cloud: Cloud, private val scope: Corouti
         private const val TAKE_OUT = "passwords/take-out"
         private const val BACKUP = "passwords/backup"
         private const val IMPORT = "passwords/import"
+        private const val AGENT_PC = "passwords/agent-pc"
+        private const val ASKED = "passwords/asked"
         private const val TO_PC = "passwords/to-pc"
     }
 }

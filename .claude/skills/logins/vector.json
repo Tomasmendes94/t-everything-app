@@ -1,0 +1,11 @@
+{
+  "made": "With signed() and pairText() of logins.mjs, for AgentsTest.kt. The private key was thrown away.",
+  "pair": "TA1.RGVzayBQQw.BNz_k26aTyldxHPxrgpZCRxhT0nMqYD-kuhP4QvIZAvmlYW9-Izio_L93VbU-YzKCW0NA0WZtRQnhWYmVHnKQ64",
+  "question": {
+    "site": "https://www.harbour.example.com",
+    "source": "Claude é",
+    "at": "1800000000000",
+    "code": "T1.Yw3NKWbEM2aRElRIu7JbT_QSpJxzLbLIq8G4WBvXEN0.BP6MGc4JBRkevCmKkkV5JTHybwzs4kYGOei8Oct_cGqCanebTPlpuKDlOcf2L7PTCtaqj4DjDx0Siq_WiiznLqA",
+    "signature": "MEQCIERRKM3wFT-9Viy472nzjP2xAXfHjp2xqHDaOJCi9p4xAiBqztGpUnN6zH3R5FK8-u-uMj_XuIj6deWEHNA0qQwExQ"
+  }
+}

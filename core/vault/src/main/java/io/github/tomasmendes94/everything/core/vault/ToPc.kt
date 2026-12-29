@@ -11,7 +11,8 @@ import org.json.JSONObject
 import java.security.GeneralSecurityException
 import javax.crypto.Cipher
 
-// One login for a web page on a PC (backend/share/page). The only way out of the vault for a PC.
+// One login for a PC: for the web page of backend/share, or for the program that logs in for an agent (.claude/skills/logins). The only way out of the
+// vault for a PC.
 
 /**
  * What the QR code on that page says: "T1.", the ID under which the page waits, and the key that only this page can decrypt for. The ID is the hash of a
@@ -19,6 +20,9 @@ import javax.crypto.Cipher
  */
 class PcCode private constructor(val id: String, private val key: HpkePublicKey) {
     override fun toString() = "PcCode"
+
+    /** "No", for a program on the PC that waits for a login. As long as a login, so that the service in between cannot tell which it is. */
+    fun refusal(): ForPc.Sealed = ForPc.Sealed(encrypt(checkNotNull(padded(JSONObject().put("refused", true)))))
 
     /** With HPKE (RFC 9180). Tink has no place for associated data, so what it is for is in `info`, which it needs just as exactly to open. */
     internal fun encrypt(plain: ByteArray): String {
@@ -90,7 +94,10 @@ private const val SIZE = 2048
 private const val LONGEST_NAME = 100
 
 /** Always as long, so that the service in between cannot tell how long a password is. JSON may have spaces after it. Null when it does not fit. */
-internal fun padded(name: String, username: String, password: String): ByteArray? {
-    val plain = JSONObject().put("title", name.take(LONGEST_NAME)).put("username", username).put("password", password).toString().toByteArray()
+internal fun padded(name: String, username: String, password: String): ByteArray? =
+    padded(JSONObject().put("title", name.take(LONGEST_NAME)).put("username", username).put("password", password))
+
+private fun padded(what: JSONObject): ByteArray? {
+    val plain = what.toString().toByteArray()
     return if (plain.size > SIZE) null else plain + ByteArray(SIZE - plain.size) { ' '.code.toByte() }
 }

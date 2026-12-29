@@ -534,10 +534,26 @@ No desktop app. In Windows programs you copy and paste.
 - **Passkeys, exactly:** T makes or uses one only for the site that the browser names (the same nine browsers) or that names the app as its own, after the fingerprint or the master
   password each time. It is in the vault before the site hears of it. A site that shares passkeys with another domain ("related origins") gets nothing yet.
 - **"Never send to a PC"** can be set per login, for the bank and the main Google account.
-- **Agents never reach the vault.** They can already get login codes (section 11), and both together would be a whole login.
+- **An agent gets a login only when you approve that one on the phone**, and never the vault or the master password: see "Logins for agents" below. Decided on 2026-12-29.
+  Until then agents got nothing at all. With the login codes of section 11, an approved login can now be a whole login.
 - **Updates need a second signature.** Today, whoever takes over the GitHub account could send T an update that reads the vault. T will only install
   an update that is also signed with a key kept off GitHub: on the PC, with a passphrase, and a copy on a USB stick next to the recovery sheet. The owner decided on
   2026-12-29 that agents sign releases with the passphrase from a variable on the PC. So it protects against a taken-over GitHub account, not against a taken-over PC.
+
+### Logins for agents (built on 2026-12-29)
+
+An agent on the PC that has to log in somewhere for you asks T. The phone shows who asks and for which site; you choose the login, and approve it with the
+fingerprint or the master password, or refuse. Each time, one login.
+
+- **The agent does not see the password.** A program (`.claude/skills/logins`) opens a Chrome of its own, asks T, and types the login into the page. It types only
+  when the page is still at the address that you approved, and prints nothing of it. This keeps a password out of chats and logs. It is no wall against an agent
+  that means harm: that one controls the same PC.
+- **Only the PC that you scanned can ask.** It signs each question, and T knows its key from a QR code that you scan once. So neither `backend/agent`, which only passes
+  the question on, nor who takes it over, can ask for a login or change which site you read.
+- **The answer goes the way of the QR page:** encrypted for that one program, through `backend/share`, once, for at most a minute. A refusal looks the same from outside.
+- **A question is over after four minutes.** "Never send to a PC" also counts here.
+- **Not the master password on the PC**, although that was the first idea: it opens everything, and what an agent has read cannot be made unread.
+- Not possible: passkeys, logins inside a frame of another site.
 
 ### How it syncs
 

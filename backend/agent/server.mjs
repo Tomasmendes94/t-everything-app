@@ -6,6 +6,7 @@ import { alertInput, alertSender, problem } from './alerts.mjs';
 import { codeAnswer, codeBroker, codeInput } from './codes.mjs';
 import { dataReader, listData, readInput } from './data.mjs';
 import { BadRequest } from './errors.mjs';
+import { loginAsker, loginQuestion } from './logins.mjs';
 
 const MAX_BODY = 64 * 1024;
 
@@ -13,6 +14,7 @@ const MAX_BODY = 64 * 1024;
  * POST /mcp for agents, and the same without MCP for scripts: POST /<tool> with a JSON body.
  * Every call has `Authorization: Bearer <key>`. Every key can send alerts; the read key can also read, and the code key
  * can also ask for login codes. T answers those at POST /code_answer, with the id of the question instead of a key.
+ * POST /ask_login, also with the code key, passes on a question of the program that logs in for an agent. It is no tool: the answer does not come here.
  * The log has the tool and the time, never what was sent or read.
  */
 export function agentServer({ database, push, alertKey, readKey, codeKey, codePatience, log = console.log }) {
@@ -22,6 +24,8 @@ export function agentServer({ database, push, alertKey, readKey, codeKey, codePa
 
   const sendAlert = alertSender({ database, push, log });
   const codes = codeBroker({ database, push, sendAlert, log, patience: codePatience });
+
+  const askLogin = loginAsker({ database, push, log });
 
   const tools = {
     send_alert: {
@@ -96,7 +100,7 @@ export function agentServer({ database, push, alertKey, readKey, codeKey, codePa
       const taken = codes.answer(input.data);
       return json(response, taken ? 200 : 404, { taken });
     }
-    if (path !== '/mcp' && !Object.hasOwn(tools, name)) return json(response, 404, { error: 'not found' });
+    if (path !== '/mcp' && path !== '/ask_login' && !Object.hasOwn(tools, name)) return json(response, 404, { error: 'not found' });
     const names = allowed(request);
     if (!names) return json(response, 401, { error: 'not allowed' });
 
@@ -108,6 +112,14 @@ export function agentServer({ database, push, alertKey, readKey, codeKey, codePa
     }
 
     if (request.method !== 'POST') return json(response, 405, { error: 'use POST' });
+    if (path === '/ask_login') {
+      if (!names.includes('get_code')) return json(response, 403, { error: 'this key cannot ask for logins' });
+      const question = loginQuestion.safeParse(await readJson(request));
+      if (!question.success) throw new BadRequest(z.prettifyError(question.error));
+      const answer = await askLogin(question.data);
+      log(JSON.stringify({ tool: 'ask_login' }));
+      return json(response, 200, answer);
+    }
     if (!names.includes(name)) return json(response, 403, { error: `this key cannot use ${name}` });
     const input = tools[name].input.safeParse(await readJson(request));
     if (!input.success) throw new BadRequest(z.prettifyError(input.error));

@@ -5,7 +5,8 @@
 # `-camera-back virtualscene`: this puts the QR code on the wall in front of its camera. `npm ci` in backend/share. For the browsers, in a folder outside
 # this repo whose path is in T_PC_TOOLS: `npm i playwright jsqr pngjs && npx playwright install chromium firefox`. Chrome is the one of this PC.
 #
-# `scripts/pc-test.sh` tests everything; `scripts/pc-test.sh page` only that part: page (needs no phone), phone, versions (needs the tablet on 5556 too).
+# `scripts/pc-test.sh` tests everything; `scripts/pc-test.sh page` only that part: page (needs no phone), phone, versions (needs the tablet on 5556 too),
+# agents (a login that an agent asks for; needs `npm ci` in backend/agent).
 # SHOTS=<folder> makes pictures there.
 cd "$(dirname "$0")/.."
 # The functions of the other test, without running it.
@@ -118,7 +119,7 @@ tap Send to a PC
 see On the PC, open this page
 shot t-1-ask
 tap Use the camera
-wait 2
+wait 4
 tap ~(?i)while using the app
 see That QR code is not one of T’s.
 never https://example.com
@@ -282,8 +283,141 @@ see It shows on the PC within a few seconds"
   that 'the PC has the one that was chosen' pc_says 'await page.getByLabel("Show password").click(); return pc.text()' 'Kite-Lantern-[34]'
 }
 
-for part in ${@:-page phone versions}; do "test_$part"; done
-[ -z "${SHOTS:-}" ] || for shot in $(on $phone shell "ls /sdcard/Android/data/$APP/files" 2> /dev/null | tr -d '\r' | grep '^t-.*png$'); do
+# An agent on the PC asks for a login (.claude/skills/logins), and the phone answers.
+test_agents() {
+  local agent=.claude/skills/logins/logins.mjs asking browser
+  export T_AGENT_DEV=1 T_AGENT_HEADLESS=1 T_AGENT_KEY=$OUT/agent-key.pem
+  rm -f $OUT/agent-*; cp scripts/agent-page.html $OUT/agent-page.html
+  node backend/agent/dev.mjs > $OUT/agent-service.log 2>&1 & local service=$!
+  node -e "require('http').createServer((q,a)=>a.setHeader('content-type','text/html').end(require('fs').readFileSync('$OUT/agent-page.html'))).listen(8791)" & local site=$!
+  # asks <site>: as the program does. What came goes to a file.
+  asks() { node --input-type=module -e "import { ask } from './$agent'; try { console.log(JSON.stringify(await ask('$1', 'Claude'))) } catch (e) { console.log(e.message) }; process.exit(0)" > $OUT/agent-answer.txt 2>&1; }
+  # Every play stops T, and Android then drops its notifications. So the question comes when the phone is there: `at ask asks <site>`.
+  local asked="home
+shell touch /sdcard/pc-ask
+wait 6
+shade
+tap Claude asks for a login
+see Your passwords are locked
+type 0=$MASTER
+tap =Open"
+  noticed() { for _ in $(seq 20); do on $phone shell dumpsys notification --noredact | grep -q 'Claude asks for a login' && return; sleep 1; done; return 1; }
+
+  a_vault
+  on $phone shell "pm grant $APP android.permission.CAMERA; setprop debug.t.device emulator-$phone"
+  node $agent pair > /dev/null 2>&1
+  asks https://harbour.example.com
+  that 'before the phone knows this PC, nobody is asked' grep -q 'No phone could be asked' $OUT/agent-answer.txt
+  wall "pc.picture(file, $(node --input-type=module -e "import { pairText } from './$agent'; import { createPrivateKey } from 'node:crypto'; import { readFileSync } from 'node:fs'; console.log(JSON.stringify(pairText(createPrivateKey(readFileSync('$T_AGENT_KEY')), 'Desk PC')))"))"
+  on $phone shell "am start -a android.media.action.STILL_IMAGE_CAMERA; sleep 4; input keyevent HOME; sleep 1" > /dev/null 2>&1
+  phone_does 'the phone scans the code of this PC, once' "$unlocked
+tap [Password settings]
+scroll Set up
+shot a-0-off
+tap Set up
+see Let agents on “Desk PC” ask for logins?
+shot a-1-allow
+tap =Allow
+scroll Remove
+shot a-2-on
+wait 4
+home"
+
+  on $phone shell "input keyevent SLEEP; sleep 1; am kill $APP"
+  asks https://www.harbour.example.com & asking=$!
+  that 'T was closed and the screen off: a notification' noticed
+  phone_does 'Android ended T before you tap: the question is still there, with the one login for this site' "shell input keyevent WAKEUP
+shell wm dismiss-keyguard
+${passwords/home/asked}
+see Your passwords are locked
+type 0=$MASTER
+tap =Open
+see harbour.example.com
+see Harbour Library
+see The PC gets the username and password of “Harbour Library”.
+never This login is not saved for
+shot a-3-approve
+type 0=not this one either
+tap Approve
+see That was not right, so nothing was sent
+type 0=$MASTER
+tap Approve
+see Sent. The program types it into harbour.example.com.
+shot a-4-sent"
+  wait $asking
+  that 'the program has it' grep -q '"username":"ana.harbour@example.com","password":"Kite-Lantern-1"' $OUT/agent-answer.txt
+  rm $OUT/agent-answer.txt
+
+  on $phone shell rm -f /sdcard/pc-ask; at ask asks https://bank.example.org & asking=$!
+  phone_does 'for a site without a login you see the list, and you refuse' "$asked
+see bank.example.org
+see Left out: 1 login marked “Never send to a PC”
+see Harbour Library
+shot a-5-other-site
+tap Harbour Library
+see This login is not saved for bank.example.org.
+tap Refuse
+see Refused. The agent gets nothing.
+home
+shade
+gone Claude asks for a login
+back"
+  wait $asking
+  that 'the agent hears that you refused' grep -q 'The owner refused' $OUT/agent-answer.txt
+
+  # The same signed question twice, as somebody who took over the service could send it. The first is answered: an open one may show again.
+  repeated() { node --input-type=module -e "import { ask } from './$agent'; import { writeFileSync } from 'node:fs'; const real = fetch
+    globalThis.fetch = (url, options) => { if (String(url).endsWith('/ask_login')) writeFileSync('$OUT/agent-question.json', options.body); return real(url, options) }
+    try { await ask('https://again.example.org', 'Claude') } catch (e) { console.log(e.message) }; process.exit(0)" > $OUT/agent-answer.txt 2>&1; }
+  on $phone shell rm -f /sdcard/pc-ask; at ask repeated & asking=$!
+  phone_does 'a question comes once' "$asked
+see again.example.org
+tap Refuse
+see Refused. The agent gets nothing.
+home"
+  wait $asking
+  on $phone shell dumpsys notification --noredact | grep -q "Claude asks for a login" && echo "note: it was there before the repeat"
+  echo "repeat: $(curl -s -m 20 -w ' %{http_code}' -H 'authorization: Bearer code' -d @$OUT/agent-question.json localhost:8788/ask_login)"; sleep 5
+  that '... and not again when somebody repeats it' eval '! on $phone shell dumpsys notification --noredact | grep -q "Claude asks for a login"'
+
+  node $agent open http://localhost:8791/ > /dev/null 2>&1
+  on $phone shell rm -f /sdcard/pc-ask; at ask node $agent login > $OUT/agent-login.txt 2>&1 & browser=$!
+  phone_does 'the whole way, with a page in Chrome' "$asked
+see localhost:8791
+tap Harbour Library
+type 0=$MASTER
+tap Approve
+see Sent."
+  wait $browser
+  that 'it is typed into the page' grep -q 'Typed: username and password' $OUT/agent-login.txt
+  node $agent read > $OUT/agent-read.txt
+  that '... which got both' grep -q 'page has 23 and 14' $OUT/agent-read.txt
+  that '... and the agent never saw them' eval '! grep -qiE "$SECRETS" $OUT/agent-login.txt $OUT/agent-read.txt $OUT/agent-service.log'
+  node $agent close > /dev/null
+
+  cp $OUT/agent-key.pem $OUT/agent-key-first.pem; rm $OUT/agent-key.pem
+  node $agent pair > /dev/null 2>&1; node $agent close > /dev/null
+  # The service takes it, but T does not know who signed it.
+  timeout 12 node --input-type=module -e "import { ask } from './$agent'; await ask('https://harbour.example.com', 'Claude')" > $OUT/agent-other.txt 2>&1
+  that 'another PC with the key of the service cannot ask' eval 'grep -q "Asked on the phone" $OUT/agent-other.txt && ! on $phone shell dumpsys notification --noredact | grep -q "Claude asks for a login"'
+  mv $OUT/agent-key-first.pem $OUT/agent-key.pem
+
+  phone_does 'you remove the PC in the settings' "$unlocked
+tap [Password settings]
+scroll Remove
+tap Remove
+see =Off
+wait 4"
+  asks https://harbour.example.com
+  that 'and nobody is asked any more' grep -q 'No phone could be asked' $OUT/agent-answer.txt
+  kill $service $site 2> /dev/null
+  tablet=$phone
+  that 'T left nothing in the cloud, the logs, the notifications or its readable files' nothing_leaked
+  tablet=5556
+}
+
+for part in ${@:-page phone versions agents}; do "test_$part"; done
+[ -z "${SHOTS:-}" ] || for shot in $(on $phone shell "ls /sdcard/Android/data/$APP/files" 2> /dev/null | tr -d '\r' | grep '^[ta]-.*png$'); do
   on $phone exec-out cat "/sdcard/Android/data/$APP/files/$shot" > "$SHOTS/$shot"
 done
 exit $failed
