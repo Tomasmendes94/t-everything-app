@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.module.Line
 import io.github.tomasmendes94.everything.core.ui.GroupRow
 import io.github.tomasmendes94.everything.core.ui.IconBadge
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
@@ -50,6 +51,28 @@ internal fun TodayPasswords(vault: Vault, memory: Memory, onOpen: () -> Unit, on
         }
         notes.forEachIndexed { i, (title, detail, onClick) ->
             GroupRow(groupShape(i + 1, notes.size + 1), onClick, color = Tone.Amber.soft) { TwoLines(title, detail, maxLines = 2) }
+        }
+    }
+}
+
+/** Like the card: never the name of a site or a username. */
+@Composable
+internal fun passwordsLine(vault: Vault, memory: Memory, backup: String): Line? {
+    val state by vault.state.collectAsStateWithLifecycle()
+    val logins by vault.logins.collectAsStateWithLifecycle()
+    val warnings by vault.warnings.collectAsStateWithLifecycle()
+    val times by memory.times.collectAsStateWithLifecycle()
+    val twice = logins.count { it.versions.size > 1 }
+    return when {
+        twice > 0 -> Line("${count(twice, "login")} with two versions", isNeeded = true)
+        warnings.isNotEmpty() -> Line(warnings.first().title, isNeeded = true)
+        times.isDue() -> Line("Time for a backup", isNeeded = true, backup)
+        else -> when (state) {
+            is VaultState.Open -> Line("Open · ${count(logins.size, "login")}")
+            is VaultState.Locked -> Line("Locked")
+            VaultState.None -> Line("Not set up yet")
+            VaultState.Looking -> null
+            VaultState.SignedOut -> Line("No vault on this device")
         }
     }
 }

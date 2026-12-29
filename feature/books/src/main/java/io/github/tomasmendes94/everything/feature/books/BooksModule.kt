@@ -7,11 +7,16 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.data.Cloud
 import io.github.tomasmendes94.everything.core.files.fileCloud
+import io.github.tomasmendes94.everything.core.module.CardOption
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.books.reader.ReadiumInspector
 import io.github.tomasmendes94.everything.feature.books.reader.ShelfScreen
 import io.github.tomasmendes94.everything.feature.books.reader.TodayBook
+import io.github.tomasmendes94.everything.feature.books.reader.bookLine
 import io.github.tomasmendes94.everything.feature.books.store.BookStore
 import io.github.tomasmendes94.everything.feature.books.store.CloudBookStore
 import java.time.LocalDate
@@ -26,14 +31,21 @@ class BooksModule(context: Context, cloud: Cloud, scope: CoroutineScope) : Featu
         CloudBookStore(it, cloud.module(id), fileCloud(it, cloud), ReadiumInspector(it), scope)
     }
 
+    override val place = Place(R.drawable.book_open, Tone.Violet, SHELF)
+    override val cardOptions = listOf(MOST)
+
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(SHELF) { ShelfScreen(store, onBack = { nav.popBackStack() }) }
     }
 
     @Composable
-    override fun TodayCard(nav: NavController) = TodayBook(store, onOpenAll = { nav.navigate(SHELF) })
+    override fun line(card: CardSettings) = bookLine(store)
+
+    @Composable
+    override fun TodayCard(nav: NavController, card: CardSettings) = TodayBook(store, card[MOST], onOpenAll = { nav.navigate(SHELF) })
 
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> = emptyList()
 }
 
+private val MOST = CardOption.Choice("most", "How many books", listOf(1, 2, 3), 1)
 private const val SHELF = "books/shelf"

@@ -16,12 +16,16 @@ fun publishShortcuts(context: Context, modules: List<FeatureModule>) {
             ShortcutInfoCompat.Builder(context, "${module.id}|${it.id}")
                 .setShortLabel(it.label)
                 .setIcon(IconCompat.createWithResource(context, it.icon))
-                .setIntent(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(ROUTE, it.route))
+                .setIntent(routeIntent(context, it.route))
                 .build()
         }
     }
     ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
 }
+
+/** Opens T on the screen [route]. */
+fun routeIntent(context: Context, route: String): Intent =
+    Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(ROUTE, route)
 
 /** The screen a tapped shortcut asks for, if [intent] comes from one. */
 fun shortcutRoute(intent: Intent?): String? = intent?.getStringExtra(ROUTE)

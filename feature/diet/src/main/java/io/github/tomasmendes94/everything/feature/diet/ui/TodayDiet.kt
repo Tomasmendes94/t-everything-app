@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.data.Days
+import io.github.tomasmendes94.everything.core.module.Line
 import io.github.tomasmendes94.everything.core.ui.GroupRow
 import io.github.tomasmendes94.everything.core.ui.IconBadge
 import io.github.tomasmendes94.everything.core.ui.Ring
@@ -44,6 +45,7 @@ import io.github.tomasmendes94.everything.core.ui.TwoLines
 import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.diet.MealRef
 import io.github.tomasmendes94.everything.feature.diet.R
+import io.github.tomasmendes94.everything.feature.diet.Routes
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.domain.Burned
 import io.github.tomasmendes94.everything.feature.diet.domain.Eaten
@@ -56,7 +58,10 @@ import kotlinx.coroutines.delay
 
 /** The top of the Today screen. What you do most is here, where the rest of the day does not move it. */
 @Composable
-internal fun TodayFigures(repository: DietRepository, lastChange: LastChange, onOpen: (HomeTab) -> Unit, onOpenMeal: (MealRef) -> Unit) {
+internal fun TodayFigures(
+    repository: DietRepository, lastChange: LastChange, burned: Boolean, steps: Boolean, weight: Boolean,
+    onOpen: (HomeTab) -> Unit, onOpenMeal: (MealRef) -> Unit,
+) {
     val today = rememberToday()
     val eaten = collected(today) { repository.eaten(Days(today, today)) }?.let(Eaten::of)
     val days = collected(today) { repository.overview(today, 7) }?.days
@@ -68,18 +73,18 @@ internal fun TodayFigures(repository: DietRepository, lastChange: LastChange, on
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             EatenRing(eaten, usual, onClick = { onOpen(HomeTab.DAY) })
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatPill(
+                if (burned) StatPill(
                     painterResource(R.drawable.ic_local_fire_department), "Usually burned", usual?.text() ?: "–", Tone.Amber,
                     onClick = { onOpen(HomeTab.BALANCE) },
                 )
-                StatPill(
+                if (steps) StatPill(
                     painterResource(R.drawable.ic_steps), "Steps", days?.last()?.measured?.steps?.let(::number) ?: "–", Tone.Teal,
                     onClick = { onOpen(HomeTab.BALANCE) },
                 )
                 // On the days of the reminder, until you did.
                 val isDue = weighing?.let { weightReminders(it.settings, it.weights, today, today, route = "").isNotEmpty() } == true
                 val last = weighing?.weights?.lastOrNull()
-                StatPill(
+                if (weight) StatPill(
                     painterResource(R.drawable.ic_monitor_weight), last?.let { (if (isDue) formatKg(it.kg) else "Weight") + ", ${it.date.relative(today).lowercaseFirst()}" } ?: "Weight",
                     if (isDue) "Add weight" else last?.let { formatKg(it.kg) } ?: "–", Tone.Violet,
                     onClick = { if (isDue) addingWeight = true else onOpen(HomeTab.WEIGHT) },
@@ -129,43 +134,12 @@ private fun String.lowercaseFirst() = if (this == "Today" || this == "Yesterday"
 
 /** The rest of the day: what you logged, what you planned and the tip. */
 @Composable
-internal fun TodayMeals(repository: DietRepository, lastChange: LastChange, onOpenMeal: (MealRef) -> Unit) {
+internal fun TodayMeals(repository: DietRepository, lastChange: LastChange, meals: Boolean, tips: Boolean, onOpenMeal: (MealRef) -> Unit) {
     val today = rememberToday()
-    val eaten = collected(today) { repository.eaten(Days(today, today)) }
-    val planned = collected(today) { repository.planned(Days(today, today)) }.orEmpty().filter { plan -> eaten?.none { it.id == plan.id } == true }
-    val activity = collected(today) { repository.activity(Days(today, today)) }?.get(today)
-    val tip = collected(today) { repository.tips(today) }?.firstOrNull()?.takeIf { !it.dismissed && it.date > today.minusDays(7) }
+    val tip = collected(today) { repository.tips(today) }?.firstOrNull()?.takeIf { tips && !it.dismissed && it.date > today.minusDays(7) }
 
     Column {
-        SectionHeader("Meals today")
-        val total = eaten?.let(Eaten::of)
-        listOfNotNull(total?.range?.let(::rangeText), total?.missing()).joinToString(". ").ifEmpty { null }?.let {
-            Text(it, Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (eaten?.isEmpty() == true && planned.isEmpty()) {
-            Text("Nothing logged yet.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        val exercise = activity?.measured?.exerciseMinutes?.takeIf { it > 0 }?.let { "$it min exercise so far" }
-        val rows = eaten.orEmpty().size + planned.size + (if (activity?.plan != null || exercise != null) 1 else 0)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            eaten.orEmpty().forEachIndexed { index, meal ->
-                MealRow(meal, eaten = true, groupShape(index, rows), onClick = { onOpenMeal(MealRef(meal, planned = false)) }, badge = true)
-            }
-            planned.forEachIndexed { index, meal ->
-                MealRow(
-                    meal, eaten = false, groupShape(eaten.orEmpty().size + index, rows), badge = true,
-                    onClick = {
-                        repository.saveEaten(meal.copy(added = System.currentTimeMillis()))
-                        lastChange.set("${meal.name}: logged as eaten") { repository.deleteEaten(meal.id) }
-                    },
-                    onEdit = { onOpenMeal(MealRef(meal, planned = true)) },
-                )
-            }
-            if (activity?.plan != null || exercise != null) GroupRow(groupShape(rows - 1, rows), onClick = null) {
-                IconBadge(painterResource(R.drawable.ic_directions_run), Tone.Teal)
-                TwoLines(activity?.plan ?: "Exercise", listOfNotNull("Planned activity".takeIf { activity?.plan != null }, exercise).joinToString(" · "))
-            }
-        }
+        if (meals) MealsOfToday(repository, lastChange, onOpenMeal)
         tip?.let {
             Tile(Modifier.fillMaxWidth().padding(top = 12.dp), color = Tone.Violet.soft.copy(alpha = 0.55f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,4 +151,54 @@ internal fun TodayMeals(repository: DietRepository, lastChange: LastChange, onOp
             }
         }
     }
+}
+
+@Composable
+private fun MealsOfToday(repository: DietRepository, lastChange: LastChange, onOpenMeal: (MealRef) -> Unit) {
+    val today = rememberToday()
+    val eaten = collected(today) { repository.eaten(Days(today, today)) }
+    val planned = collected(today) { repository.planned(Days(today, today)) }.orEmpty().filter { plan -> eaten?.none { it.id == plan.id } == true }
+    val activity = collected(today) { repository.activity(Days(today, today)) }?.get(today)
+
+    SectionHeader("Meals today")
+    val total = eaten?.let(Eaten::of)
+    listOfNotNull(total?.range?.let(::rangeText), total?.missing()).joinToString(". ").ifEmpty { null }?.let {
+        Text(it, Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (eaten?.isEmpty() == true && planned.isEmpty()) {
+        Text("Nothing logged yet.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    val exercise = activity?.measured?.exerciseMinutes?.takeIf { it > 0 }?.let { "$it min exercise so far" }
+    val rows = eaten.orEmpty().size + planned.size + (if (activity?.plan != null || exercise != null) 1 else 0)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        eaten.orEmpty().forEachIndexed { index, meal ->
+            MealRow(meal, eaten = true, groupShape(index, rows), onClick = { onOpenMeal(MealRef(meal, planned = false)) }, badge = true)
+        }
+        planned.forEachIndexed { index, meal ->
+            MealRow(
+                meal, eaten = false, groupShape(eaten.orEmpty().size + index, rows), badge = true,
+                onClick = {
+                    repository.saveEaten(meal.copy(added = System.currentTimeMillis()))
+                    lastChange.set("${meal.name}: logged as eaten") { repository.deleteEaten(meal.id) }
+                },
+                onEdit = { onOpenMeal(MealRef(meal, planned = true)) },
+            )
+        }
+        if (activity?.plan != null || exercise != null) GroupRow(groupShape(rows - 1, rows), onClick = null) {
+            IconBadge(painterResource(R.drawable.ic_directions_run), Tone.Teal)
+            TwoLines(activity?.plan ?: "Exercise", listOfNotNull("Planned activity".takeIf { activity?.plan != null }, exercise).joinToString(" · "))
+        }
+    }
+}
+
+@Composable
+internal fun healthLine(repository: DietRepository): Line? {
+    val today = rememberToday()
+    val eaten = collected(today) { repository.eaten(Days(today, today)) }?.let(Eaten::of) ?: return null
+    val steps = collected(today) { repository.activity(Days(today, today)) }?.get(today)?.measured?.steps
+    val weighing by repository.weighing.collectAsStateWithLifecycle()
+    if (weighing?.let { weightReminders(it.settings, it.weights, today, today, route = "").isNotEmpty() } == true) {
+        return Line("Time to weigh yourself", isNeeded = true, Routes.ADD_WEIGHT)
+    }
+    return Line(listOfNotNull("${number(eaten.kcal)} kcal eaten", steps?.let { "${number(it)} steps" }).joinToString(" · "))
 }

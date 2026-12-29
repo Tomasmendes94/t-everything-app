@@ -104,6 +104,13 @@ class Player(private val context: Context, private val library: Library, scope: 
 
     fun pause() = act { exo?.pause() }
 
+    /** The book you were in, for a button that is not on a screen of T. Right after T starts, it is still finding the books. */
+    fun toggleLast() = act {
+        val found = withTimeoutOrNull(10_000) { library.state.first { it is LibraryState.Ready && (it.books.isNotEmpty() || !it.scanning) } }
+        val last = state.value.book ?: (found as? LibraryState.Ready)?.books.orEmpty().lastPlayed(_progress.value.orEmpty()) ?: return@act
+        toggle(last.id)
+    }
+
     fun seek(bookId: String, bookMs: Long) = act { move(bookId, bookMs, byYou = true) }
 
     fun skip(bookId: String, ms: Long) = act { move(bookId, position(bookId) + ms, byYou = true) }

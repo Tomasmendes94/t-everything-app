@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +43,9 @@ val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /** On a tablet a form or a list of settings does not get wider than this. */
 val FORM_WIDTH = 640.dp
+
+/** Whether the screen that asks is a place in the bar. Then it has no arrow back: you leave it with the bar. */
+val LocalIsTab = staticCompositionLocalOf<@Composable () -> Boolean> { { false } }
 
 /** A screen of T: a tinted top with the title and [header], and the rest on a white sheet. */
 @Composable
@@ -56,9 +60,10 @@ fun TScreen(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) = TintedPage(tint) {
+    val isTab = LocalIsTab.current()
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { TTopBar(title, subtitle, onBack, actions) },
+        topBar = { TTopBar(title, subtitle, onBack.takeUnless { isTab }, actions) },
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         bottomBar = bottomBar,
     ) { insets ->

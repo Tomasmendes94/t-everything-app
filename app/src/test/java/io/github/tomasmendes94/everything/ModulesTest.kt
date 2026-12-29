@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
@@ -28,7 +29,7 @@ class ModulesTest {
         override fun NavGraphBuilder.screens(nav: NavController) = composable("sample/home") {}
 
         @Composable
-        override fun TodayCard(nav: NavController) = Unit
+        override fun TodayCard(nav: NavController, card: CardSettings) = Unit
 
         override suspend fun reminders(from: LocalDate, to: LocalDate) =
             listOf(

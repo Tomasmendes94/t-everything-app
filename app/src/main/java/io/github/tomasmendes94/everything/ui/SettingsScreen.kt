@@ -38,6 +38,7 @@ fun SettingsScreen(nav: NavController, app: TApp) {
                     }
                 }
             }
+            if (email != null) ArrangeSection(nav, app)
             RemindersSection(app.reminders)
             if (email != null) CodesSection(app.codes)
             WatchSection(app.watchLink)

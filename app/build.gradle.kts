@@ -114,6 +114,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.play.services.wearable)
+    implementation(libs.reorderable)
     implementation(libs.kotlinx.coroutines.play.services)
 
     coreLibraryDesugaring(libs.desugar)

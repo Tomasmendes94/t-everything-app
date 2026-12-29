@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.tomasmendes94.everything.core.module.Line
 import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
@@ -98,12 +99,12 @@ private fun AlertTile(alert: Alert, new: Boolean) = Tile(Modifier.widthIn(max = 
 
 /** At the top of Today, as long as you have not opened them. */
 @Composable
-fun NewAlerts(repository: AlertRepository, onOpen: () -> Unit) {
+fun NewAlerts(repository: AlertRepository, most: Int, from: Priority = Priority.LOW, onOpen: () -> Unit) {
     val alerts by repository.alerts.collectAsStateWithLifecycle()
-    val new = alerts.orEmpty().filterNot { it.seen }.sortedByDescending { it.priority }
+    val new = alerts.orEmpty().filter { !it.seen && it.priority >= from }.sortedByDescending { it.priority }
     if (new.isEmpty()) return
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        new.take(MOST_ON_TODAY).forEach { alert ->
+        new.take(most).forEach { alert ->
             val color = when (alert.priority) {
                 Priority.ALARM -> MaterialTheme.colorScheme.errorContainer
                 Priority.HIGH -> Tone.Orange.soft
@@ -115,7 +116,7 @@ fun NewAlerts(repository: AlertRepository, onOpen: () -> Unit) {
                 if (alert.text.isNotEmpty()) Text(alert.text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (new.size > MOST_ON_TODAY) TextButton(onOpen) { Text("${new.size - MOST_ON_TODAY} more") }
+        if (new.size > most) TextButton(onOpen) { Text("${new.size - most} more") }
     }
 }
 
@@ -129,6 +130,17 @@ fun LastAlert(repository: AlertRepository, onOpen: () -> Unit) {
         if (last == null) "None in the last 30 days" else "Last: ${last.title} · ${ago(last.sent)}",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@Composable
+internal fun alertsLine(repository: AlertRepository): Line? {
+    val alerts = repository.alerts.collectAsStateWithLifecycle().value ?: return null
+    val new = alerts.filterNot { it.seen }
+    return when {
+        new.size == 1 -> Line("New: ${new[0].title}", isNeeded = true)
+        new.isNotEmpty() -> Line("${new.size} new alerts", isNeeded = true)
+        else -> Line(alerts.firstOrNull()?.let { "Last: ${it.title} · ${ago(it.sent)}" } ?: "None in the last 30 days")
+    }
 }
 
 private fun details(alert: Alert) = listOfNotNull(alert.source, ago(alert.sent)).joinToString(" · ")
@@ -146,5 +158,3 @@ private fun open(context: Context, link: String) {
         // No browser on this device.
     }
 }
-
-private const val MOST_ON_TODAY = 3

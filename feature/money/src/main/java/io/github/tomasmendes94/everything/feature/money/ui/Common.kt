@@ -71,17 +71,17 @@ internal fun Detail(text: String) {
 }
 
 @Composable
-internal fun DueLine(due: Due) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+internal fun DueLine(due: Due, amount: Boolean = true) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
     Column(Modifier.weight(1f)) {
         Text(due.bill.name, style = MaterialTheme.typography.bodyLarge)
         Detail(due.detail())
     }
-    Text(due.bill.cents.euros(), style = MaterialTheme.typography.titleMedium)
+    if (amount) Text(due.bill.cents.euros(), style = MaterialTheme.typography.titleMedium)
 }
 
-internal fun MonthView.warnings() = buildList {
+internal fun MonthView.warnings(amounts: Boolean = true) = buildList {
     for (state in accounts) {
-        state.shortCents?.let { add("${state.account.title} is ${(-it).euros()} short for bills.") }
+        state.shortCents?.let { add("${state.account.title} is ${if (amounts) (-it).euros() + " " else ""}short for bills.") }
     }
     for (state in accounts) {
         if (state.stale) add("${state.account.title}: nothing after ${state.until.short()}.")

@@ -26,4 +26,6 @@ dependencies {
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
     api(libs.androidx.navigation.compose)
+    // Tone: the colour of a module.
+    api(project(":core:ui"))
 }

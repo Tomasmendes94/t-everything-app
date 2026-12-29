@@ -9,8 +9,13 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.ai.Ai
+import io.github.tomasmendes94.everything.core.module.Action
+import io.github.tomasmendes94.everything.core.module.CardOption
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.audiobooks.library.FolderLibrary
 import io.github.tomasmendes94.everything.feature.audiobooks.organise.OrganiseScreen
 import io.github.tomasmendes94.everything.feature.audiobooks.organise.Organiser
@@ -18,6 +23,7 @@ import io.github.tomasmendes94.everything.feature.audiobooks.player.BooksScreen
 import io.github.tomasmendes94.everything.feature.audiobooks.player.Player
 import io.github.tomasmendes94.everything.feature.audiobooks.player.PlayerScreen
 import io.github.tomasmendes94.everything.feature.audiobooks.player.TodayAudiobook
+import io.github.tomasmendes94.everything.feature.audiobooks.player.audiobookLine
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -43,6 +49,10 @@ class AudiobooksModule(context: Context, ai: Ai, private val scope: CoroutineSco
         }
     }
 
+    override val place = Place(R.drawable.ic_headphones, Tone.Amber, BOOKS)
+    override val cardOptions = listOf(COVER)
+    override val actions = listOf(Action("play", "Play or pause audiobook", R.drawable.ic_play) { player.toggleLast() })
+
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(BOOKS) {
             val choose = rememberLauncherForActivityResult(OpenDocumentTree()) { folder: Uri? ->
@@ -63,8 +73,11 @@ class AudiobooksModule(context: Context, ai: Ai, private val scope: CoroutineSco
     }
 
     @Composable
-    override fun TodayCard(nav: NavController) =
-        TodayAudiobook(library, player, onOpenAll = { nav.navigate(BOOKS) }, onOpen = { nav.navigate(player(it)) })
+    override fun line(card: CardSettings) = audiobookLine(library, player, ::player)
+
+    @Composable
+    override fun TodayCard(nav: NavController, card: CardSettings) =
+        TodayAudiobook(library, player, card[COVER], onOpenAll = { nav.navigate(BOOKS) }, onOpen = { nav.navigate(player(it)) })
 
     /** You may have copied books into the folder since. */
     override suspend fun refresh() {
@@ -73,6 +86,8 @@ class AudiobooksModule(context: Context, ai: Ai, private val scope: CoroutineSco
 
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> = emptyList()
 }
+
+private val COVER = CardOption.Switch("cover", "Cover")
 
 private const val BOOKS = "audiobooks/books"
 private const val PLAYER = "audiobooks/player/{id}"
