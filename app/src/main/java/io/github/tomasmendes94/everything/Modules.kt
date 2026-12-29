@@ -10,6 +10,7 @@ import io.github.tomasmendes94.everything.feature.birthdays.BirthdaysModule
 import io.github.tomasmendes94.everything.feature.books.BooksModule
 import io.github.tomasmendes94.everything.feature.codes.CodesModule
 import io.github.tomasmendes94.everything.feature.diet.DietModule
+import io.github.tomasmendes94.everything.feature.lisbon.LisbonModule
 import io.github.tomasmendes94.everything.feature.money.MoneyModule
 import io.github.tomasmendes94.everything.feature.passwords.PasswordsModule
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ fun createModules(context: Context, cloud: Cloud, scope: CoroutineScope): List<F
     AudiobooksModule(context, Ai(cloud), scope),
     BooksModule(context, cloud, scope),
     BirthdaysModule(context, cloud, scope),
+    LisbonModule(cloud, scope),
     AlertsModule(context, cloud, scope),
     CodesModule(context, cloud, scope),
 )

@@ -106,6 +106,7 @@ dependencies {
     implementation(project(":feature:books"))
     implementation(project(":feature:codes"))
     implementation(project(":feature:diet"))
+    implementation(project(":feature:lisbon"))
     implementation(project(":feature:money"))
     implementation(project(":feature:passwords"))
 

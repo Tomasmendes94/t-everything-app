@@ -1,0 +1,93 @@
+package io.github.tomasmendes94.everything.feature.lisbon
+
+import io.github.tomasmendes94.everything.core.data.Fields
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
+
+// What is synced, and how it is written in Firestore. backend/lisbon writes it, on Mondays:
+//   modules/lisbon/events/<id>    a tip. T only adds "opinion", "reason" and "opinionAt", which the next run learns from.
+//   modules/lisbon/jobs/events    how the last run went
+
+enum class Opinion(val key: String) { INTERESTED("interested"), NO("no") }
+
+data class Tip(
+    val id: String,
+    val title: String,
+    val link: String,
+    /** The days on which you can go, first one first. Never empty. */
+    val days: List<LocalDate>,
+    val time: LocalTime?,
+    val place: String?,
+    val area: String?,
+    val price: String?,
+    val summary: String,
+    /** Only if there is something to do for it, such as booking. */
+    val howToGetIn: String?,
+    /** A big show, for which tickets go when the sale opens. */
+    val big: Boolean,
+    val saleDay: LocalDate?,
+    val opinion: Opinion?,
+) {
+    /** The first day from [today] on, or null when it is over. */
+    fun next(today: LocalDate): LocalDate? = days.firstOrNull { it >= today }
+
+    companion object {
+        /** Null when it is not complete. */
+        fun from(id: String, fields: Fields): Tip? {
+            return Tip(
+                id = id,
+                title = fields.text("title") ?: return null,
+                link = fields.text("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null,
+                days = (fields["days"] as? List<*>).orEmpty().mapNotNull { day(it) }.sorted().ifEmpty { return null },
+                time = fields.text("time")?.let { runCatching { LocalTime.parse(it) }.getOrNull() },
+                place = fields.text("place"),
+                area = fields.text("area"),
+                price = fields.text("price"),
+                summary = fields.text("summary").orEmpty(),
+                howToGetIn = fields.text("howToGetIn"),
+                big = fields["big"] == true,
+                saleDay = day(fields["saleDay"]),
+                opinion = Opinion.entries.firstOrNull { it.key == fields["opinion"] },
+            )
+        }
+
+        private fun Fields.text(name: String) = (this[name] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+
+        private fun day(value: Any?) = (value as? String)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    }
+}
+
+/** How the last run went. */
+data class LastRun(val succeeded: Instant?, val failed: Boolean) {
+    companion object {
+        fun from(fields: Fields?): LastRun = LastRun(
+            succeeded = (fields?.get("succeededAt") as? Number)?.toLong()?.let(Instant::ofEpochMilli),
+            // A run counts as failed from its start, until it ends well.
+            failed = fields?.get("running") != true && ((fields?.get("failures") as? Number)?.toInt() ?: 0) > 0,
+        )
+    }
+}
+
+internal class Tips(
+    /** By the day on which you can go first. */
+    val thisWeek: Map<LocalDate, List<Tip>>,
+    val later: List<Tip>,
+    val saved: List<Tip>,
+)
+
+/** What goes where. A tip for later moves to the week itself when its time has come. */
+internal fun Collection<Tip>.sorted(today: LocalDate): Tips {
+    val sunday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+    val coming = filter { it.opinion != Opinion.NO }.mapNotNull { tip -> tip.next(today)?.let { it to tip } }
+        .sortedWith(compareBy({ it.first }, { it.second.time ?: LocalTime.MAX }, { it.second.title }))
+    val (week, later) = coming.partition { it.first <= sunday }
+    return Tips(
+        // For a big show it is too late by then, unless you marked it: you may have the tickets.
+        thisWeek = week.filter { !it.second.big || it.second.opinion == Opinion.INTERESTED }.groupBy({ it.first }, { it.second }),
+        later = later.map { it.second },
+        saved = coming.map { it.second }.filter { it.opinion == Opinion.INTERESTED },
+    )
+}

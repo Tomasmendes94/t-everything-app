@@ -1,6 +1,7 @@
 # Finding things to do in Lisbon
 
-Step 1: the loop, run on a PC. Not a cloud job yet, and T does not show it yet.
+A Cloud Run job, `t-lisbon`, that puts at most 20 tips a week in T (`feature/lisbon`). Mondays at 8:00 Lisbon time, from that day to Sunday;
+at 11:00 it tries again if that failed. After two failed runs in a row it sends an alert, and one when big ticket sales open.
 
 1. **Collect** (`sources.mjs`, no AI): reads the calendars into one list, each event once.
 2. **Hunt** (`agent.mjs`): a Gemini model with five tools: `list_candidates`, `search`, `open_page`, `propose`, `finish`. Code keeps the
@@ -21,12 +22,22 @@ since the last run counts: `known.json` holds what earlier runs saw. For small t
 | `web.mjs` | Opens pages: only public addresses, three at a time per site, and a site that refuses is left alone |
 | `dates.mjs` | Lisbon days, and whether a quote really says a day |
 | `vertex.mjs` | Gemini with tools, single questions and Google Search; counts the cost and stops at the budget |
+| `week.mjs` | One week: reads the settings and opinions from the database, runs the loop, saves the tips. Its first lines list the documents |
+| `job.mjs`, `main.mjs` | One run at a time, how it went, and the start in the cloud |
+| `alerts.mjs`, `firestore.mjs`, `identity.mjs` | T's alerts and database, and the job's own identity |
+| `dev.mjs` | `npm run dev`: made-up tips in the Firestore emulator, for a debug build of T |
 | `run.mjs` | One run on this PC; its first lines say how |
 
 Page text is untrusted. The model can open only addresses that code, a search or an opened page gave it, so a page cannot make it send
 the taste somewhere; and title, days, place, price and link are written by code where the page has them as data.
 
-The taste, the area, the topics and the results are not in this repo: `run.mjs --settings <folder>` reads `taste.md` and `config.json`
+The taste, the area and the topics are not in this repo. The job reads them from `modules/lisbon/job/settings`; `{month}` in a topic becomes the month.
+What you mark in T as interesting or not for you goes along with the taste. A tip comes back after four weeks at the earliest, and never when you marked it.
+
+On a PC it is files: `run.mjs --settings <folder>` reads `taste.md` and `config.json`
 (`area`, `areas`, `most`, `beats`, `viralAreas`, `linkLists`, `watchLists`, `startPages`) there and writes to `runs/`. With `--live` it also updates `known.json` and `seen.json`.
+
+Publish: `T_PROJECT=... ./deploy.sh`, with `T_SCHEDULE=1` for the schedule. A run by hand in a week that is done: `gcloud run jobs execute t-lisbon
+--region europe-southwest1 --update-env-vars T_AGAIN=1`. What a run found and cost is in `modules/lisbon/runs/<monday>`.
 
 `npm test` runs the tests, without network.

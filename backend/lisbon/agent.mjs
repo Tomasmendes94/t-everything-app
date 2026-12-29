@@ -57,13 +57,13 @@ export function pick(events, most) {
   return { picked, left };
 }
 
-export async function hunt({ model, thinking, searchModel, vertex, web, check, candidates, limits, beats = [], seen = [], log = () => {}, now = Date.now, ...about }) {
+export async function hunt({ model, thinking, searchModel, vertex, web, check, candidates, limits, beats = [], seen = [], skip = [], log = () => {}, now = Date.now, ...about }) {
   const { today, from, to } = about;
   const started = now();
   const used = { searches: 0, pages: 0, proposals: 0 };
   const accepted = [];
   const refused = [];
-  const proposed = new Set();
+  const proposed = new Set(skip); // what was shown before counts as proposed
   const pages = { ...startPages, ...about.startPages };
   // A page can only be opened if its address came from code, a search or an opened page. So a page cannot make the
   // model send what it knows to an address of its choosing.
