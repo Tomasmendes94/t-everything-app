@@ -563,6 +563,9 @@ fingerprint or the master password, or refuse. Each time, one login.
 - **The agent does not see the password.** A program (`.claude/skills/logins`) opens a Chrome of its own, asks T, and types the login into the page. It types only
   when the page is still at the address that you approved, and prints nothing of it. This keeps a password out of chats and logs. It is no wall against an agent
   that means harm: that one controls the same PC.
+- **A secret without a website, such as an API key, goes to a file on the PC** (decided on 2026-12-29). The agent gives its name and what it is for, and you choose
+  and approve it the same way. T says that it is saved in a file, and the signature tells the two kinds apart. The agent uses the file without printing it and
+  deletes it, and after an hour it is deleted anyway. Until then the agent, and every program that runs as you, can read it: websites keep the way above.
 - **Only the PC that you scanned can ask.** It signs each question, and T knows its key from a QR code that you scan once. So neither `backend/agent`, which only passes
   the question on, nor who takes it over, can ask for a login or change which site you read.
 - **The answer goes the way of the QR page:** encrypted for that one program, through `backend/share`, once, for at most a minute. A refusal looks the same from outside.

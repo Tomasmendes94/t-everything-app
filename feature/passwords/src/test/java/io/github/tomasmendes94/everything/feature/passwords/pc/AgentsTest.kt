@@ -12,14 +12,16 @@ class AgentsTest {
     private val vector = JSONObject(File("../../.claude/skills/logins/vector.json").readText())
     private val pair = vector.getString("pair")
     private val pc = checkNotNull(AgentPc.read(pair))
-    private val asked = vector.getJSONObject("question").let { all -> all.keys().asSequence().associateWith { all.getString(it) } }
+    private fun read(name: String) = vector.getJSONObject(name).let { all -> all.keys().asSequence().associateWith { all.getString(it) } }
+    private val asked = read("question")
+    private val secret = read("secret")
     private val at = asked.getValue("at").toLong()
 
     @Test
     fun aQuestionOfThePcIsRead() {
         assertEquals("Desk PC", pc.name)
         val question = checkNotNull(pc.question(asked, at + 1_000))
-        assertEquals("harbour.example.com", question.site)
+        assertEquals("harbour.example.com", question.wanted)
         assertEquals("Claude é", question.source)
         assertEquals(asked.getValue("code").split(".")[1], question.code.id)
     }
@@ -33,6 +35,16 @@ class AgentsTest {
         changes.forEach { (name, value) -> assertNull(name, pc.question(asked + (name to value), at)) }
         asked.keys.forEach { assertNull(it, pc.question(asked - it, at)) }
         assertNull(pc.question(asked + ("signature" to "?"), at))
+    }
+
+    @Test
+    fun aSecretForAFileSaysSo() {
+        val question = checkNotNull(pc.question(secret, at))
+        assertEquals(listOf("Weather API key", "Test the forecast é", null), listOf(question.wanted, question.use, question.asker))
+        // Not what it is called, not what it is for, and it cannot pass for a page, or a page for this.
+        listOf("secret" to "Bank", "use" to "Something else", "site" to "https://www.harbour.example.com").forEach { assertNull(it.first, pc.question(secret + it, at)) }
+        secret.keys.forEach { assertNull(it, pc.question(secret - it, at)) }
+        assertNull(pc.question(asked - "site" + ("secret" to asked.getValue("site")) + ("use" to "x"), at))
     }
 
     @Test

@@ -143,7 +143,8 @@ class PasswordsModule(private val context: Context, cloud: Cloud, private val sc
         fun time(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime()
         // The clock of the PC can be ahead, and then it would come too late.
         return Reminder(
-            "asked-${code.id}", minOf(time(at), LocalDateTime.now()), time(until), "$source asks for a login", "For $site. Tap to choose, approve or refuse.",
+            "asked-${code.id}", minOf(time(at), LocalDateTime.now()), time(until), if (asker == null) "$source asks for “$wanted”" else "$source asks for a login",
+            "For ${use ?: wanted}. Tap to choose, approve or refuse.",
             ReminderChannel("logins_for_agents", "Logins for agents", "When an agent on your PC asks for a login", Priority.HIGH), ASKED,
         )
     }

@@ -1,11 +1,19 @@
 {
   "made": "With signed() and pairText() of logins.mjs, for AgentsTest.kt. The private key was thrown away.",
-  "pair": "TA1.RGVzayBQQw.BNz_k26aTyldxHPxrgpZCRxhT0nMqYD-kuhP4QvIZAvmlYW9-Izio_L93VbU-YzKCW0NA0WZtRQnhWYmVHnKQ64",
+  "pair": "TA1.RGVzayBQQw.BCj39JvWMSGI-rjUvD64tKX7WHaoGfzmSpFLH3pDY1NUWM4YPAkcs7V6eKxwcCUa3dQXGroeYjDo6qPnlkcoNKU",
   "question": {
     "site": "https://www.harbour.example.com",
     "source": "Claude é",
     "at": "1800000000000",
-    "code": "T1.Yw3NKWbEM2aRElRIu7JbT_QSpJxzLbLIq8G4WBvXEN0.BP6MGc4JBRkevCmKkkV5JTHybwzs4kYGOei8Oct_cGqCanebTPlpuKDlOcf2L7PTCtaqj4DjDx0Siq_WiiznLqA",
-    "signature": "MEQCIERRKM3wFT-9Viy472nzjP2xAXfHjp2xqHDaOJCi9p4xAiBqztGpUnN6zH3R5FK8-u-uMj_XuIj6deWEHNA0qQwExQ"
+    "code": "T1.30GYP8-8ae_r5Z92fbMnVAimOf1RK070x4xPuzM7zlU.BK1WRLpmv0RhertaLBjT-LyW446GyeqpGCCCLdKzUZtNSwsCgxqw2tzJZxha_4Q0GIDHCWLUMjppjzpl6A3yW8U",
+    "signature": "MEQCIHadoUXBVuOLXniyqJBak3YLAg55bavq7lGjINmeurltAiBbUB3RegRhYfcP47UWu-yehbKbdaYQhwQygSfFoq-bbw"
+  },
+  "secret": {
+    "secret": "Weather API key",
+    "use": "Test the forecast é",
+    "source": "Claude é",
+    "at": "1800000000000",
+    "code": "T1.lNQiAWQqYprS973sL_KACu_Bx2rf7icKpsdByV8dq_k.BHRM_mK72wSOCUtlvqLucBLhdkL-Qp-aiyYA7QMcu9qHYoiJMNPKv2mqphpVCYIrODW1hHvYgNUAHv3SFlhBbVA",
+    "signature": "MEQCIBiLxvr72lIUv3ne954Hf7LnywsVCquoVBRs7PxcwyAMAiB84JgKdaZt0-on0hZWC_bOemjVWQtSqENUh3ZCMoDj4g"
   }
 }

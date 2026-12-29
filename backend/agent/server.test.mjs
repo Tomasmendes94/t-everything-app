@@ -251,6 +251,15 @@ test('a question for a login goes to the phone as it is, and nothing is kept', a
   assert.ok(!logged.join().includes('shop'));
 });
 
+test('a question for a secret goes the same way', async () => {
+  const { site, ...rest } = question;
+  const secret = { ...rest, secret: 'Weather API key', use: 'Test the forecast' };
+  assert.deepEqual((await post('/ask_login', secret, 'key-c')).body, { devices: 1 });
+  assert.deepEqual(pushed[0].data, { ...secret, module: 'passwords', id: 'a'.repeat(43), at: '1700000000000' });
+  for (const wrong of [{ secret: 'a\nb' }, { use: '' }, { use: undefined }]) assert.equal((await post('/ask_login', { ...secret, ...wrong }, 'key-c')).status, 400);
+  assert.ok(!logged.join().includes('Weather'));
+});
+
 test('only the code key can ask for a login, and only in the right form', async () => {
   for (const [key, status] of [['key-a', 403], ['key-r', 403], [undefined, 401]]) assert.equal((await post('/ask_login', question, key)).status, status);
   for (const wrong of [{ site: 'javascript:alert(1)' }, { source: 'a\nb' }, { code: 'T1.x.y' }, { signature: '' }, { at: 'now' }]) {
