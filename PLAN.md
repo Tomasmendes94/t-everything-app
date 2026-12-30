@@ -585,7 +585,7 @@ No desktop app. In Windows programs you copy and paste.
 An agent on the PC that has to log in somewhere for you asks T. The phone shows who asks and for which site; you choose the login, and approve it with the
 fingerprint or the master password, or refuse. Each time, one login.
 
-- **The agent does not see the password.** A program (`.claude/skills/logins`) opens a Chrome of its own, asks T, and types the login into the page. It types only
+- **The agent does not see the password.** A program (`.claude/skills/logins`, which is only on the PC of the owner and not in this repo) opens a Chrome of its own, asks T, and types the login into the page. It types only
   when the page is still at the address that you approved, and prints nothing of it. This keeps a password out of chats and logs. It is no wall against an agent
   that means harm: that one controls the same PC.
 - **A secret without a website, such as an API key, goes to a file on the PC** (decided on 2026-12-29). The agent gives its name and what it is for, and you choose

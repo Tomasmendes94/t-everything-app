@@ -9,7 +9,7 @@ import org.junit.Test
 
 class AgentsTest {
     /** Made by the program on the PC itself. */
-    private val vector = JSONObject(File("../../.claude/skills/logins/vector.json").readText())
+    private val vector = JSONObject(File("src/test/resources/agent-vector.json").readText())
     private val pair = vector.getString("pair")
     private val pc = checkNotNull(AgentPc.read(pair))
     private fun read(name: String) = vector.getJSONObject(name).let { all -> all.keys().asSequence().associateWith { all.getString(it) } }

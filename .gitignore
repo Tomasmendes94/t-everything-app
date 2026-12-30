@@ -23,3 +23,6 @@ google-services.json
 /private/
 /.orchestrate/
 HANDOVER.md
+
+# Skills for agents stay on this PC
+/.claude/skills/
