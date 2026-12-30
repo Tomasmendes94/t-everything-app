@@ -1,6 +1,7 @@
 package io.github.tomasmendes94.everything
 
 import android.content.Intent
+import android.graphics.Point
 import android.os.SystemClock
 import android.util.Base64
 import androidx.health.connect.client.HealthConnectClient
@@ -58,12 +59,18 @@ class PlaySteps {
             "tap" -> press(what) { it.click() }
             "maybe" -> if (waitUntil(4_000) { device.hasObject(selector(what)) }) press(what) { it.click() } // a screen that comes only once
             "hold" -> press(what) { it.click(1_000) }
+            // To a place in percent of the screen: `drag [T bubble]=20 30`
+            "drag" -> press(what.substringBefore("=")) {
+                val (x, y) = what.substringAfter("=").split(" ").map { part -> part.toInt() }
+                it.drag(Point(device.displayWidth * x / 100, device.displayHeight * y / 100), 1_500)
+            }
+            "left" -> check(waitUntil(PATIENCE) { device.findObject(selector(what))?.let { it.visibleCenter.x < device.displayWidth / 4 && it.visibleCenter.y < device.displayHeight / 2 } == true }) { "Not at the top left" }
             "see" -> find(what)
             "gone" -> check(waitUntil(PATIENCE) { !device.hasObject(selector(what)) }) { "Still there" }
             "once" -> check(waitUntil(5_000) { device.findObjects(selector(what)).size == 1 }) { "Not there exactly once" }
             "never" -> check(!waitUntil(4_000) { device.hasObject(selector(what)) }) { "Appeared" }
             "scroll" -> repeat(8) {
-                if (!device.hasObject(selector(what))) device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.6f)
+                if (!waitUntil(700) { device.hasObject(selector(what)) }) device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.6f)
             }
             "type" -> retrying {
                 val field = what.substringBefore("=").toInt()

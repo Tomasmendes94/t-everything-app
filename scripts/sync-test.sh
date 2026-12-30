@@ -96,6 +96,8 @@ test_birthdays() {
 
 local start='open
 tap Sign in with Google
+see Meals today
+scroll Set up
 tap Set up
 tap Get started'
 check 'sign in and set up' "$start
@@ -104,6 +106,8 @@ see Upcoming (2)" "$start
 see Upcoming (2)"
 
 local all='open
+see Meals today
+scroll All birthdays
 tap All birthdays'
 check 'tablet marks a birthday as sent: the phone shows it, and its reminder goes away' "open
 shade
@@ -111,6 +115,7 @@ see *Ana Costa's birthday is today
 wait 8
 gone *Ana Costa's birthday is today
 back
+scroll Sent
 see Sent" "$all
 wait 12
 tap Ana
@@ -177,6 +182,8 @@ wait 5"
 
 check 'phone goes offline, changes a setting, and sends it later' "open
 shell cmd connectivity airplane-mode enable
+see Meals today
+scroll All birthdays
 tap All birthdays
 tap [Settings]
 tap Advance reminder
@@ -197,8 +204,11 @@ test_diet() {
   local today; today=$(on $phone shell date '+%a_%-d_%b' | tr -d '\r' | tr _ ' ')
   local monday=$(( $(date -u -d 'next monday 07:59:40' +%s) * 1000 ))
 
+# Today says Weight too, so wait until Health is there.
 local home='open
-tap Open'
+tap Open
+see =Week
+wait 1'
 check 'phone logs a meal: the tablet shows it' "open
 tap Sign in with Google
 tap Log a meal
@@ -304,6 +314,7 @@ see Grilled chicken with rice
 see 447 kcal"
 
 check 'a meal typed in shorthand: the phone estimates it, and the tablet shows the result' "$home
+scroll [Add to Snacks]
 tap [Add to Snacks]
 type 0=150g chicken, rice, olive oil
 tap Estimate first
@@ -374,8 +385,11 @@ see 8,123"
 
   node scripts/seed-diet.mjs
 check 'the tip of the week comes by itself; read on the phone, it is gone on the tablet' "open
+see Meals today
+wait 8
+scroll Tip of the week
 see Tip of the week
-wait 6
+wait 2
 scroll Got it
 tap Got it
 gone Tip of the week
@@ -432,6 +446,149 @@ stop_alarm() {
 # The columns: active, client, and further on the stream type (4 is alarms).
 ringing() { on $phone shell dumpsys media.audio_flinger | grep -qE '^ +[0-9]+ +yes +[0-9]+/ +[0-9]+ .* (44100|48000) +4 '; }
 alarm_sound() { on $phone shell "settings get system $1" | tr -d '\r'; }
+
+test_arrange() {
+  forget_cloud
+  prepare $phone & prepare $tablet & wait
+check 'the bar: on the phone and on the tablet it goes to a module, a group and all of them' 'open
+tap Sign in with Google
+see Meals today
+shot today
+tap =Reading
+see Audiobooks
+see Books
+tap =Money
+gone [Back]
+tap =All
+see Birthdays
+shot all
+tap Birthdays
+see Get started
+gone =Reading
+back
+tap =Today
+see Meals today' 'open
+tap Sign in with Google
+see Meals today
+shot today
+tap =Reading
+see Audiobooks
+tap =All
+see Birthdays
+shot all
+back
+see Meals today'
+
+check 'a card in one line, a module that is hidden, and a card with fewer figures: only on the phone, also after a restart' 'open
+tap [Arrange Today]
+shot arrange
+tap [Options for Passwords]
+tap Hidden
+see Only under All
+back
+tap [Options for Health]
+tap Steps
+shot module
+back
+back
+gone Passwords
+gone Steps
+see Usually burned
+tap [Arrange Today]
+tap One line
+back
+see ~0 kcal eaten|Time to weigh yourself
+gone Meals today' 'open
+wait 5
+see Meals today
+see Passwords
+see Steps'
+
+check 'the phone still has it, and finds the hidden module; the tablet copies it' 'open
+see ~0 kcal eaten|Time to weigh yourself
+gone Passwords
+tap =All
+see Hidden (1)
+gone Passwords
+type 0=passw
+tap Passwords
+gone [Edit]
+back' 'open
+tap [Settings]
+shot settings
+tap =Copy
+tap Replace
+back
+see ~0 kcal eaten|Time to weigh yourself
+gone Passwords'
+
+check 'a group of your own in the bar, in the place of another module' 'open
+tap =All
+tap [Arrange the bar and groups]
+tap [Take Money out]
+tap New group
+type 0=Admin
+tap Save
+scroll =Admin
+shot bar
+tap Add to the bar
+tap =Admin
+see [Take Admin out]
+wait 1
+back
+tap =Admin
+gone =Money' 'open
+see =Money'
+
+check 'the bubble inside T opens a module and goes where you drag it' 'open
+tap [Settings]
+scroll Bubble
+tap Bubble
+tap Inside T
+back
+back
+tap [T bubble]
+see Log a meal
+gone Passwords
+shot bubble
+tap Log a meal
+see Estimate
+back
+drag [T bubble]=20 30
+left [T bubble]
+tap [T bubble]
+see Log a meal
+back' 'open
+see ~0 kcal eaten|Time to weigh yourself
+never [T bubble]'
+
+  on $phone shell "appops set $APP SYSTEM_ALERT_WINDOW allow"
+check 'the bubble over other apps: it opens T' 'open
+tap [Settings]
+scroll Bubble
+tap Bubble
+shot where
+tap Over other apps
+home
+left [T bubble]
+drag [T bubble]=80 60
+drag [T bubble]=30 25
+left [T bubble]
+tap [T bubble]
+shot over
+tap Open T
+see Bubble
+home
+see [T bubble]' 'open
+see ~0 kcal eaten|Time to weigh yourself'
+  # Android stops T when the test app ends, so T starts again here, and then another app is in front.
+  on $phone shell "am start -W -n $APP/io.github.tomasmendes94.everything.MainActivity; sleep 2; input keyevent HOME; sleep 15" > /dev/null
+  local pid; pid=$(on $phone shell pidof $APP | tr -d '\r')
+  that 'Android keeps T for the bubble, without a service' eval '[ -n "$pid" ] && [ "$(on $phone shell dumpsys activity processes | grep -c hasOverlayUi=true)" -gt 0 ]'
+  on $phone shell "am kill $APP; am kill-all" > /dev/null; sleep 2
+  that 'nor stops it when it makes room' eval '[ -n "$pid" ] && [ "$(on $phone shell pidof $APP | tr -d "\r")" = "$pid" ]'
+  on $phone shell "appops set $APP SYSTEM_ALERT_WINDOW default"
+}
 
 test_alerts() {
   prepare $phone & prepare $tablet & wait
@@ -922,6 +1079,6 @@ nothing_leaked() {
 }
 
 on $tablet shell 'wm size 1600x2560; wm density 320'
-for module in ${@:-birthdays diet alerts codes passwords}; do "test_$module"; done
+for module in ${@:-birthdays diet alerts codes passwords arrange}; do "test_$module"; done
 on $tablet shell 'wm size reset; wm density reset'
 exit $failed

@@ -58,6 +58,7 @@ T/
   feature/alerts/      what your agents want you to know, section 11
   feature/codes/       login codes for your agents, section 11
   feature/passwords/   the password manager, section 13
+  feature/lisbon/      things to do in and around Lisbon, section 15
   wear/                the app on the watch, section 12
   backend/ai/          the cloud function: the AI, and the bank connection
   backend/agent/       the MCP server for agents, section 11
@@ -70,12 +71,17 @@ interface FeatureModule {
     val id: String                       // "diet"
     val title: String
     fun NavGraphBuilder.screens(nav: NavController)
-    @Composable fun TodayTop(nav: NavController)         // figures for the top of the home screen, if it has any
-    @Composable fun TodayCard(nav: NavController)        // its part of the home screen, with its own heading
+    val place: Place?                    // its icon, colour and main screen: for the bar, All and the bubble
+    @Composable fun TodayTop(nav: NavController, card: CardSettings)    // figures for the top of the home screen, if it has any
+    @Composable fun TodayCard(nav: NavController, card: CardSettings)   // its part of the home screen, with its own heading
+    @Composable fun TodayUrgent(nav: NavController)      // what cannot wait, also when the module is hidden
+    @Composable fun line(card: CardSettings): Line?      // the module in one line, and whether it needs you
+    val cardOptions: List<CardOption>                    // what you can choose about its card, section 14
     suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder>
     val remindersChanged: Flow<Unit>
     suspend fun answer(id: String, text: String): ReminderReply   // typed in the reminder itself
     suspend fun refresh()                                // fetch what changed outside T
+    val actions: List<Action>                            // what the bubble does without opening T
     val shortcuts: List<Shortcut>                        // hold T's icon; drag one to the home screen
 }
 
@@ -357,8 +363,6 @@ Still open:
 1. **Which app the watch records to.** That app has to share its data with Health Connect.
 2. **How far "fitness" goes.** Built now: one planned activity per day, and steps, exercise minutes and calories
    from Health Connect. Workouts with exercises, sets and weights are not in the plan.
-3. **A bottom bar** with Today, Health and Birthdays, as in Google Health. It saves going back to Today, but takes
-   space on every screen. To decide after some days with 0.9.
 
 ## 9. Books and audiobooks (released as 0.10 on 2026-12-24)
 
@@ -639,9 +643,38 @@ after Neon's reviews a second model reviews the whole before real passwords go i
 2. **What a hacked Firestore can still do:** hide a new change from the other device, show a freshly installed device an old state, and guess at the master password offline. So the
    master password has to be strong.
 
+## 14. Arranging T (built on 2026-12-28, in 0.26)
+
+You choose where each module is and how much of it you see. The bar was an open point since 0.9.
+
+| Part | What you choose |
+|---|---|
+| Today | The order, and per card: full, one line, only when it needs you, or off |
+| Bar | Today and All, and up to three modules or groups between them. On a tablet it is at the side |
+| Groups | Your own, one level deep. A module is in one at most |
+| Hidden | Only under All, folded away, and in its search. Its reminders still come, and so do alerts of priority high and alarm. It is not a lock |
+| Bubble | Off, inside T, or over other apps, and what it opens |
+| Card options | Each module offers its own, such as the number of bills or no amounts |
+
+- **Each device has its own arrangement**, because what fits on one does not on the other. Both are in Firestore, `modules/home`, so that you can
+  copy the other one, and a new device starts with that of its kind. The place of the bubble stays on the device.
+- **A new module** comes last on Today, so an update never adds something that you do not see.
+- **The bar is only on its own places.** A screen that you open from there has all the room, and an arrow back.
+- **The bubble over other apps** needs the permission "Display over other apps" [24]. It has no service: Android keeps an app that shows such a window. T's password
+  screens keep it away, and so can other apps [25]. The bubbles of Android 17 [26] are no replacement: only you can open one, and it holds the whole app.
+
+## 15. Lisbon (released as 0.25 on 2026-12-29)
+
+At most 20 tips a week for things to do in and around Lisbon. A Cloud Run job (`backend/lisbon`) finds them on Mondays, and `feature/lisbon` shows them:
+this week, plan ahead, and what you saved. How the job works, and what it costs: `backend/lisbon/README.md`.
+
+- **What you mark steers the next run**, with your taste, which is only in Firestore because this repo is public.
+- **A big show gets an alert when its ticket sale opens**, not in the week of the show.
+- **On Today:** the next one, three or five tips, or one line. What you marked comes first, and the line counts as needed on the day itself.
+
 ## Sources
 
-1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26, 16 to 23 on 2026-12-27.
+1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26, 16 to 23 on 2026-12-27, 24 to 26 on 2026-12-28.
 
 1. https://developer.android.com/health-and-fitness/health-connect/migration/fit
 2. https://support.google.com/fit/answer/12830119 (seen in search results, page not opened)
@@ -667,3 +700,6 @@ after Neon's reviews a second model reviews the whole before real passwords go i
 21. https://eprint.iacr.org/2026/058.pdf (seen in search results, paper not opened)
 22. https://kb.cert.org/vuls/id/516608 (seen in search results, page not opened)
 23. https://github.com/keemobile/kotpass
+24. https://developer.android.com/reference/android/provider/Settings#canDrawOverlays(android.content.Context)
+25. https://developer.android.com/reference/android/view/Window#setHideOverlayWindows(boolean)
+26. https://developer.android.com/develop/adaptive-apps/guides/support-bubbles

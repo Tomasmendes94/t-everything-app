@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.push.PushAddress
@@ -92,7 +93,7 @@ class CodesModule(context: Context, private val cloud: Cloud, internal val scope
     override fun NavGraphBuilder.screens(nav: NavController) = Unit
 
     @Composable
-    override fun TodayCard(nav: NavController) = Unit
+    override fun TodayCard(nav: NavController, card: CardSettings) = Unit
 
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> = emptyList()
 

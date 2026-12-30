@@ -6,11 +6,17 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.module.CardOption
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Place
+import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.push.PushAddress
 import io.github.tomasmendes94.everything.core.push.PushReceiver
+import io.github.tomasmendes94.everything.core.reminders.R as ReminderIcons
 import io.github.tomasmendes94.everything.core.reminders.reminders
+import io.github.tomasmendes94.everything.core.ui.Tone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -34,15 +40,24 @@ class AlertsModule(private val context: Context, cloud: Cloud, private val scope
         }
     }
 
+    override val place = Place(ReminderIcons.drawable.ic_notification, Tone.Orange, Routes.HOME)
+    override val cardOptions = listOf(MOST)
+
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(Routes.HOME) { AlertsScreen(repository, onBack = { nav.popBackStack() }) }
     }
 
     @Composable
-    override fun TodayTop(nav: NavController) = NewAlerts(repository, onOpen = { nav.navigate(Routes.HOME) })
+    override fun TodayTop(nav: NavController, card: CardSettings) = NewAlerts(repository, card[MOST], onOpen = { nav.navigate(Routes.HOME) })
 
     @Composable
-    override fun TodayCard(nav: NavController) = LastAlert(repository, onOpen = { nav.navigate(Routes.HOME) })
+    override fun TodayUrgent(nav: NavController) = NewAlerts(repository, MOST.default, Priority.HIGH, onOpen = { nav.navigate(Routes.HOME) })
+
+    @Composable
+    override fun TodayCard(nav: NavController, card: CardSettings) = LastAlert(repository, onOpen = { nav.navigate(Routes.HOME) })
+
+    @Composable
+    override fun line(card: CardSettings) = alertsLine(repository)
 
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> =
         alertReminders(repository.loaded(), LocalDateTime.now())
@@ -64,6 +79,8 @@ class AlertsModule(private val context: Context, cloud: Cloud, private val scope
         scope.launch { address.register(context.reminders.enabled.value) }
     }
 }
+
+private val MOST = CardOption.Choice("most", "New alerts at the top", listOf(1, 3, 5), 3)
 
 internal object Routes {
     const val HOME = "alerts/home"

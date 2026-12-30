@@ -40,6 +40,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.module.Line
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
 import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
 import io.github.tomasmendes94.everything.core.ui.GroupRow
@@ -160,25 +161,36 @@ private fun WhyNot(tip: Tip, onDismiss: () -> Unit, onHide: (String?) -> Unit) {
     )
 }
 
-/** On Today: the next few of this week. */
+/** On Today: the next [most] of this week. */
 @Composable
-fun TodayLisbon(repository: LisbonRepository, onOpen: () -> Unit) {
+fun TodayLisbon(repository: LisbonRepository, most: Int, onOpen: () -> Unit) {
     val all by repository.tips.collectAsStateWithLifecycle()
     val today = rememberToday()
     SectionHeader("Lisbon", "All tips", onOpen)
     val tips = remember(all, today) { all?.sorted(today) } ?: return
-    // What you marked comes first.
-    val next = tips.thisWeek.flatMap { (day, some) -> some.map { day to it } }.sortedBy { it.second.opinion == null }.take(MOST_ON_TODAY)
+    val next = tips.next().take(most)
     if (next.isEmpty()) {
         Text("New tips come on Monday", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        next.forEachIndexed { index, (_, tip) ->
+        next.forEachIndexed { index, tip ->
             GroupRow(groupShape(index, next.size), onOpen) { TwoLines(tip.title, tip.whenAndWhere(today)) }
         }
     }
 }
+
+@Composable
+internal fun lisbonLine(repository: LisbonRepository): Line? {
+    val all = repository.tips.collectAsStateWithLifecycle().value ?: return null
+    val today = rememberToday()
+    val tip = all.sorted(today).next().firstOrNull() ?: return Line("New tips come on Monday")
+    // Something you marked, and today is the day.
+    return Line("${tip.title} · ${tip.next(today)?.relative(today)}", isNeeded = tip.opinion == Opinion.INTERESTED && tip.next(today) == today)
+}
+
+/** This week, with what you marked first. */
+private fun Tips.next(): List<Tip> = thisWeek.values.flatten().sortedBy { it.opinion == null }
 
 private val DAY = DateTimeFormatter.ofPattern("EEE d MMM")
 private val UPDATED = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm")
@@ -246,5 +258,3 @@ private fun rememberToday(): LocalDate {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = LocalDate.now() }
     return today
 }
-
-private const val MOST_ON_TODAY = 3

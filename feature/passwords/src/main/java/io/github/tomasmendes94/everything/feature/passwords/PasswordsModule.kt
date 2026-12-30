@@ -7,13 +7,16 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import io.github.tomasmendes94.everything.core.module.Shortcut
 import io.github.tomasmendes94.everything.core.push.PushReceiver
 import io.github.tomasmendes94.everything.core.reminders.reminders
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.feature.passwords.autofill.Autofill
 import io.github.tomasmendes94.everything.feature.passwords.domain.day
@@ -38,6 +41,7 @@ import io.github.tomasmendes94.everything.feature.passwords.ui.ThisTime
 import io.github.tomasmendes94.everything.feature.passwords.ui.TodayPasswords
 import io.github.tomasmendes94.everything.feature.passwords.ui.VaultGate
 import io.github.tomasmendes94.everything.feature.passwords.ui.date
+import io.github.tomasmendes94.everything.feature.passwords.ui.passwordsLine
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -74,6 +78,8 @@ class PasswordsModule(private val context: Context, cloud: Cloud, private val sc
     internal fun syncSoon() {
         scope.launch { vault.syncNow(10.seconds) }
     }
+
+    override val place = Place(R.drawable.ic_key, Tone.Indigo, HOME)
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         val back: () -> Unit = { nav.popBackStack() }
@@ -116,7 +122,10 @@ class PasswordsModule(private val context: Context, cloud: Cloud, private val sc
     private val NavBackStackEntry.login get() = arguments?.getString("id")
 
     @Composable
-    override fun TodayCard(nav: NavController) = TodayPasswords(vault, memory, onOpen = { nav.navigate(HOME) }, onBackup = { nav.navigate(BACKUP) })
+    override fun line(card: CardSettings) = passwordsLine(vault, memory, BACKUP)
+
+    @Composable
+    override fun TodayCard(nav: NavController, card: CardSettings) = TodayPasswords(vault, memory, onOpen = { nav.navigate(HOME) }, onBackup = { nav.navigate(BACKUP) })
 
     /** The vault is on the device itself, and you may need it to sign in to Google. */
     override val worksSignedOut = true

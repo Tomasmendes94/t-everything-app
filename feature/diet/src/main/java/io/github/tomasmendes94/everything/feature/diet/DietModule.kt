@@ -11,10 +11,14 @@ import androidx.navigation.compose.composable
 import io.github.tomasmendes94.everything.core.ai.Ai
 import io.github.tomasmendes94.everything.core.ai.AiException
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.module.CardOption
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderReply
 import io.github.tomasmendes94.everything.core.module.Shortcut
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.watch.CaloriesForWatch
 import io.github.tomasmendes94.everything.core.watch.QuickAdd
 import io.github.tomasmendes94.everything.core.watch.WatchDay
@@ -44,6 +48,7 @@ import io.github.tomasmendes94.everything.feature.diet.ui.MealScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.SettingsScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.TodayFigures
 import io.github.tomasmendes94.everything.feature.diet.ui.TodayMeals
+import io.github.tomasmendes94.everything.feature.diet.ui.healthLine
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +75,9 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
 
     // Each device tries at most once a day, so a tip that keeps failing costs next to nothing.
     private val prefs = context.getSharedPreferences("diet", Context.MODE_PRIVATE)
+
+    override val place = Place(R.drawable.ic_nutrition, Tone.Orange, "diet/home")
+    override val cardOptions = listOf(BURNED, STEPS, WEIGHT, MEALS, TIP)
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(Routes.HOME) { entry ->
@@ -111,14 +119,17 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     }
 
     @Composable
-    override fun TodayTop(nav: NavController) = TodayFigures(
-        repository, lastChange,
+    override fun TodayTop(nav: NavController, card: CardSettings) = TodayFigures(
+        repository, lastChange, burned = card[BURNED], steps = card[STEPS], weight = card[WEIGHT],
         onOpen = { nav.navigate(Routes.home(it)) },
         onOpenMeal = { nav.navigate(Routes.meal(it)) },
     )
 
     @Composable
-    override fun TodayCard(nav: NavController) = TodayMeals(repository, lastChange, onOpenMeal = { nav.navigate(Routes.meal(it)) })
+    override fun line(card: CardSettings) = healthLine(repository)
+
+    @Composable
+    override fun TodayCard(nav: NavController, card: CardSettings) = TodayMeals(repository, lastChange, meals = card[MEALS], tips = card[TIP], onOpenMeal = { nav.navigate(Routes.meal(it)) })
 
     override val shortcuts = listOf(Shortcut("log", "Log a meal", R.drawable.shortcut_meal, Routes.LOG))
 
@@ -185,6 +196,12 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         return ReminderReply("Saved: ${formatKg(kg)}", accepted = true)
     }
 }
+
+private val BURNED = CardOption.Switch("burned", "Calories burned")
+private val STEPS = CardOption.Switch("steps", "Steps")
+private val WEIGHT = CardOption.Switch("weight", "Weight")
+private val MEALS = CardOption.Switch("meals", "Meals of today")
+private val TIP = CardOption.Switch("tip", "Tip of the week")
 
 private const val HEALTH_DAYS = 14L
 private const val TIP_TRIED = "tip_tried"

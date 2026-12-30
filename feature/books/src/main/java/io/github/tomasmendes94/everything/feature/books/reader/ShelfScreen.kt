@@ -42,6 +42,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.tomasmendes94.everything.core.module.Line
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.Tile
@@ -176,19 +177,22 @@ private fun BookMenu(book: Book, remove: () -> Unit, delete: () -> Unit) {
 }
 
 @Composable
-fun TodayBook(store: BookStore, onOpenAll: () -> Unit) {
+fun TodayBook(store: BookStore, most: Int, onOpenAll: () -> Unit) {
     val books by store.books.collectAsStateWithLifecycle(null)
     val context = LocalContext.current
     Column {
         SectionHeader("Books", "All books", onOpenAll)
-        val recent = books?.firstOrNull()
-        if (recent != null) {
-            FeaturedBook(recent, onOpen = { context.startActivity(ReaderActivity.intent(context, recent.id)) })
-        } else if (books != null) {
-            Text("No books yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            books.orEmpty().take(most).forEach { FeaturedBook(it, onOpen = { context.startActivity(ReaderActivity.intent(context, it.id)) }) }
         }
+        if (books?.isEmpty() == true) Text("No books yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** A tap opens the shelf: the reader is not a screen of T's own navigation. */
+@Composable
+internal fun bookLine(store: BookStore): Line? =
+    store.books.collectAsStateWithLifecycle(null).value?.let { Line(it.firstOrNull()?.title ?: "No books yet") }
 
 @Composable
 private fun FeaturedBook(book: Book, onOpen: () -> Unit, menu: (@Composable () -> Unit)? = null) =

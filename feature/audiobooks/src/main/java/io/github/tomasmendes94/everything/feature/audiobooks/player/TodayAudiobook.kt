@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.module.Line
 import io.github.tomasmendes94.everything.core.ui.GroupRow
 import io.github.tomasmendes94.everything.core.ui.IconBadge
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
@@ -19,7 +20,7 @@ import androidx.compose.ui.unit.dp
 
 /** The book you are in, to go on with it in one tap. */
 @Composable
-fun TodayAudiobook(library: Library, player: Player, onOpenAll: () -> Unit, onOpen: (String) -> Unit) {
+fun TodayAudiobook(library: Library, player: Player, withCover: Boolean, onOpenAll: () -> Unit, onOpen: (String) -> Unit) {
     val found by library.state.collectAsStateWithLifecycle()
     val state by player.state.collectAsStateWithLifecycle()
     val all by player.progress.collectAsStateWithLifecycle()
@@ -31,7 +32,7 @@ fun TodayAudiobook(library: Library, player: Player, onOpenAll: () -> Unit, onOp
         SectionHeader("Audiobooks", action = "All audiobooks".takeIf { books.isNotEmpty() }, onAction = onOpenAll)
         if (book != null) {
             GroupRow(MaterialTheme.shapes.medium, onClick = { onOpen(book.id) }) {
-                Cover(book, 64.dp)
+                if (withCover) Cover(book, 64.dp)
                 TwoLines(book.title, state.problem?.takeIf { it.bookId == book.id }?.text ?: (progress[book.id] ?: BookProgress()).let(book::leftText))
                 PlayButton(state.playing && state.book?.id == book.id, 48.dp) { player.toggle(book.id) }
             }
@@ -47,4 +48,14 @@ fun TodayAudiobook(library: Library, player: Player, onOpenAll: () -> Unit, onOp
             }
         }
     }
+}
+
+@Composable
+internal fun audiobookLine(library: Library, player: Player, route: (String) -> String): Line? {
+    val found by library.state.collectAsStateWithLifecycle()
+    val state by player.state.collectAsStateWithLifecycle()
+    val progress = player.progress.collectAsStateWithLifecycle().value ?: return null
+    val book = state.book ?: (found as? LibraryState.Ready)?.books.orEmpty().lastPlayed(progress) ?: return Line("Choose a book to listen to")
+    if (state.playing) return Line("Playing: ${book.title}", isNeeded = true, route(book.id))
+    return Line("${book.title} · ${(progress[book.id] ?: BookProgress()).let(book::leftText)}", route = route(book.id))
 }

@@ -10,14 +10,19 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import io.github.tomasmendes94.everything.core.data.Cloud
+import io.github.tomasmendes94.everything.core.module.CardOption
+import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.ContactsReader
 import io.github.tomasmendes94.everything.feature.birthdays.data.ContactsWriter
 import io.github.tomasmendes94.everything.feature.birthdays.ui.contact.ContactDetailScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.home.HomeScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.home.TodayBirthdays
+import io.github.tomasmendes94.everything.feature.birthdays.ui.home.birthdaysLine
 import io.github.tomasmendes94.everything.feature.birthdays.ui.onboarding.OnboardingScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.review.ReviewScreen
 import io.github.tomasmendes94.everything.feature.birthdays.ui.settings.HiddenContactsScreen
@@ -38,6 +43,10 @@ class BirthdaysModule(context: Context, cloud: Cloud, scope: CoroutineScope) : F
     private var isSetUp: Boolean
         get() = prefs.getBoolean("set_up", false)
         set(value) = prefs.edit { putBoolean("set_up", value) }
+
+    /** Until you set it up, that is the main screen. */
+    override val place get() = Place(R.drawable.ic_cake, Tone.Pink, if (isSetUp) Routes.HOME else Routes.SETUP)
+    override val cardOptions = listOf(PEOPLE, DAYS)
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(Routes.SETUP) {
@@ -80,8 +89,11 @@ class BirthdaysModule(context: Context, cloud: Cloud, scope: CoroutineScope) : F
     }
 
     @Composable
-    override fun TodayCard(nav: NavController) = TodayBirthdays(
-        repository,
+    override fun line(card: CardSettings) = birthdaysLine(repository, isSetUp)
+
+    @Composable
+    override fun TodayCard(nav: NavController, card: CardSettings) = TodayBirthdays(
+        repository, people = card[PEOPLE], days = card[DAYS],
         isSetUp = isSetUp,
         onSetUp = { nav.navigate(Routes.SETUP) },
         onOpenContact = { nav.navigate(Routes.contact(it)) },
@@ -99,6 +111,9 @@ class BirthdaysModule(context: Context, cloud: Cloud, scope: CoroutineScope) : F
         repository.syncCloud()
     }
 }
+
+private val PEOPLE = CardOption.Choice("people", "How many people", listOf(1, 3, 5, 10), 3)
+private val DAYS = CardOption.Choice("days", "How far ahead", listOf(7, 30, 366), 366) { if (it == 366) "Any time" else "$it days" }
 
 internal object Routes {
     const val SETUP = "birthdays/setup"

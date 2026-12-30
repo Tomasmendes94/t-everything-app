@@ -13,8 +13,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.tomasmendes94.everything.core.ui.TTheme
 import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
+import io.github.tomasmendes94.everything.ui.ALL
+import io.github.tomasmendes94.everything.ui.AllScreen
+import io.github.tomasmendes94.everything.ui.ArrangeBarScreen
+import io.github.tomasmendes94.everything.ui.ArrangeBubbleScreen
+import io.github.tomasmendes94.everything.ui.ArrangeModuleScreen
+import io.github.tomasmendes94.everything.ui.ArrangeTodayScreen
+import io.github.tomasmendes94.everything.ui.GroupScreen
 import io.github.tomasmendes94.everything.ui.SettingsScreen
+import io.github.tomasmendes94.everything.ui.TODAY
 import io.github.tomasmendes94.everything.ui.TodayScreen
+import io.github.tomasmendes94.everything.ui.WithBar
 import io.github.tomasmendes94.everything.update.UpdateState
 import io.github.tomasmendes94.everything.update.UpdateWorker
 
@@ -33,10 +42,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             TTheme {
                 val nav = rememberNavController()
-                NavHost(nav, startDestination = "today") {
-                    composable("today") { TodayScreen(nav, app) }
-                    composable("settings") { SettingsScreen(nav, app) }
-                    app.modules.forEach { module -> with(module) { screens(nav) } }
+                WithBar(nav, app) {
+                    NavHost(nav, startDestination = TODAY) {
+                        composable(TODAY) { TodayScreen(nav, app) }
+                        composable("settings") { SettingsScreen(nav, app) }
+                        composable(ALL) { AllScreen(nav, app) }
+                        composable("group/{id}") { entry -> GroupScreen(nav, app, entry.arguments?.getString("id").orEmpty()) }
+                        composable("arrange/today") { ArrangeTodayScreen(nav, app) }
+                        composable("arrange/bar") { ArrangeBarScreen(nav, app) }
+                        composable("arrange/bubble") { ArrangeBubbleScreen(nav, app) }
+                        composable("arrange/module/{id}") { entry -> ArrangeModuleScreen(nav, app, entry.arguments?.getString("id").orEmpty()) }
+                        app.modules.forEach { module -> with(module) { screens(nav) } }
+                    }
                 }
                 LaunchedEffect(requestedRoute) {
                     requestedRoute?.let { nav.navigate(it) { launchSingleTop = true } }
@@ -63,6 +80,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.reminders.requestRefresh()
         updater.appVisible = true
+        app.bubble.refresh() // You may have just allowed it, in Android's settings.
         if (!BuildConfig.DEBUG) updater.checkInBackground()
     }
 
