@@ -13,6 +13,7 @@ import java.math.RoundingMode.HALF_UP
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val shortDate = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
@@ -27,16 +28,12 @@ internal fun YearMonth.title(): String = format(monthTitle)
 
 internal fun payments(count: Int) = if (count == 1) "1 payment" else "$count payments"
 
-/** How [spent] compares with what a whole month usually costs. A month that is not over says nothing about spending less. */
-internal fun usualText(spent: Long, usual: Long, running: Boolean): String {
-    if (usual <= 0) return "Usually nothing"
-    val whole = "Usually ${usual.euros()}" + if (running) " in a whole month" else ""
-    return when {
-        spent > usual -> "$whole · ${if (running) "already " else ""}${(spent - usual).euros()} more"
-        spent < usual && !running -> "$whole · ${(usual - spent).euros()} less"
-        else -> whole
-    }
-}
+internal fun usualText(usual: Long, running: Boolean) =
+    if (usual <= 0) "Usually nothing" else "Usually ${usual.euros()}" + if (running) " in a whole month" else ""
+
+/** How much more or less [spent] is than what a whole month usually costs. A month that is not over says nothing about spending less. */
+internal fun fromUsual(spent: Long, usual: Long, running: Boolean): String? =
+    (spent - usual).takeIf { usual > 0 && (it > 0 || it < 0 && !running) }?.signed()
 
 /** Why T thinks that it is a bill. */
 internal fun Suggestion.why(): String {
@@ -56,19 +53,37 @@ internal fun Suggestion.lastPaid(today: LocalDate) = "Last paid " + entries.take
 
 internal fun PriceChange.wentUp(today: LocalDate) = "Went up from ${(from ?: 0).euros()} to ${to.euros()} on ${since.near(today)}"
 
-internal fun Due.whenDue(today: LocalDate) = (if (state == DueState.OVERDUE) "Overdue since " else "Next due ") + date.near(today)
+/** The date itself is next to it. */
+internal fun Due.whenDue(today: LocalDate): String {
+    val days = ChronoUnit.DAYS.between(today, date)
+    return when {
+        state == DueState.OVERDUE -> "Overdue"
+        // T has no data from after that day.
+        days < 0 -> "Not seen yet"
+        days == 0L -> "Due today"
+        days == 1L -> "Due tomorrow"
+        else -> "Due in $days days"
+    }
+}
 
 internal fun comeBackText(count: Int) = if (count == 1) "1 payment comes back every month" else "$count payments come back every month"
+
+/** For the first column of a list: the year goes under it when it is not this one. */
+internal fun LocalDate.column(today: LocalDate) = if (year == today.year) short() else "${short()}\n$year"
 
 /** With the year when it is not this one. */
 private fun LocalDate.near(today: LocalDate) = if (year == today.year) short() else full()
 
-/** From when the accounts are in the figures. One that begins later makes the months before it look cheaper than they were. */
-internal fun startsText(starts: Map<Account, LocalDate>): String {
-    val sorted = starts.entries.sortedBy { it.value }
-    val late = sorted.filter { YearMonth.from(it.value) > YearMonth.from(sorted.first().value) }
-    return sorted.joinToString(", ", postfix = ".") { (account, date) -> "${account.title} from ${date.full()}" } +
-        if (late.isEmpty()) "" else " What you paid from ${late.joinToString(" and ") { it.key.title }} before then is missing, so those months look cheaper than they were. Transfers to and from it can count as spending or income there."
+/** From when the accounts are in the figures. */
+internal fun startsText(starts: Map<Account, LocalDate>): String =
+    starts.entries.sortedBy { it.value }.joinToString(" · ") { (account, date) -> "${account.title} from ${date.full()}" }
+
+/** An account that begins later than the others makes the months before it look cheaper than they were. */
+internal fun missingText(starts: Map<Account, LocalDate>): String? {
+    val first = YearMonth.from(starts.values.minOrNull() ?: return null)
+    val late = starts.entries.sortedBy { it.value }.filter { YearMonth.from(it.value) > first }
+    if (late.isEmpty()) return null
+    return "What you paid from ${late.joinToString(" and ") { it.key.title }} before then is missing, so those months look cheaper than they were. Transfers to and from it can count as spending or income there."
 }
 
 internal fun Long.amountInput(): String = BigDecimal.valueOf(this, 2).toPlainString().replace('.', ',')
@@ -86,19 +101,22 @@ internal fun cents(input: String): Long? {
     }
 }
 
-internal fun Long.euros(whole: Boolean = false): String {
-    val rounded = BigDecimal.valueOf(this, 2).setScale(if (whole) 0 else 2, HALF_UP)
-    val digits = rounded.abs().toPlainString()
+internal fun Long.euros(): String {
+    val digits = BigDecimal.valueOf(this, 2).abs().toPlainString()
     val units = digits.substringBefore('.').reversed().chunked(3).joinToString(".").reversed()
-    val fraction = if (whole) "" else "," + digits.substringAfter('.')
-    return (if (rounded.signum() < 0) "−" else "") + units + fraction + "\u00a0€"
+    return (if (this < 0) "−" else "") + units + "," + digits.substringAfter('.') + "\u00a0€"
 }
+
+/** With a plus when money came in. */
+internal fun Long.signed() = (if (this > 0) "+" else "") + euros()
 
 internal fun percent(part: Long, total: Long): String? {
     if (total <= 0) return null
     val value = part.toBigDecimal().movePointRight(2).divide(total.toBigDecimal(), 1, HALF_UP)
     return value.toPlainString().replace('.', ',').replace('-', '−') + "%"
 }
+
+internal fun signedPercent(part: Long, total: Long) = percent(part, total)?.let { if (part > 0) "+$it" else it }
 
 internal data class Position(val holding: Holding, val price: Price?) {
     val value = price?.let { (it.cents * holding.shares).setScale(0, HALF_UP).longValueExact() } ?: holding.costCents

@@ -34,4 +34,10 @@ class PeriodTest {
         assertEquals(Triple(month(2025, 1), month(2025, 12), 12), shown(month(2025, 1), month(2025, 12)))
         assertEquals(Triple(month(2024, 1), month(2024, 1), 1), shown(month(2024, 1), month(2024, 1), open = month(2026, 3)))
     }
+
+    @Test fun `the year is there once when it is the same`() {
+        assertEquals("Feb – Dec 2026", span(month(2026, 2), month(2026, 12)))
+        assertEquals("Nov 2025 – Dec 2026", span(month(2025, 11), month(2026, 12)))
+        assertEquals("Dec 2026", span(month(2026, 12), month(2026, 12)))
+    }
 }

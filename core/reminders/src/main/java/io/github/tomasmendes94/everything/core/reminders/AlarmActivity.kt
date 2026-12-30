@@ -6,35 +6,40 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
+import io.github.tomasmendes94.everything.core.ui.GUTTER
+import io.github.tomasmendes94.everything.core.ui.Palette
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TPage
 import io.github.tomasmendes94.everything.core.ui.TTheme
-import io.github.tomasmendes94.everything.core.ui.Tint
-import io.github.tomasmendes94.everything.core.ui.TintedPage
 import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
 
 /** What a locked phone shows while an alarm rings. [Ringer] makes the sound. */
@@ -86,17 +91,21 @@ class AlarmActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Alarm(title: String, text: String, onStop: () -> Unit, onOpen: () -> Unit) = TintedPage(Tint.Alerts) {
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Alarm(title: String, text: String, onStop: () -> Unit, onOpen: () -> Unit) = TPage(Palette.Blush) {
+    val red = MaterialTheme.colorScheme.error
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = GUTTER, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier.weight(1f).widthIn(max = 560.dp).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            Modifier.weight(1f).widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Icon(painterResource(R.drawable.ic_notification), contentDescription = null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
-            Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Box(Modifier.size(84.dp).background(MaterialTheme.colorScheme.surface, CircleShape).border(2.dp, red, CircleShape), Alignment.Center) {
+                TIcon(TIcons.Alarm, null, Modifier.size(40.dp), tint = red)
+            }
+            Text("Alarm", style = MaterialTheme.typography.titleLarge, color = red)
+            Text(title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         }
-        Button(onStop, Modifier.widthIn(max = 560.dp).fillMaxWidth().height(64.dp)) { Text("Stop", style = MaterialTheme.typography.titleLarge) }
-        TextButton(onOpen, Modifier.padding(top = 8.dp)) { Text("Open T") }
+        PrimaryButton(onStop, Modifier.padding(top = 16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 64.dp)) { Text("Stop", style = MaterialTheme.typography.titleLarge) }
+        QuietButton("Open T", onOpen, Modifier.padding(top = 8.dp))
     }
 }

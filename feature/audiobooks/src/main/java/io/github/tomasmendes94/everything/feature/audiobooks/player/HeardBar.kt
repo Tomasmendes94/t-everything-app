@@ -3,6 +3,7 @@ package io.github.tomasmendes94.everything.feature.audiobooks.player
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,14 +17,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,23 +33,25 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.tomasmendes94.everything.core.ui.Palette
 import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.core.ui.drawStop
+import kotlin.math.abs
 
-/** The whole book: what you heard in colour, what you did not soft, and where you are. Drag it, or tap a place. */
+/**
+ * The whole book: what you heard in colour, where its parts begin ([starts]), and the stop where you are. Drag it, or tap a place.
+ * [note] is between the times below it, and makes room for how far you go while you drag.
+ */
 @Composable
-internal fun HeardBar(durationMs: Long, positionMs: Long, heard: List<Span>, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun HeardBar(durationMs: Long, positionMs: Long, heard: List<Span>, starts: List<Long>, note: String, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
     var dragged by remember(durationMs) { mutableStateOf<Long?>(null) }
     val seek by rememberUpdatedState(onSeek)
     val shown = dragged ?: positionMs
-    val line = MaterialTheme.colorScheme.onSurface
     fun at(x: Float, width: Int) = (x / width * durationMs).toLong().coerceIn(0, durationMs)
 
     Column(modifier.fillMaxWidth()) {
-        Text(
-            dragged?.let { clock(it) + (if (it < positionMs) "  −" else "  +") + clock(kotlin.math.abs(it - positionMs)) }.orEmpty(),
-            Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.titleMedium,
-        )
         Canvas(
             Modifier.fillMaxWidth().height(48.dp)
                 // Near the edge of the screen a drag would otherwise be Android's "back".
@@ -68,28 +70,34 @@ internal fun HeardBar(durationMs: Long, positionMs: Long, heard: List<Span>, onS
                         onDragCancel = { dragged = null },
                     ) { change, _ -> dragged = at(change.position.x, size.width) }
                 },
-        ) { drawBar(durationMs, shown, heard, line) }
-        Row(Modifier.fillMaxWidth()) {
-            Text(clock(shown), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            Text(clock(durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ) { drawBar(durationMs, shown, heard, starts) }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Text(clock(shown), style = MaterialTheme.typography.labelMedium)
+            Text(
+                dragged?.let { (if (it < positionMs) "−" else "+") + clock(abs(it - positionMs)) } ?: note,
+                Modifier.weight(1f), textAlign = TextAlign.Center,
+                style = if (dragged != null) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
+                color = if (dragged != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(clock(durationMs), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
-private fun DrawScope.drawBar(durationMs: Long, positionMs: Long, heard: List<Span>, line: Color) {
+private fun DrawScope.drawBar(durationMs: Long, positionMs: Long, heard: List<Span>, starts: List<Long>) {
     if (durationMs <= 0) return
     fun x(ms: Long) = (ms.toFloat() / durationMs * size.width).coerceIn(0f, size.width)
-    val high = 16.dp.toPx()
+    val high = 8.dp.toPx()
     val top = (size.height - high) / 2
-    val round = Path().apply { addRoundRect(RoundRect(0f, top, size.width, top + high, CornerRadius(high / 2))) }
+    val round = Path().apply { addRoundRect(RoundRect(0f, top, size.width, top + high, CornerRadius(2.dp.toPx()))) }
     clipPath(round) {
-        drawRect(Tone.Amber.soft, Offset(0f, top), Size(size.width, high))
+        drawRect(Palette.Line, Offset(0f, top), Size(size.width, high))
         // At least a pixel or so, or a few minutes of a long book would not show.
-        heard.forEach { drawRect(Tone.Amber.strong, Offset(x(it.from), top), Size((x(it.to) - x(it.from)).coerceAtLeast(1.5.dp.toPx()), high)) }
+        heard.forEach { drawRect(Tone.Good.strong, Offset(x(it.from), top), Size((x(it.to) - x(it.from)).coerceAtLeast(1.5.dp.toPx()), high)) }
+        // A book with very many parts would be more marks than line.
+        val mark = 2.dp.toPx()
+        if (starts.size * 3 * mark < size.width) starts.filter { it > 0 }.forEach { drawRect(Color.White, Offset(x(it) - mark / 2, top), Size(mark, high)) }
     }
-    val width = 5.dp.toPx()
-    val tall = 32.dp.toPx()
-    val left = (x(positionMs) - width / 2).coerceIn(0f, size.width - width)
-    drawRoundRect(Color.White, Offset(left - width / 2, (size.height - tall) / 2), Size(width * 2, tall), CornerRadius(width))
-    drawRoundRect(line, Offset(left, (size.height - tall) / 2), Size(width, tall), CornerRadius(width / 2))
+    val stop = 11.dp.toPx()
+    drawStop(x(positionMs).coerceIn(stop, size.width - stop), size.height / 2, 11f)
 }

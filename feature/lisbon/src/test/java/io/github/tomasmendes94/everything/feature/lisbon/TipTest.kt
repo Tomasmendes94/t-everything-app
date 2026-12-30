@@ -71,9 +71,11 @@ class TipTest {
     fun `the price in Portuguese`() {
         fun price(price: String?) = tip("2027-01-05", more = mapOf("price" to price)).priceText()
         assertEquals("Grátis", price("free"))
-        assertEquals("Desde €7", price("from €7"))
-        assertEquals("€12 a €20", price("€12 to €20"))
+        assertEquals("Desde 7,00\u00a0€", price("from €7"))
+        assertEquals("5,50\u00a0€", price("€5.5"))
+        assertEquals("12,00\u00a0€ a 20,00\u00a0€", price("€12 to €20"))
         assertEquals("45€ sócios", price("45€ sócios"))
+        assertEquals("5,00\u00a0€, preço normal", price("5, preço normal"))
         assertNull(price(null))
     }
 

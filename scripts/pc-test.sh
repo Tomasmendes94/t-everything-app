@@ -43,7 +43,7 @@ type 0=$MASTER
 tap =Open
 see Search"
 scan="$unlocked
-tap Send to a PC
+tap [Send to a PC]
 see Choose a login"
 arrives='await page.waitForSelector("#login:not([hidden])", { timeout: 15000 }); return pc.text()'
 
@@ -116,7 +116,7 @@ test_phone() {
   at seen new_page now & waiting=$!
   phone_does "T asks for the camera; another QR code is not one of T's; then the code of the page" "$unlocked
 shot t-0-home
-tap Send to a PC
+tap [Send to a PC]
 see On the PC, open this page
 shot t-1-ask
 tap Use the camera
@@ -241,7 +241,7 @@ test_versions() {
   a_vault; prepare $tablet
   on $phone shell pm grant $APP android.permission.CAMERA
   local change='tap Harbour Library
-tap [Edit]
+tap =Edit
 type 2=Kite-Lantern-NEW
 scroll =Save
 tap =Save
@@ -357,6 +357,7 @@ see Harbour Library
 shot a-5-other-site
 tap Harbour Library
 see This login is not saved for bank.example.org.
+scroll Refuse
 tap Refuse
 see Refused. The agent gets nothing.
 home

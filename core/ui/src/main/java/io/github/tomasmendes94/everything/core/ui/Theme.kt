@@ -19,73 +19,109 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** A colour with a meaning: [soft] behind text, [strong] for a line or a bar, [ink] for text and icons on [soft]. */
+/** Every colour of T. No screen makes its own. */
+object Palette {
+    val Paper = Color(0xFFF5FAFB)
+    val Sky = Color(0xFFE1F4F8)
+    val Ink = Color(0xFF102C42)
+    val Muted = Color(0xFF485F70)
+    val Line = Color(0xFFCDDDE3)
+    val Outline = Color(0xFF637F8D)
+    val Action = Color(0xFF1748BF)
+    val Wash = Color(0xFFEBF1FF)
+
+    /** The orange dot of T's icon: where you are on a line. It never means good or bad, and no text has it. */
+    val Stop = Color(0xFFFF753A)
+    val Teal = Color(0xFF006E67)
+    val Navy = Color(0xFF143D70)
+    val Mint = Color(0xFFDCF5EA)
+    val Amber = Color(0xFF87450B)
+    val Sand = Color(0xFFFFE8CC)
+    val Red = Color(0xFFA32D3B)
+    val Blush = Color(0xFFFFE5E8)
+
+    /** Only in drawings. */
+    val Water = Color(0xFFA6DDE9)
+    val Sea = Color(0xFF22B7A1)
+}
+
+/** A colour with a meaning: [soft] behind text, [strong] for a line or a bar, [ink] for text and icons on [soft] or on white. */
 @Immutable
 class Tone(val soft: Color, val strong: Color, val ink: Color) {
     companion object {
-        val Orange = Tone(Color(0xFFFFE1D3), Color(0xFFF97B45), Color(0xFF6B2406))
-        val Amber = Tone(Color(0xFFFFE29A), Color(0xFFE5A100), Color(0xFF553A00))
-        val Teal = Tone(Color(0xFFA6F1E2), Color(0xFF12B39C), Color(0xFF00473D))
-        val Violet = Tone(Color(0xFFE7DCFF), Color(0xFF8C5CF0), Color(0xFF43218F))
-        val Indigo = Tone(Color(0xFFDDE2FF), Color(0xFF5166E0), Color(0xFF1E2F8C))
-        val Pink = Tone(Color(0xFFFFD9E5), Color(0xFFE8538A), Color(0xFF7A1240))
+        /** Health, listening, income, and what is in order. */
+        val Good = Tone(Palette.Mint, Palette.Teal, Palette.Teal)
+
+        /** Money that goes out, books, passwords. */
+        val Navy = Tone(Palette.Wash, Palette.Navy, Palette.Navy)
+
+        /** The one that you chose. */
+        val Action = Tone(Palette.Wash, Palette.Action, Palette.Action)
+
+        /** Look at this, and a birthday today. */
+        val Warn = Tone(Palette.Sand, Palette.Amber, Palette.Amber)
+
+        /** An error, or over the limit. */
+        val Bad = Tone(Palette.Blush, Palette.Red, Palette.Red)
+
+        /** Neither. */
+        val Plain = Tone(Palette.Paper, Palette.Outline, Palette.Muted)
     }
 }
 
-/** Behind the top of a screen: each part of T has its own. */
-object Tint {
-    val App = Color(0xFFE3E7FF)
-    val Health = Color(0xFFD3F3EA)
-    val Birthdays = Color(0xFFFFE3EC)
-    val Audiobooks = Color(0xFFFFEBD2)
-    val Books = Color(0xFFE9E1FF)
-    val Money = Color(0xFFD9EEFF)
-    val Alerts = Color(0xFFFFE6E0)
-    val Lisbon = Color(0xFFFFF1C4)
-    val Passwords = Color(0xFFDFE7EF)
+private val Colors = with(Palette) {
+    lightColorScheme(
+        primary = Action, onPrimary = Color.White, primaryContainer = Wash, onPrimaryContainer = Action,
+        secondary = Navy, onSecondary = Color.White, secondaryContainer = Wash, onSecondaryContainer = Action,
+        tertiary = Teal, onTertiary = Color.White, tertiaryContainer = Mint, onTertiaryContainer = Teal,
+        background = Color.White, onBackground = Ink, surface = Color.White, onSurface = Ink,
+        surfaceVariant = Paper, onSurfaceVariant = Muted, surfaceTint = Color.White,
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color.White,
+        surfaceContainerHigh = Color.White, surfaceContainerHighest = Paper,
+        inverseSurface = Ink, inverseOnSurface = Color.White, inversePrimary = Water,
+        outline = Outline, outlineVariant = Line,
+        error = Red, onError = Color.White, errorContainer = Blush, onErrorContainer = Red,
+    )
 }
-
-private val Page = Color(0xFFF2F3FB)
-private val Tile = Color(0xFFF1F3FA)
-private val Ink = Color(0xFF1B1C22)
-
-private val Colors = lightColorScheme(
-    primary = Color(0xFF3548C2), onPrimary = Color.White,
-    primaryContainer = Tone.Indigo.soft, onPrimaryContainer = Tone.Indigo.ink,
-    secondary = Color(0xFF4C5578), onSecondary = Color.White,
-    secondaryContainer = Tone.Indigo.soft, onSecondaryContainer = Tone.Indigo.ink,
-    tertiary = Tone.Pink.strong, onTertiary = Color.White,
-    tertiaryContainer = Tone.Pink.soft, onTertiaryContainer = Tone.Pink.ink,
-    background = Page, onBackground = Ink,
-    surface = Color.White, onSurface = Ink,
-    surfaceVariant = Color(0xFFE3E6F0), onSurfaceVariant = Color(0xFF555866),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7F8FD), surfaceContainer = Tile,
-    surfaceContainerHigh = Color.White, surfaceContainerHighest = Tile,
-    outline = Color(0xFF7B7E8C), outlineVariant = Color(0xFFDCDFEA),
-    error = Color(0xFFB3261E), onError = Color.White, errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF5C130E),
-)
 
 @OptIn(ExperimentalTextApi::class)
 private fun sans(weight: Int) = Font(R.font.google_sans_flex, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
 
-private val Sans = FontFamily(sans(400), sans(500), sans(600), sans(700))
+private val Sans = FontFamily(sans(400), sans(450), sans(480), sans(550), sans(650), sans(700))
 
-private fun style(size: Int, line: Int, weight: Int = 400, spacing: Double = 0.0) =
-    TextStyle(fontFamily = Sans, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = spacing.sp)
+/** For titles and big figures. */
+private val Bricolage = FontFamily(Font(R.font.bricolage_grotesque_bold, FontWeight.Bold))
 
-private val Type = Typography(
-    displayLarge = style(56, 60, 500, -1.5), displayMedium = style(44, 48, 500, -1.0), displaySmall = style(36, 40, 500, -0.6),
-    headlineLarge = style(32, 38, 500, -0.4), headlineMedium = style(28, 34, 500, -0.3), headlineSmall = style(24, 30, 500, -0.2),
-    titleLarge = style(21, 27, 500), titleMedium = style(16, 22, 600), titleSmall = style(14, 20, 600),
-    bodyLarge = style(16, 23), bodyMedium = style(15, 21), bodySmall = style(13, 18),
-    labelLarge = style(15, 20, 500), labelMedium = style(13, 17, 500), labelSmall = style(12, 16, 500),
+/** Figures are all as wide as each other, so that they line up under each other and do not jump. */
+private const val TABULAR = "tnum"
+
+private fun sans(size: Int, line: Int, weight: Int, spacing: Double = 0.0) = TextStyle(
+    fontFamily = Sans, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = spacing.em, fontFeatureSettings = TABULAR,
 )
 
+private fun title(size: Int, line: Int, spacing: Double) =
+    TextStyle(fontFamily = Bricolage, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight.Bold, letterSpacing = spacing.em)
+
+private val Type = Typography(
+    // Figures: nearly no tightening, or a comma runs into the digit after it.
+    displayLarge = title(56, 60, -0.005), displayMedium = title(44, 48, -0.03), displaySmall = title(36, 41, -0.02),
+    headlineLarge = title(32, 37, -0.02), headlineMedium = title(29, 34, 0.0), headlineSmall = title(24, 29, -0.02),
+    titleLarge = title(21, 25, -0.015), titleMedium = sans(17, 22, 650, -0.01), titleSmall = sans(15, 20, 650),
+    bodyLarge = sans(16, 23, 450), bodyMedium = sans(15, 21, 450), bodySmall = sans(14, 19, 480),
+    labelLarge = sans(15, 20, 650), labelMedium = sans(14, 18, 650), labelSmall = sans(13, 17, 550),
+)
+
+/** For what you type over letter by letter: codes, passwords that show, and exact hosts. */
+val MonoText @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace)
+
+/** The corners of a button or a field. */
+val ControlShape = RoundedCornerShape(10.dp)
+
 private val Corners = Shapes(
-    extraSmall = RoundedCornerShape(14.dp), small = RoundedCornerShape(50), medium = RoundedCornerShape(24.dp),
-    large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = ControlShape, small = RoundedCornerShape(8.dp), medium = ControlShape, large = RoundedCornerShape(12.dp), extraLarge = RoundedCornerShape(16.dp),
 )
 
 /** T's own look: always light, also when the device is in dark mode, and the same on every wallpaper. */

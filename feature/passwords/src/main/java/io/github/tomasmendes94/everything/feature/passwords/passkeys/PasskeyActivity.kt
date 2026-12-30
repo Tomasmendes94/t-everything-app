@@ -7,9 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -35,12 +33,15 @@ import androidx.credentials.exceptions.domerrors.SecurityError
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.PendingIntentHandler
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
 import io.github.tomasmendes94.everything.core.ui.TTheme
 import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
 import io.github.tomasmendes94.everything.feature.passwords.PasswordsModule
 import io.github.tomasmendes94.everything.feature.passwords.autofill.WHEN_UNLOCKED
 import io.github.tomasmendes94.everything.feature.passwords.ui.Detail
 import io.github.tomasmendes94.everything.feature.passwords.ui.Page
+import io.github.tomasmendes94.everything.feature.passwords.ui.Wide
 import io.github.tomasmendes94.everything.feature.passwords.ui.kept
 import io.github.tomasmendes94.everything.feature.passwords.ui.keptThroughLock
 import io.github.tomasmendes94.everything.feature.passwords.ui.screenshotsAllowed
@@ -158,7 +159,7 @@ class PasskeyActivity : ComponentActivity() {
                     else -> {
                         Text("T has no passkey for ${now.none.joinToString()} that fits here.")
                         if (!news) Detail("T could not look for changes on your other devices, so there can be one that it does not know yet.")
-                        Button(onClick = { list(null) }) { Text("Close") }
+                        PrimaryButton(onClick = { list(null) }, Wide) { Text("Close") }
                     }
                 }
             }
@@ -188,8 +189,8 @@ class PasskeyActivity : ComponentActivity() {
     @Composable
     private fun NoAnswer(rpId: String, onAgain: () -> Unit, onCancel: () -> Unit) {
         Text("T could not ask $rpId whether this app is its own, so it does not give it a passkey. Is there a connection?")
-        Button(onAgain) { Text("Try again") }
-        TextButton(onCancel) { Text("Cancel") }
+        PrimaryButton(onAgain, Wide) { Text("Try again") }
+        QuietButton("Cancel", onCancel, Wide)
     }
 
     @Composable

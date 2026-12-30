@@ -1,33 +1,41 @@
 package io.github.tomasmendes94.everything.feature.passwords.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
+import io.github.tomasmendes94.everything.core.ui.IconAction
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
-import io.github.tomasmendes94.everything.core.ui.Tile
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.MonoText
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.SecondButton
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.drawStop
 import io.github.tomasmendes94.everything.core.vault.Login
 import io.github.tomasmendes94.everything.core.vault.Saved
 import io.github.tomasmendes94.everything.core.vault.Vault
@@ -87,23 +95,33 @@ internal fun EditScreen(vault: Vault, id: String?, onBack: () -> Unit) = Page(if
     }
     PlainField("Title", draft.title, { draft.title = it }, capitals = KeyboardCapitalization.Sentences)
     PlainField("Username", draft.username, { draft.username = it }, type = KeyboardType.Email)
-    SecretField("Password", draft.password, { draft.password = it })
-    if (draft.generating) Generator { password ->
-        draft.password = password
+    val password = @Composable { modifier: Modifier -> SecretField("Password", draft.password, { draft.password = it }, modifier) }
+    val generate = @Composable { modifier: Modifier -> SecondButton(onClick = { draft.generating = !draft.generating }, modifier.heightIn(min = 56.dp)) { Text("Generate") } }
+    if (LocalDensity.current.fontScale > 1.3f) {
+        password(Modifier)
+        generate(Wide)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+        password(Modifier.weight(1f))
+        generate(Modifier)
+    }
+    if (draft.generating) Generator { made ->
+        draft.password = made
         draft.generating = false
-    } else FilledTonalButton(onClick = { draft.generating = true }) { Text("Make a new password") }
+    }
     draft.sites.forEachIndexed { i, site ->
         PlainField(
-            if (i == 0) "Site" else "Site ${i + 1}", site, { draft.sites[i] = it }, type = KeyboardType.Uri,
-            trailing = if (draft.sites.size > 1) { { IconButton(onClick = { draft.sites.removeAt(i) }) { Icon(Icons.Default.Clear, contentDescription = "Remove this site") } } } else null,
+            if (i == 0) "Site" else "Site ${i + 1}", site, { draft.sites[i] = it }, type = KeyboardType.Uri, style = MonoText,
+            trailing = if (draft.sites.size > 1) { { IconAction(TIcons.Close, "Remove this site", onClick = { draft.sites.removeAt(i) }) } } else null,
         )
     }
-    TextButton(onClick = { draft.sites += "" }) { Text("Add another site") }
-    PlainField("Note", draft.note, { draft.note = it }, capitals = KeyboardCapitalization.Sentences, singleLine = false)
+    LinkButton("Add another site", { draft.sites += "" }, goes = false, icon = TIcons.Add)
+    PlainField("Note", draft.note, { draft.note = it }, capitals = KeyboardCapitalization.Sentences, singleLine = false, placeholder = "Optional")
+    Rule()
     LabeledRow("Never send to a PC", supporting = "For your bank and your main Google account") {
         Switch(draft.neverToPc, { draft.neverToPc = it }, Modifier.semantics { contentDescription = "Never send to a PC" })
     }
     if (draft.seen != null) Detail("T keeps the password that you replace, under “Old passwords”.")
+    ToBottom()
     Problem(draft.problem)
     WorkButton("Save", draft.busy, !draft.empty) {
         draft.busy = true
@@ -119,19 +137,23 @@ internal fun EditScreen(vault: Vault, id: String?, onBack: () -> Unit) = Page(if
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Generator(onUse: (String) -> Unit) = Tile(Modifier.fillMaxWidth()) {
+internal fun Generator(isMain: Boolean = false, onUse: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     var rules by kept("rules") { mutableStateOf(PasswordRules()) }
     var made by kept("made") { mutableStateOf(PasswordGenerator.generate(rules)) }
     fun change(new: PasswordRules) {
         rules = new
         made = PasswordGenerator.generate(new)
     }
-    Text(made, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace))
+    Rule()
+    Text(made, style = MonoText)
     Text("${rules.length} characters", style = MaterialTheme.typography.labelLarge)
     Slider(
         rules.length.toFloat(), { it.roundToInt().let { length -> if (length != rules.length) change(rules.copy(length = length)) } },
         Modifier.semantics { contentDescription = "Length" }, valueRange = 8f..64f,
+        thumb = { Canvas(Modifier.size(20.dp)) { drawStop(center.x, center.y, 9f) } },
+        colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // The last kind that is on stays on.
@@ -142,8 +164,10 @@ internal fun Generator(onUse: (String) -> Unit) = Tile(Modifier.fillMaxWidth()) 
         ChoiceChip(rules.symbols, { kind { copy(symbols = !symbols) } }, "#$&")
         ChoiceChip(rules.noLookAlikes, { change(rules.copy(noLookAlikes = !rules.noLookAlikes)) }, "No look-alikes (l, 1, O, 0)")
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { onUse(made) }) { Text("Use this password") }
-        TextButton(onClick = { change(rules) }) { Text("Another one") }
+    LinkButton("Another one", { change(rules) }, goes = false, icon = TIcons.Refresh)
+    if (isMain) PrimaryButton(onClick = { onUse(made) }, Wide) { Text("Use this password") }
+    else {
+        SecondButton(onClick = { onUse(made) }, Wide) { Text("Use this password") }
+        Rule()
     }
 }

@@ -8,12 +8,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -21,15 +18,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.MonoText
+import io.github.tomasmendes94.everything.core.ui.Note
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.Rule
 import io.github.tomasmendes94.everything.core.ui.StatusRow
-import io.github.tomasmendes94.everything.core.ui.TwoLines
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.core.vault.VaultResult
 import io.github.tomasmendes94.everything.feature.passwords.autofill.Autofill
@@ -41,10 +41,12 @@ import io.github.tomasmendes94.everything.feature.passwords.autofill.open
 import io.github.tomasmendes94.everything.feature.passwords.domain.name
 import io.github.tomasmendes94.everything.feature.passwords.ui.Approve
 import io.github.tomasmendes94.everything.feature.passwords.ui.Detail
-import io.github.tomasmendes94.everything.feature.passwords.ui.Letter
 import io.github.tomasmendes94.everything.feature.passwords.ui.Page
 import io.github.tomasmendes94.everything.feature.passwords.ui.Problem
 import io.github.tomasmendes94.everything.feature.passwords.ui.Proof
+import io.github.tomasmendes94.everything.feature.passwords.ui.Section
+import io.github.tomasmendes94.everything.feature.passwords.ui.Step
+import io.github.tomasmendes94.everything.feature.passwords.ui.Wide
 import io.github.tomasmendes94.everything.feature.passwords.ui.date
 import io.github.tomasmendes94.everything.feature.passwords.ui.kept
 import io.github.tomasmendes94.everything.feature.passwords.ui.keptScope
@@ -54,17 +56,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The site in large letters, and the app if it is not a browser. */
+/** The first two steps: the app, or the browser, and the site. */
 @Composable
-private fun Who(good: Verdict.Good) {
-    Text(good.rpId, style = MaterialTheme.typography.headlineMedium)
-    if (good.app != null) Detail("In the app ${good.app.name} (${good.app.app.packageName}), which ${good.rpId} says is its own.")
+private fun Who(good: Verdict.Good) = Column {
+    Step(1, "Who asks") {
+        Text(good.app?.name ?: "A page in your browser", style = MaterialTheme.typography.titleMedium)
+        if (good.app != null) Detail("In the app ${good.app.name} (${good.app.app.packageName}), which ${good.rpId} says is its own.")
+    }
+    Step(2, "Where") { Text(good.rpId, style = MonoText.copy(fontWeight = FontWeight.Bold)) }
 }
 
 @Composable
-private fun Account(name: String, detail: String?) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    Letter(name)
-    TwoLines(name, detail)
+private fun Account(name: String, detail: String?) = Step(3, "Which login") {
+    Text(name, style = MaterialTheme.typography.titleMedium)
+    if (detail != null) Detail(detail)
 }
 
 /** The passkey is in the vault before the site hears of it. [onFailed]: it could not be saved, and the owner gave up. */
@@ -106,18 +111,19 @@ internal fun CreateScreen(
         val known = if (busy) null else logins.passkeysOf(good.rpId).firstOrNull { options.excludes(it.passkey) }
         if (known != null) {
             Text("T already has a passkey for this account: ${known.user}, in “${known.login.name}”. So the site does not want another one.")
-            Button(onExcluded) { Text("OK") }
+            PrimaryButton(onExcluded, Wide) { Text("OK") }
             return@Page
         }
         val here = logins.loginsOf(good.rpId)
         val home = homeOf(here, options.userName)
         Account(options.userName.ifBlank { "An account without a name" }, options.displayName.takeIf { it.isNotBlank() && it != options.userName })
-        if (home != null) Text("T keeps the passkey in your login “${home.versions.single().login?.name}”.")
-        else {
-            val places = here.mapNotNull { saved -> saved.versions.singleOrNull()?.login?.let { saved to it } }
+        val places = here.mapNotNull { saved -> saved.versions.singleOrNull()?.login?.let { saved to it } }
+        if (home == null) {
             TwoVersions(here.filter { it.versions.size > 1 })
-            if (places.isEmpty()) Text("T makes a new login for it.") else WhichLogin(places, chosen, "Keep it in") { if (!busy) chosen = it }
+            if (places.isNotEmpty()) WhichLogin(places, chosen, "Keep it in") { if (!busy) chosen = it }
         }
+        val into = home?.versions?.single()?.login ?: places.firstOrNull { it.first.id == chosen }?.second
+        Note(Tone.Navy, if (into == null) "T makes a new login for it." else "T keeps the passkey in your login “${into.name}”.", title = "4 · What happens")
         Problem(problem)
         Approve(vault, "Make a passkey for ${good.rpId}", password, { password = it }, busy, { problem = it }) { proof: Proof ->
             if (busy) return@Approve
@@ -147,7 +153,7 @@ internal fun CreateScreen(
                 busy = false
             }
         }
-        TextButton(back, enabled = !busy) { Text("Cancel") }
+        QuietButton("Cancel", back, Wide, enabled = !busy)
     }
 }
 
@@ -171,10 +177,11 @@ internal fun UseScreen(
     val found = remember(logins) { logins.passkeysOf(good.rpId).firstOrNull { it.passkey.credentialId == id && options.allows(it.passkey) } }
     if (found == null) {
         Text("T does not have this passkey any more, or the site does not take it now.")
-        Button(onFailed) { Text("Close") }
+        PrimaryButton(onFailed, Wide) { Text("Close") }
         return@Page
     }
     Account(found.user, listOfNotNull(found.login.name.takeIf { it != found.user && it != good.rpId }, "Passkey of ${date(found.passkey.createdAt)}").joinToString(" · "))
+    Note(Tone.Navy, "T signs you in to ${good.rpId} with this passkey.", title = "4 · What happens")
     Problem(problem)
     // You chose it in Android's list a moment ago, so the prompt can come at once. It names both too.
     Approve(vault, "Sign in to ${good.rpId} as ${found.user}", password, { password = it }, busy, { problem = it }, byItself = true) { proof ->
@@ -191,7 +198,7 @@ internal fun UseScreen(
             busy = false
         }
     }
-    TextButton(onCancel) { Text("Cancel") }
+    QuietButton("Cancel", onCancel, Wide)
 }
 
 /** Whether Android asks T for passkeys. Nothing below Android 14, where it cannot. */
@@ -206,7 +213,8 @@ internal fun PasskeySettings() {
         onPauseOrDispose { }
     }
     on?.let { now ->
-        SectionCard("Passkeys") {
+        Section("Passkeys") {
+            Rule()
             StatusRow(
                 now, "T makes and keeps passkeys", "Not switched on in Android’s settings",
                 { context.open(Intent(Settings.ACTION_CREDENTIAL_PROVIDER, "package:${context.packageName}".toUri())) }, "For sites in browsers that T knows, and for apps",

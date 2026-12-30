@@ -13,8 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.Rule
 import io.github.tomasmendes94.everything.core.ui.StatusRow
+import io.github.tomasmendes94.everything.feature.passwords.ui.Section
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -34,9 +35,11 @@ internal fun AutofillSettings() {
     }
     val status by produceState<Status?>(null, looks) { value = withContext(Dispatchers.IO) { context.autofillStatus() } }
     val now = status ?: return
-    SectionCard("Filling in other apps") {
+    Section("Filling in other apps") {
+        Rule()
         StatusRow(now.on, "T fills in your logins", "Another app does that now, or none", { context.open(context.autofillSetting()) }, "In apps, and in browsers that allow it")
         now.chrome.forEach { (app, on) ->
+            Rule()
             StatusRow(
                 on == true, CHROMES.getValue(app), if (on == null) "This version does not say whether it lets T fill in. Is there an update?" else "Choose “Autofill using another service”",
                 { context.open(chromeSetting(app)) }, "It lets T fill in",

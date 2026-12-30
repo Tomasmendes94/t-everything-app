@@ -7,5 +7,5 @@
     <string name="meals_description">Log a meal you saved, with one tap</string>
     <string name="budget">Budget</string>
     <string name="budget_description">What is left to spend this month, and the bills due soon</string>
-    <color name="ic_launcher_background">#E3E7FF</color>
+    <color name="ic_launcher_background">#E1F4F8</color>
 </resources>

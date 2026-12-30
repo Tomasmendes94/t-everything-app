@@ -15,6 +15,7 @@ import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.ContactsReader
@@ -45,12 +46,12 @@ class BirthdaysModule(context: Context, cloud: Cloud, scope: CoroutineScope) : F
         set(value) = prefs.edit { putBoolean("set_up", value) }
 
     /** Until you set it up, that is the main screen. */
-    override val place get() = Place(R.drawable.ic_cake, Tone.Pink, if (isSetUp) Routes.HOME else Routes.SETUP)
+    override val place get() = Place(TIcons.Cake, Tone.Navy, if (isSetUp) Routes.HOME else Routes.SETUP)
     override val cardOptions = listOf(PEOPLE, DAYS)
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(Routes.SETUP) {
-            OnboardingScreen(repository, onDone = {
+            OnboardingScreen(repository, onBack = { nav.popBackStack() }, onDone = {
                 isSetUp = true
                 nav.navigate(Routes.HOME) { popUpTo(Routes.SETUP) { inclusive = true } }
             })

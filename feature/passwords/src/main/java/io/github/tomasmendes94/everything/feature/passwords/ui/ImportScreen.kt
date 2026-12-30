@@ -5,25 +5,24 @@ import android.net.Uri
 import android.provider.DocumentsContract.Document
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.tomasmendes94.everything.core.ui.GroupRow
-import io.github.tomasmendes94.everything.core.ui.Tile
+import io.github.tomasmendes94.everything.core.ui.DangerButton
+import io.github.tomasmendes94.everything.core.ui.Go
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.SectionHeader
+import io.github.tomasmendes94.everything.core.ui.TRow
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.core.vault.Saved
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.feature.passwords.backup.NotAPasswordCsvException
@@ -158,7 +157,7 @@ internal fun ImportScreen(vault: Vault, onBack: () -> Unit) = Page("Import", onB
             }
             SecretField("Password of the file", now.password, { now.password = it }, onDone = { if (!now.busy) open() })
             Problem(now.problem)
-            WorkButton("Open the file", now.busy, now.password.isNotEmpty(), open)
+            WorkButton("Open the file", now.busy, now.password.isNotEmpty(), onClick = open)
         }
         plan == null -> {
             Text("Choose a backup of T, another KeePass file (.kdbx), or a CSV file that you exported from your browser or another password manager.")
@@ -173,17 +172,18 @@ internal fun ImportScreen(vault: Vault, onBack: () -> Unit) = Page("Import", onB
         }
         else -> {
             val added = now.added
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column {
                 val rows = listOf(
                     (if (added == null) "New" else "Added") to (added ?: plan.new.size),
                     "Already in your vault" to plan.alreadyThere, "Different from your vault" to plan.compare.size,
                 ) + listOfNotNull(plan.twice.takeIf { it > 0 }?.let { "Twice in the file" to it })
                 rows.forEachIndexed { i, (label, number) ->
-                    GroupRow(groupShape(i, rows.size), onClick = null) {
+                    TRow(line = i > 0) {
                         TwoLines(label, null, maxLines = 2)
                         Text("$number", style = MaterialTheme.typography.titleLarge)
                     }
                 }
+                Rule()
             }
             plan.leftOut.forEach { Problem(it) }
             Problem(now.problem)
@@ -194,11 +194,16 @@ internal fun ImportScreen(vault: Vault, onBack: () -> Unit) = Page("Import", onB
                 }
             }
             if (now.compare.isNotEmpty()) {
-                Text("Look at these one by one", style = MaterialTheme.typography.titleMedium)
-                Detail("Until you choose, your vault keeps what it has.")
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    now.compare.forEachIndexed { i, one ->
-                        GroupRow(groupShape(i, now.compare.size), onClick = { now.open = one }) { TwoLines(one.theirs.name, one.theirs.username.ifEmpty { null }) }
+                Column {
+                    SectionHeader("Look at these one by one")
+                    Detail("Until you choose, your vault keeps what it has.")
+                }
+                Column {
+                    now.compare.forEach { one ->
+                        TRow(onClick = { now.open = one }) {
+                            TwoLines(one.theirs.name, one.theirs.username.ifEmpty { null })
+                            Go()
+                        }
                     }
                 }
             }
@@ -217,10 +222,9 @@ internal fun ImportScreen(vault: Vault, onBack: () -> Unit) = Page("Import", onB
 }
 
 @Composable
-private fun CsvWarning(canGo: Boolean, onDelete: () -> Unit) = Tile(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer) {
-    Text("Delete the CSV file", style = MaterialTheme.typography.titleMedium)
+private fun CsvWarning(canGo: Boolean, onDelete: () -> Unit) = Notice(Tone.Bad, "Delete the CSV file") {
     Text("A CSV file is not encrypted: anyone and any app that can open it reads all your passwords. Delete it as soon as the import is done, also where you got it from.")
-    if (canGo) Button(onDelete) { Text("Delete the file") }
+    if (canGo) DangerButton(onDelete, Wide) { Text("Delete the file") }
     else Text("T is not allowed to delete it here, so do that yourself.")
 }
 
@@ -230,7 +234,7 @@ private fun Compare(vault: Vault, one: ToCompare, logins: List<Saved>, work: (su
     // As it is now, and not as it was when the file was read.
     val saved = logins.firstOrNull { it.id == one.id }
     val mine = saved?.versions?.singleOrNull()?.login
-    Text(one.theirs.name, style = MaterialTheme.typography.titleLarge)
+    Text(one.theirs.name, style = MaterialTheme.typography.headlineSmall)
     if (mine == null) {
         Text(if (saved == null) "This login is not in your vault any more." else "This login has two versions in your vault. Choose one of those first, in the list of logins.")
     } else {
@@ -253,16 +257,17 @@ private fun Compare(vault: Vault, one: ToCompare, logins: List<Saved>, work: (su
         lostByTakingTheirs(mine, one.theirs).forEach { Problem("With “Take theirs”: $it") }
     }
     Problem(problem)
-    TextButton(
-        onClick = {
+    LinkButton(
+        "Add as a new login",
+        {
             work {
                 val failed = vault.add(listOf(one.theirs)).problem()
                 if (failed == null) onDone(true) else onProblem(failed)
             }
         },
-        enabled = !busy,
-    ) { Text("Add as a new login") }
-    Button(onClick = { onDone(false) }, enabled = !busy) { Text("Back to the list") }
+        goes = false, enabled = !busy,
+    )
+    QuietButton("Back to the list", { onDone(false) }, Wide, enabled = !busy)
 }
 
 private fun isKeePass(bytes: ByteArray) = bytes.size > 8 && bytes[0] == 0x03.toByte() && bytes[1] == 0xD9.toByte() && bytes[2] == 0xA2.toByte() && bytes[3] == 0x9A.toByte()

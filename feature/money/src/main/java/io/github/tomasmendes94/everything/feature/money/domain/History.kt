@@ -89,6 +89,20 @@ internal fun unknown(entries: List<Entry>): List<Unknown> = byKey(entries.filter
     .map { (key, them) -> Unknown(key, them.first().merchant, them.sumOf { it.movement.cents }, them) }
     .sortedWith(compareByDescending<Unknown> { one -> one.entries.sumOf { kotlin.math.abs(it.movement.cents) } }.thenBy { it.name })
 
+/** Spending, the categories with the most payments first. Not cash and [Category.OTHER]: those say nothing about a shop. */
+internal fun mostUsed(entries: List<Entry>): List<Category> {
+    val count = entries.filter { !it.unsure }.groupingBy { it.category }.eachCount()
+    return Category.entries.filter { it.group in SPENDING && it != Category.CASH && it != Category.OTHER }.sortedByDescending { count[it] ?: 0 }
+}
+
+/** What to offer first for [shop]. [used] are the [mostUsed]. */
+internal fun likely(shop: Unknown, used: List<Category>): List<Category> = when {
+    shop.cents > 0 -> listOf(Category.INCOME, Category.TRANSFER) + used.take(2)
+    // A person can also be you, at another bank.
+    isTransfer(shop.entries.first().movement.text) -> used.take(3) + Category.TRANSFER
+    else -> used.take(5)
+}
+
 private fun byKey(entries: List<Entry>) = entries.groupBy { merchantKey(it.movement.text) }.filterKeys { it.isNotEmpty() }
 
 /** From when each account is in the figures. */

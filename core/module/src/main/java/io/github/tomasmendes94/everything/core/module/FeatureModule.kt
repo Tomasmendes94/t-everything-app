@@ -33,6 +33,9 @@ interface FeatureModule {
     /** What you can choose about [TodayCard] and [TodayTop]. */
     val cardOptions: List<CardOption> get() = emptyList()
 
+    /** Whether a group of yours shows [TodayCard] in place of [line]. Only when all of the module is one tap away from it. */
+    val cardInGroup: Boolean get() = false
+
     /** Whether [TodayCard] is also there while you are signed out. */
     val worksSignedOut: Boolean get() = false
 

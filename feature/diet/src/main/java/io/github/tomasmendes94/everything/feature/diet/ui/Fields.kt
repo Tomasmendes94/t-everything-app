@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.feature.diet.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -14,6 +15,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.TTextField
 
 /** A short amount. What is in it is selected when it opens, so that typing replaces it. */
@@ -26,6 +28,9 @@ internal fun AmountField(
     isError: Boolean = false,
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Number,
+    placeholder: String? = null,
+    /** Behind the amount. */
+    unit: String? = null,
     /** What the keyboard's button does. Without it, the button goes to the next field. */
     onDone: (() -> Unit)? = null,
 ) {
@@ -40,6 +45,7 @@ internal fun AmountField(
         },
         modifier.onFocusChanged { if (it.isFocused) typed = shown.copy(selection = TextRange(0, value.length)) },
         label = { Text(label) }, singleLine = true, isError = isError, enabled = enabled,
+        placeholder = placeholder?.let { { Text(it) } }, trailingIcon = unit?.let { { Quiet(it, Modifier.padding(end = 10.dp)) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
     )
@@ -53,5 +59,7 @@ internal fun NumberField(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    placeholder: String? = null,
+    unit: String? = null,
     onDone: (() -> Unit)? = null,
-) = AmountField(label, value, { text -> onChange(text.filter(Char::isDigit).take(5)) }, modifier, enabled = enabled, onDone = onDone)
+) = AmountField(label, value, { text -> onChange(text.filter(Char::isDigit).take(5)) }, modifier, enabled = enabled, placeholder = placeholder, unit = unit, onDone = onDone)

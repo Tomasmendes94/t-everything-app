@@ -1,13 +1,8 @@
 package io.github.tomasmendes94.everything.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,12 +16,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import io.github.tomasmendes94.everything.TApp
 import io.github.tomasmendes94.everything.core.module.FeatureModule
+import io.github.tomasmendes94.everything.core.ui.IconAction
+import io.github.tomasmendes94.everything.core.ui.Scene
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTextField
-import io.github.tomasmendes94.everything.core.ui.Tint
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.layout.Layout
 
 /** Every module, in your groups. The hidden ones are folded away at the end, and the search finds them too. */
@@ -37,13 +34,13 @@ fun AllScreen(nav: NavController, app: TApp) {
     var search by rememberSaveable { mutableStateOf("") }
     var unfolded by rememberSaveable { mutableStateOf(false) }
 
-    TScreen("All", Tint.App, onBack = { nav.popBackStack() }, actions = {
-        IconButton(onClick = { nav.navigate("arrange/bar") }) { Icon(Icons.Default.Edit, contentDescription = "Arrange the bar and groups") }
+    TScreen("All", onBack = { nav.popBackStack() }, scene = Scene.ALL, actions = {
+        IconAction(TIcons.Edit, "Arrange the bar and groups", { nav.navigate("arrange/bar") })
     }) {
         SheetColumn {
             TTextField(
-                search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search modules") }, singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search modules") }, placeholder = { Text("Module name") }, singleLine = true,
+                trailingIcon = { TIcon(TIcons.Search, null, Modifier.padding(end = 10.dp)) },
             )
             if (search.isNotBlank()) {
                 val found = modules.filter { module ->
@@ -57,7 +54,7 @@ fun AllScreen(nav: NavController, app: TApp) {
                 layout.groups.forEach { group -> Named(group.name, seen.filter { layout.groupOf(it.id) == group }, layout, nav) }
                 Named(if (layout.groups.isEmpty()) null else "Other", seen.filter { layout.groupOf(it.id) == null }, layout, nav)
                 if (hidden.isNotEmpty()) {
-                    SectionHeader("Hidden (${hidden.size})", if (unfolded) "Fold" else "Show") { unfolded = !unfolded }
+                    SectionHeader("Hidden (${hidden.size})", if (unfolded) "Fold" else "Show", goes = false) { unfolded = !unfolded }
                     if (unfolded) Rows(hidden, layout, nav)
                 }
             }
@@ -70,13 +67,15 @@ fun AllScreen(nav: NavController, app: TApp) {
 fun GroupScreen(nav: NavController, app: TApp, id: String) {
     val layout by app.layout.layout.collectAsStateWithLifecycle()
     val group = layout.groups.firstOrNull { it.id == id }
-    TScreen(group?.name.orEmpty(), Tint.App, onBack = { nav.popBackStack() }, actions = {
-        IconButton(onClick = { nav.navigate("arrange/bar") }) { Icon(Icons.Default.Edit, contentDescription = "Arrange the bar and groups") }
+    TScreen(group?.name.orEmpty(), onBack = { nav.popBackStack() }, actions = {
+        IconAction(TIcons.Edit, "Arrange the bar and groups", { nav.navigate("arrange/bar") })
     }) {
         SheetColumn {
             val modules = layout.sorted(app.placed) { it.id }.filter { it.id in group?.modules.orEmpty() && it.id !in layout.hidden }
             if (modules.isEmpty()) Text("Nothing in this group yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Rows(modules, layout, nav)
+            val (cards, rows) = modules.partition { it.cardInGroup }
+            Rows(rows, layout, nav)
+            cards.forEachIndexed { at, card -> Part(hasLine = at > 0 || rows.isNotEmpty()) { card.TodayCard(nav, layout.settings(card)) } }
         }
     }
 }
@@ -91,8 +90,6 @@ private fun Named(name: String?, modules: List<FeatureModule>, layout: Layout, n
 }
 
 @Composable
-private fun Rows(modules: List<FeatureModule>, layout: Layout, nav: NavController) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    modules.forEachIndexed { index, module ->
-        ModuleRow(module, module.line(layout.settings(module)), groupShape(index, modules.size), onClick = { nav.open(module, layout) })
-    }
+private fun Rows(modules: List<FeatureModule>, layout: Layout, nav: NavController) = Column {
+    modules.forEach { ModuleRow(it, it.line(layout.settings(it)), onClick = { nav.open(it, layout) }) }
 }

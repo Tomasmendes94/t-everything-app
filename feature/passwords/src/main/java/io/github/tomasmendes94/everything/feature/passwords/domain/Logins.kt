@@ -7,6 +7,19 @@ import java.text.Normalizer
 /** The address without what says nothing to you: "https://www.example.com/login" is "example.com". */
 internal fun host(site: String): String = site.trim().substringAfter("://").takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@').removePrefix("www.")
 
+/**
+ * The places of the letters that are not the same in two hosts, for each of them. What both start with and end with is the same; what is left is compared
+ * letter by letter when it is as long in both, and is all different otherwise.
+ */
+internal fun differing(one: String, other: String): Pair<Set<Int>, Set<Int>> {
+    val start = one.commonPrefixWith(other).length
+    val end = one.drop(start).commonSuffixWith(other.drop(start)).length
+    val here = start until one.length - end
+    val there = start until other.length - end
+    if (one.length != other.length) return here.toSet() to there.toSet()
+    return here.filter { one[it] != other[it] }.toSet().let { it to it }
+}
+
 /** What to call it: not every login has a title. */
 internal val Login.name: String
     get() = listOf(title, sites.firstOrNull()?.let(::host).orEmpty(), username).firstOrNull { it.isNotBlank() }?.trim() ?: "Without a name"

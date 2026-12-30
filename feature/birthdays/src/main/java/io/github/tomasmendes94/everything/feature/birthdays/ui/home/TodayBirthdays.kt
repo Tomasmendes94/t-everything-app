@@ -1,9 +1,7 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,17 +10,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.module.Line
-import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.Go
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
-import io.github.tomasmendes94.everything.core.ui.Tile
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.birthdays.Routes
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
-import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
-import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusChip
+import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusTag
 import java.time.LocalDate
 
 /** The card on the Today screen: everyone whose birthday is today, and the next ones up to [people], at most [days] ahead. */
@@ -39,10 +39,8 @@ fun TodayBirthdays(
 ) {
     if (!isSetUp) {
         SectionHeader("Birthdays")
-        Tile(Modifier.fillMaxWidth()) {
-            Text("See whose birthday is next and get a reminder on the day.")
-            Button(onClick = onSetUp) { Text("Set up") }
-        }
+        Text("See whose birthday is next and get a reminder on the day.", Modifier.padding(bottom = 12.dp))
+        SecondButton(onClick = onSetUp) { Text("Set up") }
         return
     }
     val snapshot by repository.snapshot.collectAsStateWithLifecycle()
@@ -52,29 +50,25 @@ fun TodayBirthdays(
         .sortedWith(compareBy({ it.daysUntil(today) }, { it.name.lowercase() }))
     val next = upcoming.filter { it.daysUntil(today)!! <= days }.take(maxOf(people, upcoming.count { it.daysUntil(today) == 0 }))
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SectionHeader("Birthdays", "All birthdays", onOpenAll)
-        when {
-            snapshot == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            next.isEmpty() -> Text(if (upcoming.isEmpty()) "No birthdays yet." else "None in the next $days days.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        next.forEachIndexed { index, contact ->
-            val occurrence = contact.nextOccurrence(today)!!
-            GroupRow(
-                groupShape(index, next.size), onClick = { onOpenContact(contact.lookupKey) },
-                color = if (occurrence == today) Tone.Pink.soft else MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                ContactAvatar(contact.photoUri, contact.name)
-                TwoLines(
-                    contact.name,
-                    listOfNotNull(Format.relativeDays(contact.daysUntil(today)!!), contact.ageTurning(occurrence.year)?.let { "turns $it" }).joinToString(" · "),
-                )
-                val status = contact.statuses[occurrence.year]
-                if (status != null) {
-                    StatusChip(status)
-                } else if (occurrence == today) {
-                    Button(onClick = { onOpenReview(contact.lookupKey, occurrence.year) }) { Text("Message") }
-                }
+    SectionHeader("Birthdays", "All birthdays", onAction = onOpenAll)
+    when {
+        snapshot == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        next.isEmpty() -> Text(if (upcoming.isEmpty()) "No birthdays yet." else "None in the next $days days.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    next.forEachIndexed { index, contact ->
+        val occurrence = contact.nextOccurrence(today)!!
+        val ahead = contact.daysUntil(today)!!
+        TRow(onClick = { onOpenContact(contact.lookupKey) }, line = index > 0) {
+            TIcon(TIcons.Cake, null, tint = if (ahead == 0) Tone.Warn.ink else LocalContentColor.current)
+            TwoLines(
+                contact.name,
+                listOfNotNull(if (ahead <= 1) Format.relativeDays(ahead) else Format.dayMonth(occurrence), contact.ageTurning(occurrence.year)?.let { "turns $it" }).joinToString(" · "),
+            )
+            val status = contact.statuses[occurrence.year]
+            when {
+                status != null -> StatusTag(status)
+                ahead == 0 -> LinkButton("Message", onClick = { onOpenReview(contact.lookupKey, occurrence.year) }, goes = false)
+                else -> Go()
             }
         }
     }

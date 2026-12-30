@@ -1,9 +1,8 @@
 package io.github.tomasmendes94.everything.feature.passwords.ui
 
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -17,8 +16,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.data.Account
+import io.github.tomasmendes94.everything.core.ui.DangerButton
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
-import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.SecondButton
+import io.github.tomasmendes94.everything.core.ui.SectionHeader
 import io.github.tomasmendes94.everything.core.vault.RecoveryCode
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.core.vault.VaultResult
@@ -40,27 +43,43 @@ internal fun PasswordSettingsScreen(
 ) = Page("Password settings", onBack) {
     val devices by vault.devices.collectAsStateWithLifecycle()
     val backupAt by vault.backupAt.collectAsStateWithLifecycle()
-    SectionCard("Opening the vault") {
+    Section("Opening the vault") {
+        Rule()
         FingerprintSwitch(vault)
-        LabeledRow("Master password") { TextButton(onPassword) { Text("Change") } }
-        LabeledRow("Recovery sheet", supporting = "Lost it, or somebody saw it? Make a new one, and the old one stops working.") { TextButton(onCode) { Text("Make new") } }
-        LabeledRow("Locks by itself", supporting = "After five minutes without use, and when the screen goes off") { TextButton(onLock) { Text("Lock now") } }
+        Rule()
+        LabeledRow("Master password") { LinkButton("Change", onPassword, goes = false) }
+        Rule()
+        LabeledRow("Recovery sheet", supporting = "Lost it, or somebody saw it? Make a new one, and the old one stops working.") { LinkButton("Make new", onCode, goes = false) }
+        Rule()
+        LabeledRow("Locks by itself", supporting = "After five minutes without use, and when the screen goes off") { LinkButton("Lock now", onLock, goes = false) }
     }
     AutofillSettings()
     PasskeySettings()
     agents()
-    SectionCard("Devices") {
+    Section("Files") {
+        Rule()
+        LabeledRow("Backup", supporting = if (backupAt == 0L) "None yet" else "Last one on ${date(backupAt)}") { LinkButton("Make", onBackup, goes = false) }
+        Rule()
+        LabeledRow("Import", supporting = "From a backup, a KeePass file or a CSV file of another password manager") { LinkButton("Choose", onImport, goes = false) }
+    }
+    // Last, away from what you do more often.
+    Section("Devices") {
         devices.sortedByDescending { it.at }.forEach { device ->
+            Rule()
             LabeledRow(device.name, supporting = if (device.thisOne) "This device" else "Last opened around ${date(device.at)}") {}
         }
         if (devices.isEmpty()) Detail("T has not heard from the cloud yet.")
-        FilledTonalButton(onTakeOut) { Text("Take out the other devices") }
-        Detail("For when you lost one.")
+        Rule()
     }
-    SectionCard("Files") {
-        LabeledRow("Backup", supporting = if (backupAt == 0L) "None yet" else "Last one on ${date(backupAt)}") { TextButton(onBackup) { Text("Make") } }
-        LabeledRow("Import", supporting = "From a backup, a KeePass file or a CSV file of another password manager") { TextButton(onImport) { Text("Choose") } }
-    }
+    Detail("Did you lose a device?")
+    DangerButton(onTakeOut, Wide) { Text("Take out the other devices") }
+}
+
+/** A part of the settings, with its rows between lines. */
+@Composable
+internal fun Section(title: String, content: @Composable () -> Unit) = Column {
+    SectionHeader(title)
+    content()
 }
 
 @Composable
@@ -166,7 +185,7 @@ internal fun TakeOutScreen(vault: Vault, account: Account, onBack: () -> Unit) =
         !started -> {
             Text("Every device but this one is signed out of T, and your passwords get a new key. A lost device then gets nothing new any more, but it keeps what it already had, locked. Your own devices come back when you sign in there again and type your master password.")
             Text("You will get a new recovery sheet, and T signs you in to Google again.")
-            FilledTonalButton(onClick = { started = true }) { Text("Start") }
+            SecondButton(onClick = { started = true }, Wide) { Text("Start") }
         }
         confirmed == null -> {
             Detail("Nothing changes until the last step.")
@@ -176,7 +195,7 @@ internal fun TakeOutScreen(vault: Vault, account: Account, onBack: () -> Unit) =
             Text("Last step: type your master password, and sign in to Google once more.")
             SecretField("Master password", password, { password = it })
             Problem(problem)
-            WorkButton("Sign in and take them out", busy, password.isNotEmpty()) {
+            WorkButton("Sign in and take them out", busy, password.isNotEmpty(), Kind.RED) {
                 busy = true
                 scope.launch {
                     if (!account.signedInAgain(context)) problem = "The sign-in did not work. Nothing was changed."

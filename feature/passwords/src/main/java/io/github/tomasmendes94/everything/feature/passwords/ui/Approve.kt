@@ -1,5 +1,7 @@
 package io.github.tomasmendes94.everything.feature.passwords.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +32,7 @@ internal suspend fun Vault.prove(proof: Proof): VaultResult = when (proof) {
 
 /**
  * The fingerprint or the master password, for what is asked each time, also while the vault is open. [prompt] is what Android's own prompt says.
- * [byItself]: the prompt comes once without a tap.
+ * It is the last step of an approval, see [Step]. [byItself]: the prompt comes once without a tap.
  */
 @Composable
 internal fun Approve(
@@ -75,8 +77,9 @@ internal fun Approve(
         ask()
     }
 
-    if (finger) WorkButton("Approve with fingerprint", busy, enabled = !asking) { screen.launch { ask() } }
+    Text(if (finger) "5 · Decide, with your fingerprint or master password" else "5 · Decide", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val approve = { if (!asking && !busyNow && password.isNotEmpty()) onProof(Proof.Password(password)) }
     SecretField("Master password", password, onPassword, enabled = !busy && !asking, onDone = approve)
-    WorkButton(if (finger) "Approve with master password" else "Approve", busy, password.isNotEmpty() && !asking, approve)
+    if (finger) WorkButton("Approve with fingerprint", busy, enabled = !asking) { screen.launch { ask() } }
+    WorkButton(if (finger) "Approve with master password" else "Approve", busy, password.isNotEmpty() && !asking, if (finger) Kind.SECOND else Kind.MAIN, approve)
 }

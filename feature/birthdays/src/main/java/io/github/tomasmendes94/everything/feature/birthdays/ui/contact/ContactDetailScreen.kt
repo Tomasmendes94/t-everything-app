@@ -1,33 +1,23 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.contact
 
-import android.provider.ContactsContract.CommonDataKinds.Event
-import android.provider.ContactsContract.Contacts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,20 +31,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.tomasmendes94.everything.core.ui.LabeledRow
-import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.ButtonIcon
+import io.github.tomasmendes94.everything.core.ui.DangerButton
+import io.github.tomasmendes94.everything.core.ui.IconAction
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.Note
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.SecondButton
+import io.github.tomasmendes94.everything.core.ui.SectionHeader
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTextField
+import io.github.tomasmendes94.everything.core.ui.Tag
 import io.github.tomasmendes94.everything.core.ui.TimeDialog
-import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.core.ui.TwoLines
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdaySource
 import io.github.tomasmendes94.everything.feature.birthdays.data.Contact
@@ -64,7 +69,7 @@ import io.github.tomasmendes94.everything.feature.birthdays.domain.TemplateEngin
 import io.github.tomasmendes94.everything.feature.birthdays.system.ContactEditor
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
-import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusChip
+import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusTag
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -105,10 +110,10 @@ fun ContactDetailScreen(
     }
 
     TScreen(
-        contact?.name.orEmpty(), Tint.Birthdays, onBack, snackbar = snackbar,
+        contact?.name.orEmpty(), onBack, snackbar = snackbar,
         actions = {
-            if (contact != null) {
-                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+            if (contact != null) Box {
+                IconAction(TIcons.More, "More", onClick = { menuOpen = true })
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = { Text(if (contact.hidden) "Restore contact" else "Hide contact") },
@@ -126,227 +131,219 @@ fun ContactDetailScreen(
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            contact == null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text("This contact is not in this device's contacts.")
-            }
-            else -> SheetColumn {
-                Header(contact, state.today, onEditInContacts = editInContacts)
-                if (contact.hidden) {
-                    Text(
-                        "This contact is hidden: it isn't listed and you get no reminders for it.",
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (contact.birthday != null) WishesSection(contact, state.today, vm, onOpenReview)
-                BirthdaySection(contact, vm)
-                if (contact.birthday != null) ScheduleSection(contact, state, vm)
-                NumberSection(state, vm)
-                TemplateSection(contact, state, vm)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Header(contact: Contact, today: LocalDate, onEditInContacts: () -> Unit) {
-    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        ContactAvatar(contact.photoUri, contact.name, size = 88.dp)
-        Column {
-            Text(contact.name, style = MaterialTheme.typography.headlineSmall)
-            val next = contact.nextOccurrence(today)
-            if (next != null) {
-                val parts = buildList {
-                    add(Format.relativeDays(contact.daysUntil(today)!!))
-                    contact.ageTurning(next.year)?.let { add("turns $it") }
-                }
-                Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyLarge)
-            }
-            TextButton(onClick = onEditInContacts, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Text("Edit in Contacts", Modifier.padding(start = ButtonDefaults.IconSpacing))
-            }
-        }
-    }
-}
-
-@Composable
-private fun BirthdaySection(contact: Contact, vm: ContactDetailViewModel) {
-    var editing by remember { mutableStateOf(false) }
-    SectionCard("Birthday") {
-        val birthday = contact.birthday
-        if (birthday == null) {
-            Text("No birthday saved for this contact.")
-            Button(onClick = { editing = true }) { Text("Add birthday") }
-        } else {
-            Text(Format.birthday(birthday), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                if (contact.source == BirthdaySource.PHONE) "From your contacts" else "Saved only in T, not in Google contacts",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { editing = true }) { Text("Edit") }
-                if (contact.source == BirthdaySource.APP) {
-                    val phoneBirthday = contact.phoneBirthday
-                    TextButton(onClick = { vm.dropOwnBirthday() }) {
-                        Text(if (phoneBirthday != null) "Use contacts' date (${Format.birthday(phoneBirthday)})" else "Remove")
+            contact == null -> Text("This contact is not in this device's contacts.", Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
+            else -> SheetColumn(spacing = 16.dp) {
+                var editingBirthday by remember { mutableStateOf(false) }
+                if (contact.hidden) Note(Tone.Warn, "It isn't listed and you get no reminders for it.", title = "This contact is hidden")
+                if (contact.birthday != null) {
+                    MessageSection(contact, state, vm, onOpenReview)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("No birthday saved for this contact.", Modifier.weight(1f))
+                        if (contact.photoUri != null) ContactAvatar(contact.photoUri, contact.name, size = 64.dp)
                     }
+                    PrimaryButton(onClick = { editingBirthday = true }, Modifier.fillMaxWidth()) { Text("Add birthday") }
                 }
+                ContactSection(contact, state, vm, onEditInContacts = editInContacts, onEditBirthday = { editingBirthday = true })
+                TemplateSection(contact, state, vm)
+
+                if (editingBirthday) BirthdayDialog(
+                    initial = contact.birthday,
+                    onDismiss = { editingBirthday = false },
+                    onSave = {
+                        vm.saveBirthday(it)
+                        editingBirthday = false
+                    },
+                )
             }
         }
     }
-    if (editing) {
-        BirthdayDialog(
-            initial = contact.birthday,
-            onDismiss = { editing = false },
-            onSave = {
-                vm.saveBirthday(it)
-                editing = false
-            },
+}
+
+/** The birthday being acted on, and everything you can do about it: write, schedule, and say that it is done. */
+@Composable
+private fun MessageSection(contact: Contact, state: ContactDetailUiState, vm: ContactDetailViewModel, onOpenReview: (Int) -> Unit) {
+    val context = LocalContext.current
+    val today = state.today
+    val focus = contact.focusOccurrence(today) ?: return
+    val next = contact.nextOccurrence(today) ?: return
+    val status = contact.statuses[focus.year]
+    val scheduled = contact.scheduledMessage?.takeIf { it.occurrenceYear == next.year }
+    var scheduling by rememberSaveable { mutableStateOf(false) }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            if (focus == today) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TIcon(TIcons.Cake, null, Modifier.size(20.dp), tint = Tone.Warn.ink)
+                    Tag("Birthday today", Tone.Warn)
+                }
+            } else {
+                Text(
+                    if (focus.isBefore(today)) "Birthday was ${ChronoUnit.DAYS.between(focus, today).let { if (it == 1L) "yesterday" else "$it days ago" }}"
+                    else "Next birthday · ${Format.relativeDays(contact.daysUntil(today)!!)}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(Format.longDate(focus), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            contact.ageTurning(focus.year)?.let {
+                Text("${contact.firstName ?: contact.name} ${if (focus.isBefore(today)) "turned" else "turns"} $it", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        if (contact.photoUri != null) ContactAvatar(contact.photoUri, contact.name, size = 64.dp)
+    }
+
+    // While you schedule one, its Save is the button of this screen.
+    if (!scheduling && (status == null || scheduled == null)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2,
+        ) {
+            if (status == null) PrimaryButton(onClick = { onOpenReview(focus.year) }, Modifier.weight(1f)) {
+                ButtonIcon(TIcons.Edit)
+                Text("Write message")
+            }
+            if (scheduled == null) SecondButton(onClick = { scheduling = true }, Modifier.weight(1f)) {
+                ButtonIcon(TIcons.Clock)
+                Text("Schedule")
+            }
+        }
+    }
+    if (status != null) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            StatusTag(status)
+            QuietButton("Clear", onClick = { vm.setStatus(focus.year, null) })
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            LinkButton("Mark as sent", onClick = { vm.setStatus(focus.year, WishStatus.SENT) }, goes = false, icon = TIcons.Check)
+            QuietButton("Skip", onClick = { vm.setStatus(focus.year, WishStatus.SKIPPED) })
+        }
+    }
+
+    when {
+        scheduling -> ScheduleForm(contact, state, vm, next, onDone = { scheduling = false })
+        scheduled != null -> Note(Tone.Good) {
+            Text("WhatsApp message on ${Format.shortDate(next)} at ${Format.time(context, scheduled.minuteOfDay)}", style = MaterialTheme.typography.titleSmall)
+            Text(scheduled.text, style = MaterialTheme.typography.bodyMedium, maxLines = 5)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LinkButton("Edit", onClick = { scheduling = true }, goes = false)
+                QuietButton("Cancel schedule", onClick = vm::cancelSchedule)
+            }
+        }
+        else -> Note(Tone.Good, "Schedule a reminder for ${Format.shortDate(next)} with your message ready. You press Send in WhatsApp yourself.")
+    }
+
+    val previous = contact.previousOccurrence(today)
+    val previousStatus = previous?.let { contact.statuses[it.year] }
+    if (previous != null && previous != focus && previousStatus != null) {
+        Text(
+            "Last birthday (${Format.shortDate(previous)}): ${if (previousStatus == WishStatus.SENT) "message sent" else "skipped"}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-/** Sent / skipped state for the celebration being acted on, plus "write it now". */
 @Composable
-private fun WishesSection(contact: Contact, today: LocalDate, vm: ContactDetailViewModel, onOpenReview: (Int) -> Unit) {
-    val focus = contact.focusOccurrence(today) ?: return
-    val title = when {
-        focus == today -> "Birthday today 🎉"
-        focus.isBefore(today) -> "Birthday was ${ChronoUnit.DAYS.between(focus, today).let { if (it == 1L) "yesterday" else "$it days ago" }}"
-        else -> "Next birthday"
-    }
-    SectionCard(title, color = if (focus == today) Tone.Pink.soft.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surfaceContainer) {
-        Text(Format.shortDate(focus) + (contact.ageTurning(focus.year)?.let { " · turns $it" } ?: ""))
-        val status = contact.statuses[focus.year]
-        if (status != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusChip(status)
-                TextButton(onClick = { vm.setStatus(focus.year, null) }) { Text("Clear") }
-            }
-        } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onOpenReview(focus.year) }) { Text("Write message") }
-                FilledTonalButton(onClick = { vm.setStatus(focus.year, WishStatus.SENT) }) { Text("Mark as sent") }
-                TextButton(onClick = { vm.setStatus(focus.year, WishStatus.SKIPPED) }) { Text("Skip") }
-            }
-        }
-        val previous = contact.previousOccurrence(today)
-        val previousStatus = previous?.let { contact.statuses[it.year] }
-        if (previous != null && previous != focus && previousStatus != null) {
-            Text(
-                "Last birthday (${Format.shortDate(previous)}): ${if (previousStatus == WishStatus.SENT) "message sent" else "skipped"}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScheduleSection(contact: Contact, state: ContactDetailUiState, vm: ContactDetailViewModel) {
+private fun ScheduleForm(contact: Contact, state: ContactDetailUiState, vm: ContactDetailViewModel, next: LocalDate, onDone: () -> Unit) {
     val context = LocalContext.current
-    val next = contact.nextOccurrence(state.today) ?: return
     val scheduled = contact.scheduledMessage?.takeIf { it.occurrenceYear == next.year }
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var minute by rememberSaveable { mutableIntStateOf(scheduled?.minuteOfDay ?: state.settings.notifyMinuteOfDay) }
+    var text by rememberSaveable { mutableStateOf(scheduled?.text ?: vm.composeMessage(contact, next.year)) }
+    var pickingTime by remember { mutableStateOf(false) }
 
-    SectionCard("Scheduled WhatsApp message") {
-        if (!editing) {
-            if (scheduled != null) {
-                Text("${Format.shortDate(next)} at ${Format.time(context, scheduled.minuteOfDay)}", style = MaterialTheme.typography.bodyLarge)
-                Text(scheduled.text, maxLines = 5, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { editing = true }) { Text("Edit") }
-                    TextButton(onClick = vm::cancelSchedule) { Text("Cancel schedule") }
-                }
-            } else {
-                Text(
-                    "T reminds you on ${Format.shortDate(next)} with the message ready. You press Send in WhatsApp yourself.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Button(onClick = { editing = true }) { Text("Schedule message") }
-            }
-        } else {
-            var minute by rememberSaveable { mutableIntStateOf(scheduled?.minuteOfDay ?: state.settings.notifyMinuteOfDay) }
-            var text by rememberSaveable { mutableStateOf(scheduled?.text ?: vm.composeMessage(contact, next.year)) }
-            var pickingTime by remember { mutableStateOf(false) }
-
-            FilledTonalButton(onClick = { pickingTime = true }) { Text("Time: ${Format.time(context, minute)}") }
-            if (next == state.today && LocalTime.now().let { it.hour * 60 + it.minute } >= minute) {
-                Text(
-                    "That time has already passed today, so you'll be notified right after saving.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            TTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("Message") },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { text = vm.composeMessage(contact, next.year) }) { Text("Reset to template") }
-                TextButton(onClick = { editing = false }) { Text("Cancel") }
-                Button(
-                    onClick = {
-                        vm.schedule(next.year, minute, text.trim())
-                        editing = false
-                    },
-                    enabled = text.isNotBlank(),
-                ) { Text("Save") }
-            }
-            if (pickingTime) {
-                TimeDialog(minute, onDismiss = { pickingTime = false }) {
-                    minute = it
-                    pickingTime = false
-                }
-            }
+    Rule()
+    Text("Scheduled WhatsApp message", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    Text("T reminds you on ${Format.shortDate(next)} with the message ready. You press Send in WhatsApp yourself.", style = MaterialTheme.typography.bodyMedium)
+    SecondButton(onClick = { pickingTime = true }) {
+        ButtonIcon(TIcons.Clock)
+        Text("Time: ${Format.time(context, minute)}")
+    }
+    if (next == state.today && LocalTime.now().let { it.hour * 60 + it.minute } >= minute) {
+        Note(Tone.Warn, "You'll be notified right after saving.", title = "That time has already passed today")
+    }
+    TTextField(value = text, onValueChange = { text = it }, label = { Text("Message") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+    LinkButton("Reset to template", onClick = { text = vm.composeMessage(contact, next.year) }, goes = false)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        PrimaryButton(
+            onClick = {
+                vm.schedule(next.year, minute, text.trim())
+                onDone()
+            },
+            Modifier.weight(1f), enabled = text.isNotBlank(),
+        ) { Text("Save") }
+        QuietButton("Cancel", onDone)
+    }
+    if (pickingTime) {
+        TimeDialog(minute, onDismiss = { pickingTime = false }) {
+            minute = it
+            pickingTime = false
         }
     }
 }
 
 @Composable
-private fun NumberSection(state: ContactDetailUiState, vm: ContactDetailViewModel) {
-    SectionCard("Number for WhatsApp / SMS") {
-        val phones = state.phones
-        when {
-            phones == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            phones.isEmpty() -> Text(
+private fun ContactSection(contact: Contact, state: ContactDetailUiState, vm: ContactDetailViewModel, onEditInContacts: () -> Unit, onEditBirthday: () -> Unit) = Column {
+    Rule()
+    FlowRow(Modifier.fillMaxWidth().heightIn(min = 60.dp), Arrangement.SpaceBetween, Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text("Contact", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        TextButton(onEditInContacts, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Text("Edit in Contacts")
+            TIcon(TIcons.OpenOut, null, Modifier.padding(start = 6.dp).size(20.dp))
+        }
+    }
+    contact.birthday?.let { birthday ->
+        TRow {
+            TIcon(TIcons.Cake, null)
+            TwoLines(Format.birthday(birthday), if (contact.source == BirthdaySource.PHONE) "Birthday from your contacts" else "Birthday saved only in T, not in Google contacts")
+            LinkButton("Edit", onEditBirthday, goes = false)
+        }
+        if (contact.source == BirthdaySource.APP) {
+            val phoneBirthday = contact.phoneBirthday
+            if (phoneBirthday != null) {
+                LinkButton("Use contacts' date (${Format.birthday(phoneBirthday)})", onClick = { vm.dropOwnBirthday() }, Modifier.padding(start = 34.dp, bottom = 8.dp), goes = false)
+            } else {
+                DangerButton(onClick = { vm.dropOwnBirthday() }, Modifier.padding(start = 38.dp, bottom = 12.dp)) { Text("Remove birthday") }
+            }
+        }
+    }
+    Numbers(state, vm)
+}
+
+/** The numbers of the contact. You choose which one WhatsApp and SMS get. */
+@Composable
+private fun Numbers(state: ContactDetailUiState, vm: ContactDetailViewModel) {
+    val phones = state.phones
+    when {
+        phones == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        phones.isEmpty() -> TRow {
+            TIcon(TIcons.Phone, null)
+            Text(
                 state.contact?.phoneNumber?.let { "Using ${PhoneNormalizer.display(it)} (saved earlier)." }
                     ?: "This contact has no phone numbers (or contacts access is off).",
+                Modifier.weight(1f),
             )
-            else -> {
-                val selected = state.selectedNumber
-                phones.forEach { option ->
-                    val usable = option.normalized != null
-                    Row(
-                        Modifier.fillMaxWidth().selectable(
-                            selected = usable && option.normalized == selected,
-                            enabled = usable,
-                            role = Role.RadioButton,
-                            onClick = { option.normalized?.let(vm::selectNumber) },
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = usable && option.normalized == selected, onClick = null, enabled = usable)
-                        Column(Modifier.padding(start = 8.dp)) {
-                            Text(option.normalized?.let(PhoneNormalizer::display) ?: option.raw)
-                            Text(
-                                if (usable) option.label else "${option.label} · not a valid number",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+        }
+        else -> {
+            phones.forEach { option ->
+                val number = option.normalized
+                val chosen = number != null && number == state.selectedNumber
+                TRow(
+                    modifier = Modifier.selectable(chosen, enabled = number != null, role = Role.RadioButton, onClick = { number?.let(vm::selectNumber) }),
+                ) {
+                    TIcon(TIcons.Phone, null)
+                    TwoLines(
+                        number?.let(PhoneNormalizer::display) ?: option.raw,
+                        "${option.label} · ${if (number == null) "not a valid number" else if (chosen) "WhatsApp and SMS" else "tap to use this one"}",
+                    )
+                    if (chosen) TIcon(TIcons.Check, null, tint = Tone.Good.ink)
                 }
-                Text(
-                    "Numbers without a country code get ${state.settings.countryCode} (change it in Settings).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
+            Rule()
+            Text(
+                "Numbers without a country code get ${state.settings.countryCode} (change it in Settings).",
+                Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -354,38 +351,33 @@ private fun NumberSection(state: ContactDetailUiState, vm: ContactDetailViewMode
 @Composable
 private fun TemplateSection(contact: Contact, state: ContactDetailUiState, vm: ContactDetailViewModel) {
     val default = state.settings.defaultTemplate
-    var useCustom by rememberSaveable(contact.customTemplate) { mutableStateOf(contact.customTemplate != null) }
-    var text by rememberSaveable(contact.customTemplate) { mutableStateOf(contact.customTemplate ?: default) }
+    val saved = contact.customTemplate ?: default
+    var text by rememberSaveable(saved) { mutableStateOf(saved) }
     val year = contact.nextOccurrence(state.today)?.year ?: state.today.year
-    val template = if (useCustom) text else default
 
-    SectionCard("Message template") {
-        LabeledRow("Custom template for this contact", supporting = "Overrides the default template from Settings") {
-            Switch(checked = useCustom, onCheckedChange = {
-                useCustom = it
-                if (!it) vm.saveTemplate(null)
-            })
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Rule()
+        SectionHeader("Message template")
+        TTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text("For ${contact.firstName ?: contact.name}") },
+            minLines = 2,
+            modifier = Modifier.fillMaxWidth(),
+            supportingText = { Text("Available fields: {firstName}, {name}, {age}") },
+        )
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            LinkButton("Save template", onClick = { vm.saveTemplate(text) }, goes = false, enabled = text.isNotBlank() && text != saved)
+            if (contact.customTemplate != null) QuietButton("Use the default", onClick = { vm.saveTemplate(null) })
         }
-        if (useCustom) {
-            TTextField(
-                value = text,
-                onValueChange = { text = it },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
-                supportingText = { Text("Placeholders: {firstName}, {name}, {age}") },
-            )
-            Button(onClick = { vm.saveTemplate(text) }, enabled = text.isNotBlank() && text != contact.customTemplate) {
-                Text("Save template")
-            }
-        }
-        Text("Preview", style = MaterialTheme.typography.labelLarge)
-        Text(vm.preview(template, contact, year), style = MaterialTheme.typography.bodyMedium)
-        if (contact.ageTurning(year) == null && template.contains("{age}", ignoreCase = true)) {
-            Text(
-                TemplateEngine.AGE_RULE_EXPLANATION,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Text(
+            if (contact.customTemplate != null) "Only for this contact, instead of the default template from Settings." else "This is the default template from Settings. A change here is only for this contact.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text("Preview", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+        Text(vm.preview(text, contact, year), style = MaterialTheme.typography.bodyMedium)
+        if (contact.ageTurning(year) == null && text.contains("{age}", ignoreCase = true)) {
+            Text(TemplateEngine.AGE_RULE_EXPLANATION, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

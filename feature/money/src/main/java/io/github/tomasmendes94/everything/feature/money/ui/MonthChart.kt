@@ -1,12 +1,14 @@
 package io.github.tomasmendes94.everything.feature.money.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.tomasmendes94.everything.core.ui.Rule
 import io.github.tomasmendes94.everything.core.ui.Tone
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -40,60 +43,60 @@ import java.util.Locale
 internal class Bars(val label: String, val tone: Tone, val cents: List<Long?>)
 
 /**
- * Bars next to each other for every one of [months], oldest first. It opens at [selected], or else the newest, and scrolls.
- * The caller shows the figures of [selected] above it. A value below zero has no bar, only its figure.
+ * Bars next to each other for every one of [months], oldest first. It opens at [selected], or else the newest, and scrolls by whole months.
+ * [figures] puts those of [selected] in the legend; without it the caller shows them. A value below zero has no bar, only its figure.
  */
 @Composable
-internal fun MonthChart(months: List<YearMonth>, bars: List<Bars>, selected: YearMonth?, onSelect: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
+internal fun MonthChart(
+    months: List<YearMonth>, bars: List<Bars>, selected: YearMonth?, onSelect: (YearMonth) -> Unit, modifier: Modifier = Modifier, figures: Boolean = false,
+) {
     if (months.isEmpty()) return
     val high = bars.maxOf { set -> set.cents.maxOfOrNull { it ?: 0 } ?: 0 }.coerceAtLeast(1)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (bars.size > 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                bars.forEach {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                bars.forEachIndexed { index, set ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).background(it.tone.strong, CircleShape))
-                        Text(it.label, style = MaterialTheme.typography.labelMedium)
+                        Box(Modifier.size(10.dp).background(set.tone.strong, if (index == 0) RoundedCornerShape(2.dp) else CircleShape))
+                        val figure = if (figures) " · " + (set.cents.getOrNull(months.indexOf(selected))?.euros() ?: "not known") else ""
+                        Text(set.label + figure, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // A few months fill the width; many scroll.
-            val width = (maxWidth / months.size).coerceAtLeast(maxOf(48.dp, with(LocalDensity.current) { 42.sp.toDp() }))
+            // A few months fill the width. Many scroll, with only whole ones in view.
+            val least = maxOf(48.dp, with(LocalDensity.current) { 42.sp.toDp() })
+            val width = maxWidth / months.size.coerceAtMost((maxWidth / least).toInt().coerceAtLeast(1))
             // With one newer month beside it, so that you see that there are more.
-            val start = rememberLazyListState((months.lastIndex - months.indexOf(selected) - 1).takeIf { selected in months }?.coerceAtLeast(0) ?: 0)
-            // The names under the bars grow with the text of the system, and the bars keep their room.
-            val height = 124.dp + with(LocalDensity.current) { 44.sp.toDp() }
-            LazyRow(Modifier.fillMaxWidth().height(height), start, reverseLayout = true) {
+            val state = rememberLazyListState((months.lastIndex - months.indexOf(selected) - 1).takeIf { selected in months }?.coerceAtLeast(0) ?: 0)
+            LazyRow(Modifier.fillMaxWidth(), state, reverseLayout = true, flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start)) {
                 items(months.indices.reversed().toList(), key = { months[it].toString() }) { index ->
                     val month = months[index]
                     val on = month == selected
                     Column(
-                        Modifier.width(width).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                        Modifier.width(width).clip(RoundedCornerShape(6.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                             .selectable(on) { onSelect(month) }
                             .semantics(mergeDescendants = true) {
                                 contentDescription = month.format(FULL) + bars.joinToString("") { ", ${it.label} ${it.cents[index]?.euros() ?: "unknown"}" }
                             },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Row(Modifier.weight(1f).padding(top = 4.dp), Arrangement.spacedBy(2.dp), Alignment.Bottom) {
-                            bars.forEach { set ->
-                                val value = set.cents[index]
-                                if (value == null) Box(Modifier.size(6.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+                        Row(Modifier.height(BARS + 6.dp), Arrangement.spacedBy(3.dp), Alignment.Bottom) {
+                            bars.forEachIndexed { set, one ->
+                                val value = one.cents[index]
+                                if (value == null) Text("–", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 else Box(
-                                    Modifier.width(if (bars.size > 1) 14.dp else 22.dp)
-                                        .height((116f * value.coerceAtLeast(0) / high).dp.coerceAtLeast(2.dp))
-                                        .background(if (on || selected == null) set.tone.strong else set.tone.strong.copy(alpha = 0.55f), RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
+                                    Modifier.width(if (bars.size > 1) 11.dp else 20.dp).height((BARS * (value.coerceAtLeast(0).toFloat() / high)).coerceAtLeast(2.dp))
+                                        .background(one.tone.strong, (if (set == 0) 2.dp else 6.dp).let { RoundedCornerShape(topStart = it, topEnd = it) }),
                                 )
                             }
                         }
+                        Rule(Modifier.padding(horizontal = 2.dp))
                         Text(
-                            month.format(SHORT),
-                            Modifier.padding(top = 6.dp).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            month.format(SHORT), Modifier.padding(top = 4.dp),
+                            style = if (on) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
+                            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, softWrap = false,
                         )
                         // The year once, under its first month in the chart.
@@ -108,5 +111,6 @@ internal fun MonthChart(months: List<YearMonth>, bars: List<Bars>, selected: Yea
     }
 }
 
+private val BARS = 72.dp
 private val SHORT = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 private val FULL = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)

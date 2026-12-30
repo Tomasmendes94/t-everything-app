@@ -15,6 +15,7 @@ import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.audiobooks.library.FolderLibrary
 import io.github.tomasmendes94.everything.feature.audiobooks.organise.OrganiseScreen
@@ -49,9 +50,10 @@ class AudiobooksModule(context: Context, ai: Ai, private val scope: CoroutineSco
         }
     }
 
-    override val place = Place(R.drawable.ic_headphones, Tone.Amber, BOOKS)
+    override val place = Place(TIcons.Headphones, Tone.Good, BOOKS)
+    override val cardInGroup get() = true
     override val cardOptions = listOf(COVER)
-    override val actions = listOf(Action("play", "Play or pause audiobook", R.drawable.ic_play) { player.toggleLast() })
+    override val actions = listOf(Action("play", "Play or pause audiobook", TIcons.Play) { player.toggleLast() })
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(BOOKS) {

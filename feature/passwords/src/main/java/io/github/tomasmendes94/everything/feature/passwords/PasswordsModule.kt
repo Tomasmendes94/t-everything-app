@@ -16,6 +16,7 @@ import io.github.tomasmendes94.everything.core.module.ReminderChannel
 import io.github.tomasmendes94.everything.core.module.Shortcut
 import io.github.tomasmendes94.everything.core.push.PushReceiver
 import io.github.tomasmendes94.everything.core.reminders.reminders
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.feature.passwords.autofill.Autofill
@@ -79,7 +80,7 @@ class PasswordsModule(private val context: Context, cloud: Cloud, private val sc
         scope.launch { vault.syncNow(10.seconds) }
     }
 
-    override val place = Place(R.drawable.ic_key, Tone.Indigo, HOME)
+    override val place = Place(TIcons.Key, Tone.Navy, HOME)
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         val back: () -> Unit = { nav.popBackStack() }
@@ -94,7 +95,7 @@ class PasswordsModule(private val context: Context, cloud: Cloud, private val sc
                 onImport = { nav.navigate(IMPORT) }, onBackup = { nav.navigate(BACKUP) }, onSettings = { nav.navigate(SETTINGS) }, onBack = back,
             )
         }
-        screen(LOGIN) { entry -> entry.login?.let { LoginScreen(vault, it, onEdit = { nav.navigate("passwords/edit/$it") }, onBack = back) } }
+        screen(LOGIN) { entry -> entry.login?.let { LoginScreen(vault, it, onEdit = { nav.navigate("passwords/edit/$it") }, onPc = { nav.navigate("passwords/to-pc/$it") }, onBack = back) } }
         screen(EDIT) { entry -> EditScreen(vault, entry.login, back) }
         screen(NEW) { EditScreen(vault, null, back) }
         screen(SETTINGS) {
@@ -116,7 +117,9 @@ class PasswordsModule(private val context: Context, cloud: Cloud, private val sc
         screen(IMPORT) { ImportScreen(vault, back) }
         screen(AGENT_PC) { AgentPcScreen(agents, back) }
         screen(ASKED) { AskedScreen(vault, autofill, share, agents, onSettle = { nav.navigate("passwords/login/$it") }, onBack = back) }
-        screen(TO_PC) { SendScreen(vault, autofill, share, onSettle = { nav.navigate("passwords/login/$it") }, onBack = back) }
+        listOf(TO_PC, ONE_TO_PC).forEach { route ->
+            screen(route) { entry -> SendScreen(vault, autofill, share, entry.login, onSettle = { nav.navigate("passwords/login/$it") }, onBack = back) }
+        }
     }
 
     private val NavBackStackEntry.login get() = arguments?.getString("id")
@@ -187,5 +190,6 @@ class PasswordsModule(private val context: Context, cloud: Cloud, private val sc
         private const val AGENT_PC = "passwords/agent-pc"
         private const val ASKED = "passwords/asked"
         private const val TO_PC = "passwords/to-pc"
+        private const val ONE_TO_PC = "passwords/to-pc/{id}"
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.DropdownSelector
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
 import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.feature.birthdays.domain.BirthdayDate
 import java.time.LocalDate
@@ -91,8 +92,8 @@ fun BirthdayDialog(initial: BirthdayDate?, onDismiss: () -> Unit, onSave: (Birth
             }
         },
         confirmButton = {
-            TextButton(onClick = { result?.let(onSave) }, enabled = result != null) { Text("Save") }
+            LinkButton("Save", onClick = { result?.let(onSave) }, goes = false, enabled = result != null)
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { QuietButton("Cancel", onDismiss) },
     )
 }

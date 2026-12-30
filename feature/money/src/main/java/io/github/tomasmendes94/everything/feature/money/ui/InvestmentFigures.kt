@@ -7,7 +7,7 @@ import io.github.tomasmendes94.everything.feature.money.domain.returnPerYear
 import java.time.LocalDate
 import kotlin.math.roundToLong
 
-/** What the holdings cost and were worth at the end of each month. [now] is the tile above it, so the last month is equal to it. */
+/** What the holdings cost and were worth at the end of each month. [now] is the figure above it, so the last month is equal to it. */
 internal class PastValue(data: Investments, now: Valuation, prices: Map<String, MonthPrices>) {
     val months = data.months.map { it.month }
     private val valuations = data.months.dropLast(1).map { Valuation(it.holdings, data.pricesOf(it.month, prices)) } + now
@@ -25,7 +25,7 @@ internal class PastValue(data: Investments, now: Valuation, prices: Map<String, 
         else -> {
             val names = without.map { it.name.ifBlank { it.isin } }
             val some = names.take(2).joinToString(" and ") + if (names.size > 2) " and ${names.size - 2} more" else ""
-            "Months with a dot have no value: there is no usable old price for $some."
+            "Months with a dash have no value: there is no usable old price for $some."
         }
     }
 }

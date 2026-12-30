@@ -2,25 +2,27 @@ package io.github.tomasmendes94.everything.feature.diet.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
 import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.feature.diet.data.Measured
 import java.time.LocalDate
 
 /** "6,240 steps · 35 min exercise". Null when nothing was measured. */
-internal fun Measured.text(): String? = listOfNotNull(
-    steps?.let { "${number(it)} steps" },
+internal fun Measured.text(soFar: Boolean): String? = listOfNotNull(
+    steps?.let { "${number(it)} steps" + if (soFar) " so far" else "" },
     exerciseMinutes?.takeIf { it > 0 }?.let { "$it min exercise" },
 ).joinToString(" · ").ifEmpty { null }
 
@@ -38,19 +40,25 @@ internal fun ActivityDialog(
         onDismissRequest = onDismiss,
         title = { Text("Activity, ${date.relative(today)}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TTextField(
-                    text, { text = it }, label = { Text("Plan") }, placeholder = { Text("Run 5 km") },
+                    text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Plan") }, placeholder = { Text("Run 5 km") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
-                if (date >= today) FilledTonalButton(onClick = { onDismiss(); onFindClass(date) }) { Text("Find a class") }
+                if (date >= today) LinkButton("Find a class", onClick = { onDismiss(); onFindClass(date) })
             }
         },
-        confirmButton = { TextButton(onClick = {
-            // A class stays a class when you change nothing.
-            text.trim().ifEmpty { null }.let { if (it != plan) onSave(it) }
-            onDismiss()
-        }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {
+            LinkButton(
+                "Save",
+                onClick = {
+                    // A class stays a class when you change nothing.
+                    text.trim().ifEmpty { null }.let { if (it != plan) onSave(it) }
+                    onDismiss()
+                },
+                goes = false,
+            )
+        },
+        dismissButton = { QuietButton("Cancel", onDismiss) },
     )
 }

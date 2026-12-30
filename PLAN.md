@@ -92,11 +92,19 @@ fun createModules(...) = listOf(BirthdaysModule(...), DietModule(...))
 **Adding a module** means a new `feature/` folder and one line in `Modules.kt`. Navigation, the Today screen
 and reminders pick it up from there.
 
-**The look** (2026-12-24) follows the Google Health app: a coloured top that fades into a white sheet, soft grey
-tiles, big plain numbers, one colour per kind of figure (orange eaten, amber burned, teal steps, violet weight, pink
-birthdays) and blue only for what you can tap. It is always light, also when the phone is in dark mode, and no longer takes
-its colours from the wallpaper. Screens are built from the parts in `core/ui` (`TScreen`, `Tiles`), so a new
-module gets the same look. The typeface is Google Sans Flex, under the Open Font License.
+**The look** (2026-12-30) is "Linha T", after T's icon: a blue line and an orange stop. They mark the chosen place in the
+bar and in the tabs, and the stop shows how far along a scale you are. The pages are white and flat: rows between thin lines, no cards,
+shadows or grey tiles. The main screen of each module opens with a paper-cut picture of Lisbon (`Scene`), which folds away while you
+scroll; forms, approvals and all of Passwords have a plain title. It is always light, also when the device is in dark mode.
+
+- One palette (`Palette` and `Tone` in `core/ui`), and no screen makes its own colour. Blue is only for what you can tap, teal is health,
+  listening and money that comes in, navy is money that goes out, books and passwords, amber is a warning, red an error. Orange is only
+  the stop. A warning always has words and a symbol too.
+- Titles and big figures are in Bricolage Grotesque, the rest in Google Sans Flex, both under the Open Font License.
+- One blue button per screen (`PrimaryButton`). The name of a field is above it.
+- Lisboa is in Portuguese, the rest in English. Money always shows its cents.
+
+A new module gets the look from the parts in `core/ui`: `TScreen`, `Rows`, `Scale`, `Buttons`, `TIcons`.
 
 Two rules keep this true:
 

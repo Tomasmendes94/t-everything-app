@@ -2,10 +2,9 @@
 
 package io.github.tomasmendes94.everything.feature.books.reader
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -15,8 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,19 +23,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
+import io.github.tomasmendes94.everything.core.ui.GUTTER
+import io.github.tomasmendes94.everything.core.ui.Note
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import io.github.tomasmendes94.everything.core.ui.TRow
+import io.github.tomasmendes94.everything.core.ui.TTextField
+import io.github.tomasmendes94.everything.core.ui.Tone
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.Theme
@@ -47,6 +43,10 @@ import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.search.search
 import org.readium.r2.shared.util.use
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private fun chapters(links: List<Link>, depth: Int = 0): List<Pair<Link, Int>> = buildList {
     for (link in links) {
@@ -58,16 +58,16 @@ private fun chapters(links: List<Link>, depth: Int = 0): List<Pair<Link, Int>> =
 @Composable
 internal fun Contents(book: Publication, choose: (Locator) -> Unit) {
     val entries = remember(book) { chapters(book.tableOfContents.ifEmpty { book.readingOrder }) }
-    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = GUTTER)) {
         item { SectionHeader("Contents") }
         items(entries) { (link, depth) ->
             val locator = book.locatorFromLink(link)
-            Text(
-                link.title ?: link.href.toString(),
-                Modifier.fillMaxWidth().clickable(enabled = locator != null) { locator?.let(choose) }
-                    .padding(start = (depth * 14).dp, top = 14.dp, bottom = 14.dp),
-                style = if (depth == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-            )
+            TRow(locator?.let { { choose(it) } }) {
+                Text(
+                    link.title ?: link.href.toString(), Modifier.padding(start = (depth * 14).dp),
+                    style = if (depth == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }
@@ -102,21 +102,20 @@ internal fun SearchBook(book: Publication, choose: (Locator) -> Unit) {
             searching = false
         }
     }
-    Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search book") })
+    Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = GUTTER, vertical = 12.dp)) {
+        TTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search book") })
         if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (failed) Text("T couldn't search this book.")
+        if (failed) Note(Tone.Bad, "T couldn't search this book.", Modifier.padding(top = 12.dp), title = "The search stopped")
         else if (!searching && query.isNotEmpty() && results.isEmpty()) Text("No matches.", Modifier.padding(vertical = 14.dp))
-        LazyColumn {
+        LazyColumn(Modifier.padding(top = 12.dp)) {
             items(results) { match ->
-                Text(
+                TRow({ choose(match) }) { Text(
                     buildAnnotatedString {
                         append(match.text.before.orEmpty())
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(match.text.highlight ?: query) }
                         append(match.text.after.orEmpty())
                     },
-                    Modifier.fillMaxWidth().clickable { choose(match) }.padding(vertical = 14.dp),
-                )
+                ) }
             }
         }
     }
@@ -124,7 +123,7 @@ internal fun SearchBook(book: Publication, choose: (Locator) -> Unit) {
 
 @Composable
 internal fun ReadingSettings(prefs: EpubPreferences, change: (EpubPreferences) -> Unit) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = GUTTER, vertical = 12.dp)) {
         SectionHeader("Reading settings")
         Setting("Letter size", prefs.fontSize ?: 1.0, 0.6f..2.6f) { change(prefs.copy(fontSize = it)) }
         Setting("Line height", prefs.lineHeight ?: 1.4, 1f..2.4f) { change(prefs.copy(lineHeight = it, publisherStyles = false)) }
@@ -144,18 +143,14 @@ internal fun ReadingSettings(prefs: EpubPreferences, change: (EpubPreferences) -
 @Composable
 private fun Setting(label: String, value: Double, range: ClosedFloatingPointRange<Float>, change: (Double) -> Unit) {
     var drag by remember { mutableStateOf<Float?>(null) }
-    Text(label, style = MaterialTheme.typography.labelLarge)
-    Slider(
-        drag ?: value.toFloat(), { drag = it }, valueRange = range,
-        onValueChangeFinished = { drag?.let { change(it.toDouble()) }; drag = null },
-        modifier = Modifier.semantics { contentDescription = label },
-    )
+    Text(label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+    StopSlider(drag ?: value.toFloat(), { drag = it }, label, range = range, onDone = { drag?.let { change(it.toDouble()) }; drag = null })
 }
 
 @Composable
 private fun <T> Choices(label: String, items: List<Pair<String, T>>, selected: T, change: (T) -> Unit) {
-    Text(label, style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (text, value) -> ChoiceChip(value == selected, { change(value) }, text) }
     }
 }

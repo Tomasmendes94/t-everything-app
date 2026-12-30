@@ -1,31 +1,27 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.home
 
 import android.Manifest
-import android.provider.ContactsContract.CommonDataKinds.Event
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -46,26 +42,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.DateColumn
+import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
+import io.github.tomasmendes94.everything.core.ui.GUTTER
+import io.github.tomasmendes94.everything.core.ui.Go
+import io.github.tomasmendes94.everything.core.ui.IconAction
+import io.github.tomasmendes94.everything.core.ui.Note
 import io.github.tomasmendes94.everything.core.ui.NoticeCard
+import io.github.tomasmendes94.everything.core.ui.Scene
+import io.github.tomasmendes94.everything.core.ui.SectionHeader
 import io.github.tomasmendes94.everything.core.ui.SegmentedTabs
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTextField
-import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.WishStatus
@@ -73,8 +74,9 @@ import io.github.tomasmendes94.everything.feature.birthdays.data.contactsAllowed
 import io.github.tomasmendes94.everything.feature.birthdays.data.contactsWritable
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
-import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusChip
-import kotlinx.coroutines.flow.map
+import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusTag
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 private enum class HomeTab(val title: String) { UPCOMING("Upcoming"), NO_BIRTHDAY("No birthday"), ALL("All") }
@@ -126,11 +128,12 @@ fun HomeScreen(
 
     val tabs = HomeTab.entries
     TScreen(
-        "Birthdays", Tint.Birthdays, onBack,
-        actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") } },
+        "Birthdays", onBack, scene = Scene.BIRTHDAYS,
+        actions = { IconAction(TIcons.Settings, "Settings", onOpenSettings) },
         snackbar = snackbar,
+        part = tab,
         header = {
-            SearchField(state.query, vm::onQueryChange)
+            SearchField(state.query, vm::onQueryChange, Modifier.align(Alignment.CenterHorizontally))
             SegmentedTabs(
                 tabs.map { t ->
                     val count = when (t) {
@@ -140,48 +143,60 @@ fun HomeScreen(
                     }
                     "${t.title} ($count)"
                 },
-                tab, onSelect = { tab = it },
+                tab, onSelect = { tab = it }, if (LocalConfiguration.current.screenWidthDp < 600) Modifier else Modifier.align(Alignment.CenterHorizontally).widthIn(max = FORM_WIDTH),
             )
         },
     ) {
-        Column(Modifier.fillMaxSize()) {
-            if (!hasContacts) {
-                NoticeCard(
-                    title = "No access to contacts",
-                    body = "T can't show your contacts' birthdays or remind you of them.",
-                    action = "Allow access",
-                    onAction = requestContacts,
-                    modifier = Modifier.padding(top = 12.dp),
+        val current = tabs[tab]
+        val items = when (current) {
+            HomeTab.UPCOMING -> state.upcoming
+            HomeTab.NO_BIRTHDAY -> state.noBirthday
+            HomeTab.ALL -> state.all
+        }
+        val row = @Composable { item: ContactItem, line: Boolean ->
+            SwipeToHide(onHide = { hide(item) }) {
+                ContactRow(
+                    item, current, line,
+                    onClick = { onOpenContact(item.contact.lookupKey) },
+                    onHide = { hide(item) },
+                    onClearStatus = { vm.clearStatus(item) },
                 )
             }
-
-            val current = tabs[tab]
-            val items = when (current) {
-                HomeTab.UPCOMING -> state.upcoming
-                HomeTab.NO_BIRTHDAY -> state.noBirthday
-                HomeTab.ALL -> state.all
-            }
-            PullToRefreshBox(
-                isRefreshing = state.refreshing,
-                onRefresh = vm::refresh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        }
+        PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints {
+                val side = maxOf(GUTTER, (maxWidth - FORM_WIDTH) / 2)
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 24.dp)) {
+                    if (!hasContacts) item {
+                        NoticeCard(
+                            title = "No access to contacts",
+                            body = "T can't show your contacts' birthdays or remind you of them.",
+                            action = "Allow access",
+                            onAction = requestContacts,
+                            modifier = Modifier.padding(vertical = 12.dp),
+                        )
+                    }
                     if (state.loaded && items.isEmpty()) {
                         item { EmptyMessage(current, searching = state.query.isNotBlank(), hasContacts = hasContacts) }
-                    }
-                    itemsIndexed(items, key = { _, item -> item.contact.lookupKey }) { index, item ->
-                        val shape = groupShape(index, items.size)
-                        SwipeToHide(shape, onHide = { hide(item) }) {
-                            ContactListItem(
-                                item = item,
-                                shape = shape,
-                                tab = current,
-                                onClick = { onOpenContact(item.contact.lookupKey) },
-                                onHide = { hide(item) },
-                                onClearStatus = { vm.clearStatus(item) },
-                            )
+                    } else if (current == HomeTab.UPCOMING && state.loaded) {
+                        val groups = items.groupBy { Group.of(it.nextOccurrence!!, state.today) }
+                        Group.entries.forEach { group ->
+                            val people = groups[group].orEmpty()
+                            val saysNone = group == Group.THIS_MONTH && state.query.isBlank()
+                            if (people.isEmpty() && !saysNone) return@forEach
+                            item(key = group.name) {
+                                Column(Modifier.padding(top = 8.dp)) {
+                                    SectionHeader(group.title)
+                                    if (people.isEmpty()) Text(
+                                        "No more birthdays in ${state.today.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}.",
+                                        Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            itemsIndexed(people, key = { _, item -> item.contact.lookupKey }) { _, item -> row(item, true) }
                         }
+                    } else {
+                        itemsIndexed(items, key = { _, item -> item.contact.lookupKey }) { index, item -> row(item, index > 0) }
                     }
                 }
             }
@@ -190,17 +205,16 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier) {
     TTextField(
         value = query,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder = { Text("Search contacts") },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        modifier = modifier.widthIn(max = FORM_WIDTH + GUTTER * 2).fillMaxWidth().padding(start = GUTTER, end = GUTTER, top = 14.dp, bottom = 6.dp),
+        label = { Text("Search contacts") },
+        placeholder = { Text("Name") },
         trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onChange("") }) { Icon(Icons.Default.Clear, contentDescription = "Clear search") }
-            }
+            if (query.isEmpty()) TIcon(TIcons.Search, null, Modifier.padding(end = 12.dp))
+            else IconAction(TIcons.Close, "Clear search", onClick = { onChange("") })
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -208,58 +222,53 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun SwipeToHide(shape: Shape, onHide: () -> Unit, content: @Composable () -> Unit) {
+private fun SwipeToHide(onHide: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState()
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = false,
         onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onHide() },
         backgroundContent = {
-            Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, shape).padding(horizontal = 24.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Text("Hide", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Medium)
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                Text("Hide", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onErrorContainer)
             }
         },
     ) {
-        content()
+        Box(Modifier.background(MaterialTheme.colorScheme.background)) { content() }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContactListItem(
-    item: ContactItem,
-    shape: Shape,
-    tab: HomeTab,
-    onClick: () -> Unit,
-    onHide: () -> Unit,
-    onClearStatus: () -> Unit,
-) {
+private fun ContactRow(item: ContactItem, tab: HomeTab, line: Boolean, onClick: () -> Unit, onHide: () -> Unit, onClearStatus: () -> Unit) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
+    val next = item.nextOccurrence
     Box {
-        val isToday = item.daysUntil == 0 && tab == HomeTab.UPCOMING
-        GroupRow(
-            shape, onClick = null, Modifier.clip(shape).combinedClickable(onClick = onClick, onLongClick = { menuOpen = true }),
-            color = if (isToday) Tone.Pink.soft else MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            ContactAvatar(item.contact.photoUri, item.contact.name)
-            TwoLines(
-                item.contact.name,
-                when {
-                    item.daysUntil == null -> if (tab == HomeTab.ALL) "No birthday" else "Tap to add a birthday"
-                    tab == HomeTab.ALL -> Format.birthday(item.contact.birthday!!)
-                    else -> buildList {
-                        add(Format.relativeDays(item.daysUntil))
-                        if (item.daysUntil > 1) add(Format.shortDate(item.nextOccurrence!!))
-                        item.ageTurning?.let { add("turns $it") }
-                        item.scheduledMinute?.let { add("✉ ${Format.time(context, it)}") }
-                    }.joinToString(" · ")
-                },
-            )
-            if (item.status != null) StatusChip(item.status) else if (item.daysUntil == 0) Text("🎉", style = MaterialTheme.typography.titleLarge)
+        if (tab == HomeTab.UPCOMING && next != null) {
+            val message = item.scheduledMinute?.let { "message at ${Format.time(context, it)}" }
+            if (item.daysUntil == 0) {
+                Note(Tone.Warn, Modifier.combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })) {
+                    Row(Modifier.heightIn(min = 54.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                        DateColumn(Format.dayMonth(next), 56.dp, Tone.Warn.ink)
+                        TwoLines(item.contact.name, listOfNotNull(item.ageTurning?.let { "Turns $it" }, message).joinToString(" · ").ifEmpty { null })
+                        if (item.status != null) StatusTag(item.status) else TIcon(TIcons.Cake, null, tint = Tone.Warn.ink)
+                    }
+                }
+            } else {
+                TRow(onClick, line = line, onLongClick = { menuOpen = true }) {
+                    DateColumn(Format.dayMonth(next), 70.dp)
+                    TwoLines(item.contact.name, listOfNotNull(Format.relativeDays(item.daysUntil!!), item.ageTurning?.let { "turns $it" }, message).joinToString(" · "))
+                    item.status?.let { StatusTag(it) }
+                    Go()
+                }
+            }
+        } else {
+            TRow(onClick, line = line, onLongClick = { menuOpen = true }) {
+                ContactAvatar(item.contact.photoUri, item.contact.name)
+                TwoLines(item.contact.name, item.contact.birthday?.let(Format::birthday) ?: if (tab == HomeTab.ALL) "No birthday" else "Tap to add a birthday")
+                item.status?.let { StatusTag(it) }
+                Go()
+            }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(text = { Text("Hide contact") }, onClick = { menuOpen = false; onHide() })
@@ -280,14 +289,8 @@ private fun EmptyMessage(tab: HomeTab, searching: Boolean, hasContacts: Boolean)
         searching -> "No contacts match your search."
         !hasContacts -> "Allow access to contacts to see them here."
         tab == HomeTab.UPCOMING -> "No birthdays yet.\nAdd them from the \"No birthday\" tab."
-        tab == HomeTab.NO_BIRTHDAY -> "Everyone has a birthday 🎉"
+        tab == HomeTab.NO_BIRTHDAY -> "Everyone has a birthday."
         else -> "No contacts found."
     }
-    Text(
-        text,
-        modifier = Modifier.fillMaxWidth().padding(32.dp),
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Text(text, Modifier.padding(vertical = 20.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

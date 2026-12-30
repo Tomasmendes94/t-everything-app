@@ -8,12 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,9 +23,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import io.github.tomasmendes94.everything.core.ui.ButtonIcon
+import io.github.tomasmendes94.everything.core.ui.Note
+import io.github.tomasmendes94.everything.core.ui.PictureShape
+import io.github.tomasmendes94.everything.core.ui.SecondButton
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.TTextField
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.diet.data.MealPhotos
-import kotlinx.coroutines.launch
 
 /** The photo of the meal, and what you want to tell the AI about it. */
 @Composable
@@ -36,7 +38,7 @@ internal fun PhotoSection(vm: MealViewModel) {
     vm.photo?.let {
         Image(
             it.asImageBitmap(), contentDescription = "Photo of the meal", contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(RoundedCornerShape(12.dp)),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(PictureShape),
         )
     }
     if (vm.fromPhoto) {
@@ -54,10 +56,10 @@ internal fun PhotoButtons(vm: MealViewModel, photos: MealPhotos) {
     val camera = rememberLauncherForActivityResult(TakePicture()) { taken -> if (taken) vm.usePhoto(photos.cameraFile) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> uri?.let(vm::usePhoto) }
 
-    Column {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(
-                enabled = !vm.estimating,
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondButton(
+                enabled = !vm.estimating, modifier = Modifier.weight(1f),
                 onClick = {
                     focus.clearFocus() // or the keyboard comes back over the photo
                     try {
@@ -66,15 +68,21 @@ internal fun PhotoButtons(vm: MealViewModel, photos: MealPhotos) {
                         noCamera = true
                     }
                 },
-            ) { Text("Take a photo") }
-            FilledTonalButton(
-                enabled = !vm.estimating,
+            ) {
+                ButtonIcon(TIcons.Camera)
+                Text("Take photo")
+            }
+            SecondButton(
+                enabled = !vm.estimating, modifier = Modifier.weight(1f),
                 onClick = {
                     focus.clearFocus()
                     picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
                 },
-            ) { Text("Choose a photo") }
+            ) {
+                ButtonIcon(TIcons.Photo)
+                Text("Choose photo")
+            }
         }
-        if (noCamera) Text("This device has no camera app.", color = MaterialTheme.colorScheme.error)
+        if (noCamera) Note(Tone.Bad, "This device has no camera app.")
     }
 }

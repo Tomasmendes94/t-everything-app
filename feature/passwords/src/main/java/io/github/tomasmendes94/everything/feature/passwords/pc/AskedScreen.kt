@@ -1,10 +1,8 @@
 package io.github.tomasmendes94.everything.feature.passwords.pc
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -17,8 +15,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.reminders.reminders
+import io.github.tomasmendes94.everything.core.ui.DangerButton
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
-import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.Note
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.vault.ForPc
 import io.github.tomasmendes94.everything.core.vault.PcCode
 import io.github.tomasmendes94.everything.core.vault.Saved
@@ -29,6 +33,8 @@ import io.github.tomasmendes94.everything.feature.passwords.autofill.WHEN_UNLOCK
 import io.github.tomasmendes94.everything.feature.passwords.domain.name
 import io.github.tomasmendes94.everything.feature.passwords.ui.Detail
 import io.github.tomasmendes94.everything.feature.passwords.ui.Page
+import io.github.tomasmendes94.everything.feature.passwords.ui.Section
+import io.github.tomasmendes94.everything.feature.passwords.ui.Wide
 import io.github.tomasmendes94.everything.feature.passwords.ui.kept
 import io.github.tomasmendes94.everything.feature.passwords.ui.keptScope
 import io.github.tomasmendes94.everything.feature.passwords.ui.keptThroughLock
@@ -40,6 +46,7 @@ private const val TITLE = "Login for an agent"
 @Composable
 internal fun AskedScreen(vault: Vault, autofill: Autofill, share: Share, agents: Agents, onSettle: (String) -> Unit, onBack: () -> Unit) {
     val question by agents.question.collectAsStateWithLifecycle()
+    val pc by agents.pc.collectAsStateWithLifecycle()
     // How the last one ended. A new question comes before it.
     var ended by keptThroughLock<MutableState<String?>>("ended") { mutableStateOf(null) }
     LifecycleResumeEffect(Unit) {
@@ -49,12 +56,12 @@ internal fun AskedScreen(vault: Vault, autofill: Autofill, share: Share, agents:
     val now = question
     if (now == null) {
         Page(TITLE, onBack) {
-            Text(ended ?: "No agent is waiting for a login now.", style = MaterialTheme.typography.titleLarge)
+            Text(ended ?: "No agent is waiting for a login now.", style = MaterialTheme.typography.headlineSmall)
             if (ended == null) Detail("A question is over after four minutes. The agent can ask again.")
-            Button(onBack) { Text("Done") }
+            PrimaryButton(onBack, Wide) { Text("Done") }
         }
     } else key(now.code.id) {
-        Asked(vault, autofill, share, now, onSettle, onEnd = {
+        Asked(vault, autofill, share, now, "${now.source} · ${pc?.name ?: "PC"}", onSettle, onEnd = {
             ended = it
             agents.over(now)
         }, onBack)
@@ -62,7 +69,7 @@ internal fun AskedScreen(vault: Vault, autofill: Autofill, share: Share, agents:
 }
 
 @Composable
-private fun Asked(vault: Vault, autofill: Autofill, share: Share, question: Question, onSettle: (String) -> Unit, onEnd: (String) -> Unit, onBack: () -> Unit) {
+private fun Asked(vault: Vault, autofill: Autofill, share: Share, question: Question, who: String, onSettle: (String) -> Unit, onEnd: (String) -> Unit, onBack: () -> Unit) {
     val id = question.code.id
     val logins by vault.logins.collectAsStateWithLifecycle()
     val scope = keptScope()
@@ -118,12 +125,12 @@ private fun Asked(vault: Vault, autofill: Autofill, share: Share, question: Ques
     BackHandler(enabled = busy) { }
     val back = { if (!busy) onBack() }
     if (login == null) {
-        ChooseLogin(logins, news, back, question, problem, busy, ::refuse) {
+        ChooseLogin(logins, news, back, question, who, problem, busy, ::refuse) {
             problem = null
             if (it.versions.size > 1) onSettle(it.id) else picked = it.id
         }
     } else {
-        ApproveLogin(vault, login, news, password, { password = it }, busy, problem, onProblem = { problem = it }, ::send, onOther = {
+        ApproveLogin(vault, login, news, who, question.wanted, password, { password = it }, busy, problem, onProblem = { problem = it }, ::send, onOther = {
             picked = null
             other = true
             password = ""
@@ -142,11 +149,12 @@ internal fun Saved.fit(question: Question): Fit = versions.mapNotNull { it.login
 internal fun AgentSettings(agents: Agents, onSetUp: () -> Unit) {
     val pc by agents.pc.collectAsStateWithLifecycle()
     val now = pc
-    SectionCard("Logins for agents") {
+    Section("Logins for agents") {
+        Rule()
         if (now == null) {
-            LabeledRow("Off", supporting = "An agent on your PC could ask for one login at a time. You approve each one here.") { TextButton(onSetUp) { Text("Set up") } }
+            LabeledRow("Off", supporting = "An agent on your PC could ask for one login at a time. You approve each one here.") { LinkButton("Set up", onSetUp, goes = false) }
         } else {
-            LabeledRow(now.name, supporting = "Agents on this PC can ask this device for a login. You approve each one.") { TextButton(agents::remove) { Text("Remove") } }
+            LabeledRow(now.name, supporting = "Agents on this PC can ask this device for a login. You approve each one.") { DangerButton(agents::remove) { Text("Remove") } }
             Reachable()
         }
     }
@@ -167,14 +175,14 @@ internal fun AgentPcScreen(agents: Agents, onBack: () -> Unit) = Page("Logins fo
         Text("Ask your agent on the PC to set up the logins of T. It opens a page with a code. Scan it:")
         CodeCamera { text -> AgentPc.read(text)?.also { found = it } != null }
     } else {
-        Text("Let agents on “${pc.name}” ask for logins?", style = MaterialTheme.typography.titleLarge)
+        Text("Let agents on “${pc.name}” ask for logins?", style = MaterialTheme.typography.headlineSmall)
         Text("T then shows a notification when one asks. It gets a login only after your fingerprint or master password, one at a time.")
-        Text("Whoever controls that PC can keep a login that you send. A login marked “Never send to a PC” always stays here.")
+        Note(Tone.Warn, "Whoever controls that PC can keep a login that you send. A login marked “Never send to a PC” always stays here.")
         Reachable()
-        Button(onClick = {
+        PrimaryButton(onClick = {
             agents.allow(pc)
             onBack()
-        }) { Text("Allow") }
-        TextButton(onBack) { Text("Cancel") }
+        }, Wide) { Text("Allow") }
+        QuietButton("Cancel", onBack, Wide)
     }
 }

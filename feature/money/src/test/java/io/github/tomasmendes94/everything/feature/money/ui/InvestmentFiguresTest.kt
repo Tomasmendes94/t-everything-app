@@ -38,7 +38,7 @@ class InvestmentFiguresTest {
     @Test fun `a month without all the prices has no value`() {
         val unknown = PastValue(data, now, mapOf("A" to pricesOfA, "B" to emptyMap()))
         assertEquals(listOf(10200L, null, now.total), unknown.value)
-        assertEquals("Months with a dot have no value: there is no usable old price for Fund B.", unknown.why)
+        assertEquals("Months with a dash have no value: there is no usable old price for Fund B.", unknown.why)
         assertTrue(PastValue(data, now, mapOf("A" to pricesOfA)).why!!.startsWith("Some months have no value yet"))
         val nothing = PastValue(data, Valuation(data.portfolio.holdings, emptyMap()), mapOf("A" to pricesOfA, "B" to mapOf(july to "3100".toBigDecimal())))
         assertNull(nothing.value.last())

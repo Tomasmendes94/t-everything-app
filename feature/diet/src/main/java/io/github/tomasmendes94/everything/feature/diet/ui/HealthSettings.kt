@@ -2,7 +2,6 @@ package io.github.tomasmendes94.everything.feature.diet.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.provider.ContactsContract.CommonDataKinds.Event
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -26,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.tomasmendes94.everything.core.data.Days
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.StatusRow
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
@@ -89,7 +89,7 @@ internal fun ProfileSection(profile: Profile, repository: DietRepository) {
             ChoiceChip(male == true, { male = true }, "Male")
             ChoiceChip(male == false, { male = false }, "Female")
         }
-        Button(onClick = { repository.setProfile(typed) }, enabled = valid && typed != profile) { Text("Save") }
+        SecondButton(onClick = { repository.setProfile(typed) }, enabled = valid && typed != profile) { Text("Save") }
     }
 }
 
@@ -105,7 +105,7 @@ internal fun QuickAddSection(quickAdds: List<Int>, repository: DietRepository) {
                 NumberField("Button ${i + 1}", text, { new -> texts = texts.toMutableList().also { it[i] = new } }, Modifier.weight(1f))
             }
         }
-        Button(onClick = { repository.setQuickAdds(typed) }, enabled = typed.size == texts.size && typed != quickAdds) { Text("Save") }
+        SecondButton(onClick = { repository.setQuickAdds(typed) }, enabled = typed.size == texts.size && typed != quickAdds) { Text("Save") }
     }
 }
 

@@ -16,7 +16,10 @@ import android.view.inputmethod.InlineSuggestionsRequest
 import android.widget.RemoteViews
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.net.toUri
+import io.github.tomasmendes94.everything.core.ui.Palette
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.vault.Login
 import io.github.tomasmendes94.everything.core.vault.Saved
 import io.github.tomasmendes94.everything.feature.passwords.R
@@ -70,7 +73,7 @@ internal class Offers(private val context: Context, private val target: Target, 
         if (UiVersions.INLINE_UI_VERSION_1 !in UiVersions.getVersions(spec.style)) return null
         val about = PendingIntent.getActivity(context, 0, context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(), PendingIntent.FLAG_IMMUTABLE)
         val content = InlineSuggestionUi.newContentBuilder(about).setTitle(title).setSubtitle(detail).setContentDescription("$title, $detail")
-            .setStartIcon(Icon.createWithResource(context, R.drawable.ic_key).setTint(0xFF1E2F8C.toInt())).build()
+            .setStartIcon(Icon.createWithResource(context, TIcons.Key).setTint(Palette.Navy.toArgb())).build()
         return InlinePresentation(content.slice, spec, false)
     }
 

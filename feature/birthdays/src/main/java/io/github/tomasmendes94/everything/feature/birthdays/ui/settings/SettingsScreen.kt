@@ -1,18 +1,13 @@
 package io.github.tomasmendes94.everything.feature.birthdays.ui.settings
 
 import android.Manifest
-import android.provider.ContactsContract.CommonDataKinds.Event
-import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,14 +23,18 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.tomasmendes94.everything.core.ui.DropdownSelector
+import io.github.tomasmendes94.everything.core.ui.Go
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
 import io.github.tomasmendes94.everything.core.ui.StatusRow
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.core.ui.TimeDialog
-import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.TwoLines
 import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.data.contactsAllowed
@@ -61,8 +60,8 @@ fun SettingsScreen(repository: BirthdayRepository, onBack: () -> Unit, onOpenHid
     val vm = viewModel { SettingsViewModel(repository) }
     val state by vm.state.collectAsStateWithLifecycle()
 
-    TScreen("Birthday settings", Tint.Birthdays, onBack = onBack) {
-        SheetColumn {
+    TScreen("Birthday settings", onBack = onBack) {
+        SheetColumn(spacing = 24.dp) {
             RemindersSection(state, vm)
             TemplateSection(state.settings.defaultTemplate, vm)
             CountryCodeSection(state.settings.countryCode, vm)
@@ -77,7 +76,7 @@ private fun RemindersSection(state: SettingsUiState, vm: SettingsViewModel) {
     var pickingTime by remember { mutableStateOf(false) }
     SectionCard("Reminders") {
         LabeledRow("Notification time", supporting = "On the birthday (and for advance reminders)") {
-            FilledTonalButton(onClick = { pickingTime = true }) { Text(Format.time(context, state.settings.notifyMinuteOfDay)) }
+            SecondButton(onClick = { pickingTime = true }) { Text(Format.time(context, state.settings.notifyMinuteOfDay)) }
         }
         DropdownSelector(
             label = "Advance reminder",
@@ -103,20 +102,20 @@ private fun TemplateSection(saved: String, vm: SettingsViewModel) {
         TTextField(
             value = text,
             onValueChange = { text = it },
+            label = { Text("Message") },
             minLines = 3,
             modifier = Modifier.fillMaxWidth(),
-            supportingText = { Text("Placeholders: {firstName}, {name}, {age}") },
+            supportingText = { Text("Available fields: {firstName}, {name}, {age}") },
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.setDefaultTemplate(text.trim()) }, enabled = text.isNotBlank() && text != saved) { Text("Save") }
+            SecondButton(onClick = { vm.setDefaultTemplate(text.trim()) }, enabled = text.isNotBlank() && text != saved) { Text("Save") }
             if (text != TemplateEngine.DEFAULT_TEMPLATE) {
-                TextButton(onClick = { text = TemplateEngine.DEFAULT_TEMPLATE }) { Text("Restore default") }
+                QuietButton("Restore default", onClick = { text = TemplateEngine.DEFAULT_TEMPLATE })
             }
         }
-        HorizontalDivider()
-        Text("Preview — $SAMPLE_NAME, turning $SAMPLE_AGE", style = MaterialTheme.typography.labelLarge)
+        Text("Preview: $SAMPLE_NAME, turning $SAMPLE_AGE", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
         Text(TemplateEngine.render(text, SAMPLE_NAME, SAMPLE_FIRST_NAME, SAMPLE_AGE))
-        Text("Preview — birth year unknown", style = MaterialTheme.typography.labelLarge)
+        Text("Preview: birth year unknown", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
         Text(TemplateEngine.render(text, SAMPLE_NAME, SAMPLE_FIRST_NAME, null))
         Text(
             TemplateEngine.AGE_RULE_EXPLANATION,
@@ -139,6 +138,7 @@ private fun CountryCodeSection(saved: String, vm: SettingsViewModel) {
         TTextField(
             value = text,
             onValueChange = { v -> text = "+" + v.filter(Char::isDigit).take(3) },
+            label = { Text("Country code") },
             singleLine = true,
             isError = !valid,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -148,7 +148,7 @@ private fun CountryCodeSection(saved: String, vm: SettingsViewModel) {
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = { vm.setCountryCode("+$digits") }, enabled = valid && "+$digits" != saved) { Text("Save") }
+        SecondButton(onClick = { vm.setCountryCode("+$digits") }, enabled = valid && "+$digits" != saved) { Text("Save") }
     }
 }
 
@@ -166,8 +166,9 @@ private fun ContactsSection(state: SettingsUiState, onOpenHidden: () -> Unit) {
             problem = "Contacts and their birthdays can't be loaded.",
             fix = requestContacts,
         )
-        LabeledRow("Hidden contacts", supporting = "${state.hidden.size} hidden") {
-            FilledTonalButton(onClick = onOpenHidden) { Text("Manage") }
+        TRow(onClick = onOpenHidden) {
+            TwoLines("Hidden contacts", "${state.hidden.size} hidden")
+            Go()
         }
     }
 }

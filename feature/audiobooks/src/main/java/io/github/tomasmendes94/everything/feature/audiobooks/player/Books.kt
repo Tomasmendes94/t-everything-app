@@ -79,6 +79,28 @@ fun spoken(ms: Long): String {
 fun Audiobook.leftText(progress: BookProgress): String =
     if (progress.finished) "Finished" else spoken(((durationMs - progress.positionMs).coerceAtLeast(0) / progress.speed).toLong()) + " left"
 
+/** "17:30 of 50:00", or how long a book is that you are not in. */
+fun Audiobook.placeText(progress: BookProgress): String = when {
+    progress.finished -> "Finished · ${spoken(durationMs)}"
+    !progress.started -> "Not started · ${spoken(durationMs)}"
+    else -> "${clock(progress.positionMs)} of ${clock(durationMs)}"
+}
+
+/** "Chapter 2 · 17:30 of 50:00" */
+fun Audiobook.chapterAndPlace(progress: BookProgress): String = listOfNotNull(chapterNow(progress), placeText(progress)).joinToString(" · ")
+
+/** The chapter you are in, or null when you are in none. */
+fun Audiobook.chapterNow(progress: BookProgress): String? =
+    if (progress.finished || !progress.started) null else parts().let { it.getOrNull(it.indexAt(progress.positionMs)) }?.title
+
+/** "Chapter 2 of 5", or "The crossing · 2 of 5" */
+fun List<Chapter>.partOfAll(bookMs: Long): String? = getOrNull(indexAt(bookMs))?.let {
+    val number = indexOf(it) + 1
+    if (it.title == "Chapter $number" || it.title == "Part $number") "${it.title} of $size" else "${it.title} · $number of $size"
+}
+
+private val BookProgress.started get() = playedAt > 0 || positionMs > 0
+
 fun speedText(speed: Float): String = "%.2f".format(Locale.ROOT, speed).trimEnd('0').trimEnd('.') + "×"
 
 /** "Today 21:40" */

@@ -98,6 +98,7 @@ local start='open
 tap Sign in with Google
 see Fitness
 scroll Set up
+wait 2
 tap Set up
 tap Get started'
 check 'sign in and set up' "$start
@@ -214,7 +215,7 @@ tap Sign in with Google
 tap Log a meal
 type 0=Lentil soup
 type 1=320
-tap =Save
+tap Save meal
 see [320 kcal eaten
 wait 3" "open
 tap Sign in with Google
@@ -225,7 +226,7 @@ see Lentil soup"
 check 'tablet plans a meal from its foods: the phone logs it as eaten, and the tablet sees that' "$home
 see Grilled hake
 see Planned · 355 kcal
-tap Grilled hake
+tap [Log Grilled hake]
 see 675 kcal
 wait 4" "$home
 tap Week
@@ -240,7 +241,7 @@ type 1=Rice
 type 2=150
 type 3=195
 see Total: 355 kcal
-tap =Save
+tap Save meal
 see Grilled hake
 tap Day
 see 675 kcal"
@@ -284,28 +285,28 @@ gone *80.4 kg
 wait 3"
 
 check 'an activity planned on the tablet is on the phone' "$home
-scroll Planned: Run 5 km
-see Planned: Run 5 km" "$home
+scroll Run 5 km
+see Run 5 km" "$home
 tap [Plan activity]
 type 0=Run 5 km
 tap =Save
-see Planned: Run 5 km
+see Run 5 km
 wait 3"
 
   # A screenshot is as good as a photo: the AI here gives a made-up answer.
   on $phone shell 'mkdir -p /sdcard/Pictures; rm -f /sdcard/Pictures/meal*.png; screencap -p /sdcard/Pictures/meal$(date +%s).png; content call --uri content://media --method scan_volume --arg external_primary' > /dev/null
 check 'a meal from a photo: the phone corrects the estimate, and the tablet shows the result' "$home
 tap [Add to Breakfast]
-tap Choose a photo
+tap Choose photo
 tap [Photo taken
 maybe =Done
 type 1=with butter
-tap Estimate first
+tap Estimate before saving
 see Total: 572 kcal
 tap =Grilled chicken
 type 3=75
 see Total: 447 kcal
-tap =Save
+tap Save meal
 see Grilled chicken with rice
 wait 3" "open
 wait 20
@@ -317,9 +318,9 @@ check 'a meal typed in shorthand: the phone estimates it, and the tablet shows t
 scroll [Add to Snacks]
 tap [Add to Snacks]
 type 0=150g chicken, rice, olive oil
-tap Estimate first
+tap Estimate before saving
 see Total: 572 kcal
-tap =Save
+tap Save meal
 scroll 150g chicken
 see 150g chicken, rice, olive oil
 wait 3" "open
@@ -332,7 +333,7 @@ see *572 kcal"
 check 'a meal saved without waiting: its calories come by themselves, on both devices' "$home
 tap [Add to Lunch]
 type 0=two bifanas
-tap =Save
+tap Save meal
 scroll two bifanas
 see two bifanas
 gone Estimating
@@ -350,7 +351,7 @@ shell cmd connectivity airplane-mode enable
 wait 3
 tap [Add to Dinner]
 type 0=bacalhau com natas
-tap =Save
+tap Save meal
 scroll bacalhau
 see Estimating
 shell cmd connectivity airplane-mode disable
@@ -493,8 +494,9 @@ back
 back
 gone Passwords
 gone Steps
-see Usually burned
+see Usual daily burn
 tap [Arrange Today]
+tap Full
 tap One line
 back
 see ~0 kcal eaten|Time to weigh yourself
@@ -508,11 +510,13 @@ check 'the phone still has it, and finds the hidden module; the tablet copies it
 see ~0 kcal eaten|Time to weigh yourself
 gone Passwords
 tap =All
-see Hidden (1)
+scroll Hidden (1)
 gone Passwords
+open
+tap =All
 type 0=passw
 tap Passwords
-gone [Edit]
+gone =Edit
 back' 'open
 tap [Settings]
 shot settings
@@ -650,7 +654,7 @@ open
 see Fitness
 never Water leak' 'open
 tap Water leak
-see New
+see [New]
 see Open example.com
 wait 6'
   that 'an agent reads the alerts back, newest first' grep -qE '"title":"Water leak".*"seen":true.*"title":"Disk nearly full"|"seen":true.*"title":"Water leak".*"title":"Disk nearly full"' <<< "$(agent read_data '{"module":"alerts","collection":"alerts","from":"2026-01-01"}')"
@@ -752,7 +756,8 @@ wait 3" "$signed_in"
   that 'a login and a dialog on it are kept out of screenshots and of the recent apps' play $phone <<< "$unlock
 tap Harbour Library
 secure 1
-tap [Delete login]
+scroll Delete login
+tap Delete login
 see Delete this login?
 secure 2
 tap Cancel"
@@ -783,7 +788,7 @@ see Kite-Lantern-1"
 
 check 'a password changed on the phone shows on the tablet, with the old one' "$unlock
 tap Harbour Library
-tap [Edit]
+tap =Edit
 type 2=Kite-Lantern-2
 scroll =Save
 tap =Save
@@ -801,7 +806,7 @@ see Kite-Lantern-1"
 wait 3
 $unlock
 tap Harbour Library
-tap [Edit]
+tap =Edit
 type 2=Tablet-Version-1
 scroll =Save
 tap =Save
@@ -809,7 +814,7 @@ see harbour.example.com
 wait 2"
   that 'the phone changes it too' play $phone <<< "$unlock
 tap Harbour Library
-tap [Edit]
+tap =Edit
 type 2=Phone-Version-1
 scroll =Save
 tap =Save
@@ -906,7 +911,7 @@ tap Locked
 type 0=$NEW_MASTER
 tap =Open
 tap Harbour Library
-tap [Edit]
+tap =Edit
 type 4=Back again
 scroll =Save
 tap =Save
@@ -991,7 +996,7 @@ see Phone-Version-1
 wait 3"
   that 'what you typed or opened is gone after a lock, also on a screen under another one' play $phone <<< "${unlock/$NEW_MASTER/$MASTER}
 tap Harbour Library
-tap [Edit]
+tap =Edit
 type 2=Never-Saved-1
 $passwords_again
 back
@@ -1036,7 +1041,8 @@ see Phone-Version-1"
   that 'the CSV file is gone from the phone' eval '! on $phone shell ls /sdcard/Download | grep -q logins'
   that 'a deleted login takes you back to the list' play $phone <<< "${unlock/$NEW_MASTER/$MASTER}
 tap Harbour Garden
-tap [Delete login]
+scroll Delete login
+tap Delete login
 tap =Delete
 see Search
 never Harbour Garden"

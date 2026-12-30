@@ -3,35 +3,41 @@ package io.github.tomasmendes94.everything.feature.diet.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
-import io.github.tomasmendes94.everything.core.ui.FigureTile
-import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.GUTTER
+import io.github.tomasmendes94.everything.core.ui.Note
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.Rule
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.Tag
-import io.github.tomasmendes94.everything.core.ui.Tile
 import io.github.tomasmendes94.everything.core.ui.Tone
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
+import io.github.tomasmendes94.everything.feature.diet.domain.Burned
 import io.github.tomasmendes94.everything.feature.diet.domain.CHECK_DAYS
 import io.github.tomasmendes94.everything.feature.diet.domain.DayBalance
+import io.github.tomasmendes94.everything.feature.diet.domain.Eaten
 import io.github.tomasmendes94.everything.feature.diet.domain.average
 import io.github.tomasmendes94.everything.feature.diet.domain.scaleCheck
 import java.time.LocalDate
@@ -45,7 +51,7 @@ private const val SHOWN_DAYS = 14
 internal fun BalanceTab(repository: DietRepository, today: LocalDate, onOpenSettings: () -> Unit, onOpenDay: (LocalDate) -> Unit) {
     val overview = collected(today) { repository.overview(today, CHECK_DAYS) }
     if (overview == null) {
-        Text("Loading…", Modifier.padding(16.dp))
+        Text("Loading…", Modifier.padding(GUTTER))
         return
     }
     val days = overview.days // oldest first, today last
@@ -53,66 +59,82 @@ internal fun BalanceTab(repository: DietRepository, today: LocalDate, onOpenSett
     val check = remember(overview) { scaleCheck(days, overview.weights, today) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = FORM_WIDTH).fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyColumn(Modifier.widthIn(max = FORM_WIDTH).fillMaxSize(), contentPadding = PaddingValues(start = GUTTER, end = GUTTER, top = 12.dp, bottom = 24.dp)) {
             item(key = "average") {
-                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader("Last 7 days, without today")
+                Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                        Quiet("Last 7 days (${period(today.minusDays(7), today.minusDays(1))}, without today)")
+                        average?.let { Tag("${it.daysCounted} of 7 days", Tone.Good) }
+                    }
                     if (average == null) {
-                        Tile(Modifier.fillMaxWidth()) { Text("No day to count yet. A day counts when all its meals have calories and T knows what you burned.") }
+                        Text("No day to count yet. A day counts when all its meals have calories and T knows what you burned.")
                     } else {
-                        Tile(Modifier.fillMaxWidth()) {
-                            Text("Balance", style = MaterialTheme.typography.labelLarge)
-                            Text("${signed(average.balance)} kcal a day", style = MaterialTheme.typography.headlineLarge)
-                            Tag("${average.daysCounted} of 7 days counted", Tone.Indigo)
+                        Figure(signed(average.balance), "kcal a day", color = balanceColor(average.balance))
+                        Rule()
+                        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) {
+                            Average("Eaten average", number(average.eaten), "kcal a day", Modifier.weight(1f))
+                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Average("Burned average", Burned(average.burned, average.estimated).text(), if (average.estimated) "kcal, estimate" else "kcal a day", Modifier.weight(1f))
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FigureTile("Eaten", number(average.eaten), Modifier.weight(1f), "kcal a day", Tone.Orange)
-                            FigureTile("Burned", number(average.burned), Modifier.weight(1f), if (average.estimated) "kcal, estimate" else "kcal a day", Tone.Amber)
-                        }
+                        Rule()
                     }
                     check?.let {
-                        Tile(Modifier.fillMaxWidth()) {
-                            Text("Last 3 weeks", style = MaterialTheme.typography.labelLarge)
-                            Text("The balance says ${signedKg(it.expectedKg)}, the scale says ${signedKg(it.actualKg)}.")
-                            if (it.agrees) Tag("They agree", Tone.Teal) else Tag("They disagree, so the calories are off", Tone.Amber)
-                        }
+                        Note(
+                            if (it.agrees) Tone.Good else Tone.Warn,
+                            "The balance says ${signedKg(it.expectedKg)}, the scale says ${signedKg(it.actualKg)}." + if (it.agrees) "" else " So the calories are off.",
+                            title = "${period(it.from, it.to)}: they ${if (it.agrees) "agree" else "disagree"}",
+                        )
                     }
                     if (days.none { it.burned != null }) SectionCard("Calories you burn") {
                         Text("T needs Health Connect on your phone, or your height, birth year and weight, to work this out.")
-                        Button(onClick = onOpenSettings) { Text("Set up") }
+                        PrimaryButton(onClick = onOpenSettings) { Text("Set up") }
                     }
                 }
             }
             val shown = days.takeLast(SHOWN_DAYS).asReversed()
-            val signs = listOfNotNull(
-                "~ T's own estimate, because no app measured it.".takeIf { shown.any { it.burned?.estimated == true } },
-                "+ One or more meals have no calories yet, so the day does not count.".takeIf { shown.any { (it.eaten?.mealsWithoutKcal ?: 0) > 0 } },
-            )
+            // Before the day is over, its balance would look like eating too much, or too little.
+            item(key = "today") { BalanceRow(shown.first(), today, onClick = { onOpenDay(today) }) }
             item(key = "header") {
-                SectionHeader("Day by day")
-                if (signs.isNotEmpty()) {
-                    Text(signs.joinToString("\n"), Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Rule()
+                if (shown.any { it.burned?.estimated == true }) NotedHeader("Day by day", "~ T's own estimate") else SectionHeader("Day by day")
+                if (shown.any { (it.eaten?.mealsWithoutKcal ?: 0) > 0 }) {
+                    Quiet("+ One or more meals have no calories yet, so the day does not count.", Modifier.padding(bottom = 10.dp))
                 }
             }
-            itemsIndexed(shown, key = { _, day -> day.date.toString() }) { index, day -> BalanceRow(day, today, groupShape(index, shown.size), onClick = { onOpenDay(day.date) }) }
+            items(shown.drop(1), key = { it.date.toString() }) { day -> BalanceRow(day, today, onClick = { onOpenDay(day.date) }) }
         }
     }
 }
 
 @Composable
-private fun BalanceRow(day: DayBalance, today: LocalDate, shape: Shape, onClick: () -> Unit) = GroupRow(shape, onClick) {
-    Column(Modifier.weight(1f)) {
-        Text(if (day.date == today) "Today so far" else day.date.short(), style = MaterialTheme.typography.bodyLarge)
-        val eaten = day.eaten?.let { number(it.kcal) + (if (it.mealsWithoutKcal > 0) "+" else "") + " eaten" }
-        val burned = day.burned?.let { (if (it.estimated) "~" else "") + number(it.kcal) + " burned" }
-        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-        listOfNotNull(day.measured.steps?.let { "${number(it)} steps" }, listOfNotNull(eaten, burned).joinToString(" · ").ifEmpty { null })
-            .ifEmpty { listOf("Nothing known") }.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
-    }
-    // Before the day is over, this would look like eating too much, or too little.
-    day.balance?.takeIf { day.date != today }?.let { Text(signed(it), style = MaterialTheme.typography.titleLarge) }
+private fun Average(label: String, value: String, unit: String, modifier: Modifier) = Column(modifier) {
+    Quiet(label)
+    Text(value, style = MaterialTheme.typography.headlineSmall)
+    Quiet(unit)
 }
 
-internal fun signed(kcal: Int): String = (if (kcal > 0) "+" else if (kcal < 0) "−" else "") + number(kotlin.math.abs(kcal))
+@Composable
+private fun BalanceRow(day: DayBalance, today: LocalDate, onClick: () -> Unit) = TRow(onClick) {
+    val isToday = day.date == today
+    Column(Modifier.width(72.dp)) {
+        Text(if (isToday) "Today" else day.date.inList(today), style = MaterialTheme.typography.titleSmall)
+        if (isToday) Quiet("So far")
+    }
+    Column(Modifier.weight(1f)) {
+        val eaten = day.eaten?.let { number(it.kcal) + (if (it.mealsWithoutKcal > 0) "+" else "") + " eaten" }
+        val burned = day.burned?.let { "${it.text()} burned" }
+        val both = listOfNotNull(eaten, burned).joinToString(" · ")
+        if (both.isNotEmpty()) Text(both, style = MaterialTheme.typography.bodyMedium)
+        day.measured.steps?.let { Quiet("${number(it)} steps") }
+        if (both.isEmpty() && day.measured.steps == null) Quiet("Nothing known")
+    }
+    val balance = day.balance?.takeIf { !isToday }
+    Text(balance?.let(::signed) ?: "–", style = MaterialTheme.typography.titleSmall, color = balance?.let { balanceColor(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
-private fun signedKg(kg: Double): String = String.format(Locale.getDefault(), "%+.1f kg", kg).replace('-', '−')
+@Composable
+private fun balanceColor(kcal: Int) = if (kcal > 0) Tone.Warn.ink else Tone.Good.ink
+
+internal fun signed(kcal: Int): String = (if (kcal > 0) "+" else if (kcal < 0) "−" else "") + number(abs(kcal))
+
+internal fun signedKg(kg: Double): String = String.format(Locale.getDefault(), "%+.1f kg", kg).replace('-', '−')

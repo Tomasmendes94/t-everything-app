@@ -6,7 +6,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,10 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.MonoText
+import io.github.tomasmendes94.everything.core.ui.Rule
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.StatusRow
 import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
@@ -37,6 +38,7 @@ fun CodesSection(codes: CodesModule) {
     val askSms = rememberPermissionRequest(Manifest.permission.RECEIVE_SMS) { access = CodeAccess.of(context) }
 
     SectionCard(codes.title) {
+        Rule()
         LabeledRow(
             "Agents can ask for codes",
             supporting = "Login codes that arrive on this device. You get an alert each time. Codes for payments stay here.",
@@ -44,7 +46,9 @@ fun CodesSection(codes: CodesModule) {
             Switch(checked = enabled, onCheckedChange = codes::setEnabled, modifier = Modifier.semantics { contentDescription = "Agents can ask for codes" })
         }
         if (!enabled) return@SectionCard
+        Rule()
         StatusRow(ok = access.sms, label = "SMS", problem = "T cannot read codes that come by SMS.", fix = askSms)
+        Rule()
         StatusRow(
             ok = access.notifications,
             label = "Notifications",
@@ -59,11 +63,11 @@ fun CodesSection(codes: CodesModule) {
         )
         if (!access.sms || !access.notifications) {
             Small("Does Android refuse it? In App info, open the menu at the top right and choose \"Allow restricted settings\". Then try again.")
-            TextButton(onClick = { context.startActivity(CodeAccess.appSettings(context)) }) { Text("App info") }
+            LinkButton("App info", { context.startActivity(CodeAccess.appSettings(context)) }, goes = false)
         }
         if (access.notifications && !access.hiddenCodes) {
             Small("Android still hides codes in notifications from T. To change that, run this once on a PC with this device connected:")
-            SelectionContainer { Text(CodeAccess.command(context), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+            SelectionContainer { Text(CodeAccess.command(context), style = MonoText) }
         }
     }
 }

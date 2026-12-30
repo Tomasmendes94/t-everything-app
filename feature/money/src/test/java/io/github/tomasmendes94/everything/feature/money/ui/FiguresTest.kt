@@ -1,7 +1,10 @@
 package io.github.tomasmendes94.everything.feature.money.ui
 
 import io.github.tomasmendes94.everything.feature.money.domain.Account
+import io.github.tomasmendes94.everything.feature.money.domain.Bill
 import io.github.tomasmendes94.everything.feature.money.domain.Category
+import io.github.tomasmendes94.everything.feature.money.domain.Due
+import io.github.tomasmendes94.everything.feature.money.domain.DueState
 import io.github.tomasmendes94.everything.feature.money.domain.Entry
 import io.github.tomasmendes94.everything.feature.money.domain.Every
 import io.github.tomasmendes94.everything.feature.money.domain.Holding
@@ -22,7 +25,7 @@ class FiguresTest {
         try {
             Locale.setDefault(Locale.US)
             assertEquals("1.234,56\u00a0€", 123456L.euros())
-            assertEquals("−1.234.568\u00a0€", (-123456750L).euros(whole = true))
+            assertEquals("−1.234.567,50\u00a0€", (-123456750L).euros())
             assertEquals("0,00\u00a0€", 0L.euros())
             assertEquals("−0,01\u00a0€", (-1L).euros())
             assertEquals("−92.233.720.368.547.758,08\u00a0€", Long.MIN_VALUE.euros())
@@ -32,21 +35,26 @@ class FiguresTest {
     }
 
     @Test fun aRunningMonthIsNotCalledCheap() {
-        assertEquals("Usually 100,00\u00a0€ in a whole month", usualText(4000, 10000, running = true))
-        assertEquals("Usually 100,00\u00a0€ in a whole month · already 20,00\u00a0€ more", usualText(12000, 10000, running = true))
-        assertEquals("Usually 100,00\u00a0€ · 60,00\u00a0€ less", usualText(4000, 10000, running = false))
-        assertEquals("Usually 100,00\u00a0€ · 20,00\u00a0€ more", usualText(12000, 10000, running = false))
-        assertEquals("Usually 100,00\u00a0€", usualText(10000, 10000, running = false))
-        assertEquals("Usually nothing", usualText(10000, 0, running = false))
+        assertEquals("Usually 100,00\u00a0€ in a whole month", usualText(10000, running = true))
+        assertEquals("Usually 100,00\u00a0€", usualText(10000, running = false))
+        assertEquals("Usually nothing", usualText(0, running = false))
+        assertNull(fromUsual(4000, 10000, running = true))
+        assertEquals("+20,00\u00a0€", fromUsual(12000, 10000, running = true))
+        assertEquals("−60,00\u00a0€", fromUsual(4000, 10000, running = false))
+        assertEquals("+20,00\u00a0€", fromUsual(12000, 10000, running = false))
+        assertNull(fromUsual(10000, 10000, running = false))
+        assertNull(fromUsual(10000, 0, running = false))
     }
 
     @Test fun anAccountThatBeginsLaterIsNamed() {
         val march = LocalDate.of(2025, 3, 9)
-        assertEquals("Caixa from 9 Mar 2025.", startsText(mapOf(Account.CAIXA to march)))
-        assertEquals("Trade Republic from 9 Mar 2025, Caixa from 20 Mar 2025.", startsText(mapOf(Account.CAIXA to march.withDayOfMonth(20), Account.TRADE_REPUBLIC to march)))
+        val sameMonth = mapOf(Account.CAIXA to march.withDayOfMonth(20), Account.TRADE_REPUBLIC to march)
+        assertEquals("Caixa from 9 Mar 2025", startsText(mapOf(Account.CAIXA to march)))
+        assertEquals("Trade Republic from 9 Mar 2025 · Caixa from 20 Mar 2025", startsText(sameMonth))
+        assertNull(missingText(sameMonth))
         assertEquals(
-            "Trade Republic from 9 Mar 2025, Caixa from 9 Jun 2025. What you paid from Caixa before then is missing, so those months look cheaper than they were. Transfers to and from it can count as spending or income there.",
-            startsText(mapOf(Account.CAIXA to march.plusMonths(3), Account.TRADE_REPUBLIC to march)),
+            "What you paid from Caixa before then is missing, so those months look cheaper than they were. Transfers to and from it can count as spending or income there.",
+            missingText(mapOf(Account.CAIXA to march.plusMonths(3), Account.TRADE_REPUBLIC to march)),
         )
     }
 
@@ -94,6 +102,16 @@ class FiguresTest {
         assertNull(unpriced.dates)
         assertNull(percent(500L, 0L))
         assertEquals("−12,5%", percent(-1L, 8L))
+    }
+
+    @Test fun aBillSaysHowSoonItIsDue() {
+        val today = LocalDate.of(2026, 12, 30)
+        fun due(date: LocalDate, state: DueState = DueState.DUE) =
+            Due(Bill("b", "Rent", 100, Account.CAIXA, date, Every.MONTH), date, state, null).whenDue(today)
+        assertEquals(listOf("Due today", "Due tomorrow", "Due in 4 days", "Not seen yet"), listOf(0L, 1, 4, -1).map { due(today.plusDays(it)) })
+        assertEquals("Overdue", due(today.minusDays(3), DueState.OVERDUE))
+        assertEquals("30 Dec", today.column(today))
+        assertEquals("30 Dec\n2025", today.minusYears(1).column(today))
     }
 
     @Test fun aSuggestionSaysWhy() {

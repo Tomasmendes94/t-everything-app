@@ -2,6 +2,7 @@
 
 package io.github.tomasmendes94.everything.feature.books.reader
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -9,16 +10,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,15 +33,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
+import io.github.tomasmendes94.everything.core.ui.GUTTER
+import io.github.tomasmendes94.everything.core.ui.Go
+import io.github.tomasmendes94.everything.core.ui.IconAction
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.Note
+import io.github.tomasmendes94.everything.core.ui.Palette
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
+import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.core.ui.TTopBar
 import io.github.tomasmendes94.everything.core.ui.Tone
-import io.github.tomasmendes94.everything.feature.books.R
+import io.github.tomasmendes94.everything.core.ui.TwoLines
+import io.github.tomasmendes94.everything.core.ui.drawStop
 import io.github.tomasmendes94.everything.feature.books.store.FileState
 import io.github.tomasmendes94.everything.feature.books.store.Opening
 import io.github.tomasmendes94.everything.feature.books.store.Place
@@ -67,24 +83,32 @@ internal fun ChoosePlace(ask: Opening.Ask, close: () -> Unit, choose: (Place) ->
     title = { Text("Where would you like to continue?") },
     text = {
         Column {
-            TextButton(onClick = { choose(ask.there) }) { Text("${ask.there.deviceName}: ${percent(ask.there.progress)}") }
-            TextButton(onClick = { choose(ask.here) }) { Text("This device: ${percent(ask.here.progress)}") }
+            TRow({ choose(ask.there) }) {
+                TwoLines(ask.there.deviceName, "${percent(ask.there.progress)} read", maxLines = 2)
+                Go()
+            }
+            TRow({ choose(ask.here) }) {
+                TwoLines("This device", "${percent(ask.here.progress)} read")
+                Go()
+            }
         }
     },
-    confirmButton = { TextButton(onClick = close) { Text("Cancel") } },
+    confirmButton = { QuietButton("Cancel", close) },
 )
 
 @Composable
 internal fun BoxScope.OtherPlace(remote: Place, bars: Boolean, dismiss: () -> Unit, go: () -> Unit) {
+    // A surface, so that a tap on it does not reach the book.
     Surface(
-        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp)
-            .padding(bottom = if (bars) 128.dp else 12.dp),
-        shape = MaterialTheme.shapes.medium, color = Tone.Violet.soft,
+        Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = GUTTER)
+            .padding(bottom = if (bars) 112.dp else 12.dp).widthIn(max = FORM_WIDTH),
     ) {
-        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${remote.deviceName} is at ${percent(remote.progress)}.", Modifier.weight(1f), color = Tone.Violet.ink)
-            TextButton(onClick = go) { Text("Go there") }
-            IconButton(onClick = dismiss) { Icon(painterResource(R.drawable.book_close), "Dismiss") }
+        Note(Tone.Navy) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${remote.deviceName} is at ${percent(remote.progress)}.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                LinkButton("Go there", go, goes = false)
+                IconAction(TIcons.Close, "Dismiss", dismiss)
+            }
         }
     }
 }
@@ -98,32 +122,33 @@ internal fun BoxScope.ReaderBars(
 ) {
     var panel by remember { mutableStateOf<Panel?>(null) }
     var dragging by remember { mutableStateOf<Float?>(null) }
-    Surface(Modifier.align(Alignment.TopCenter), shadowElevation = 3.dp) {
+    Surface(Modifier.align(Alignment.TopCenter)) {
         TTopBar(title, onBack = close, actions = {
             if (epub != null) {
-                IconButton(onClick = { panel = Panel.Contents }) { Icon(painterResource(R.drawable.book_contents), "Contents") }
-                if (epub.book.isSearchable) {
-                    IconButton(onClick = { panel = Panel.Search }) { Icon(painterResource(R.drawable.book_search), "Search book") }
-                }
-                IconButton(onClick = { panel = Panel.Settings }) { Icon(painterResource(R.drawable.book_type), "Reading settings") }
+                IconAction(TIcons.Contents, "Contents", { panel = Panel.Contents })
+                if (epub.book.isSearchable) IconAction(TIcons.Search, "Search book", { panel = Panel.Search })
+                IconAction(TIcons.Type, "Reading settings", { panel = Panel.Settings })
             } else {
-                TextButton(onClick = { panel = Panel.Page }) { Text("Go to page") }
+                LinkButton("Go to page", { panel = Panel.Page }, goes = false)
             }
         })
     }
-    Surface(Modifier.align(Alignment.BottomCenter), shadowElevation = 3.dp) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp)) {
+    Surface(Modifier.align(Alignment.BottomCenter)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            Rule()
             val progress = dragging?.toDouble() ?: page?.progress ?: 0.0
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.heightIn(min = 48.dp).padding(horizontal = GUTTER), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 val label = if (count != null) "Page ${pageAt(progress, count)} of $count" else page?.chapter.orEmpty()
-                Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                previous?.let { TextButton(onClick = back) { Text("Back to ${percent(it.progress)}") } }
-                Text(percent(progress), style = MaterialTheme.typography.labelLarge, color = Tone.Violet.ink)
+                Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                previous?.let { LinkButton("Back to ${percent(it.progress)}", back, goes = false) }
+                Text(percent(progress), style = MaterialTheme.typography.titleSmall)
             }
-            Slider(
-                value = progress.toFloat(), onValueChange = { dragging = it }, enabled = page != null && count != 1,
-                onValueChangeFinished = { dragging?.let { seek(it.toDouble()) }; dragging = null },
-                modifier = Modifier.semantics { contentDescription = "Reading progress" },
+            StopSlider(
+                progress.toFloat(), { dragging = it }, "Reading progress", Modifier.padding(horizontal = GUTTER),
+                onDone = { dragging?.let { seek(it.toDouble()) }; dragging = null }, enabled = page != null && count != 1,
             )
         }
     }
@@ -150,12 +175,30 @@ private fun PageDialog(count: Int, dismiss: () -> Unit, choose: (Int) -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss, title = { Text("Go to page") },
         text = {
-            OutlinedTextField(
+            TTextField(
                 text, { text = it }, singleLine = true, label = { Text("Page 1 to $count") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        dismissButton = { QuietButton("Cancel", dismiss) },
         confirmButton = { TextButton(enabled = number != null, onClick = { number?.let(choose) }) { Text("Go") } },
     )
 }
+
+/** A scale whose stop you can drag. */
+@Composable
+internal fun StopSlider(
+    value: Float, onChange: (Float) -> Unit, description: String, modifier: Modifier = Modifier,
+    range: ClosedFloatingPointRange<Float> = 0f..1f, enabled: Boolean = true, onDone: () -> Unit,
+) = Slider(
+    value, onChange, modifier.heightIn(min = 48.dp).semantics { contentDescription = description }, enabled, valueRange = range, onValueChangeFinished = onDone,
+    thumb = { Canvas(Modifier.size(22.dp)) { drawStop(size.width / 2, size.height / 2, 11f) } },
+    track = {
+        Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+            val round = CornerRadius(2.dp.toPx())
+            val share = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+            drawRoundRect(Palette.Line, cornerRadius = round)
+            drawRoundRect(Tone.Navy.strong, size = Size(size.width * share, size.height), cornerRadius = round)
+        }
+    },
+)

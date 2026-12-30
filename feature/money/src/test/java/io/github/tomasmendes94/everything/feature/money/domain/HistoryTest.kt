@@ -120,6 +120,20 @@ class HistoryTest {
         assertTrue(saysWho("912XXX345"))
     }
 
+    @Test fun `the categories to choose from first are the ones you use most`() {
+        val entries = history(
+            caixa(day(1), -100, "COMPRA FARMACIA"), caixa(day(2), -100, "COMPRA FARMACIA"), caixa(day(3), -100, "NETFLIX.COM"), caixa(day(4), -100, "COMPRA LOJA UM"),
+            caixa(day(5), 5000, "TRF DE ANA EXEMPLO"), caixa(day(6), -200, "TRF P/ RUI EXEMPLO"),
+        ).single().entries
+        val used = mostUsed(entries)
+        assertEquals(listOf(Category.HEALTH, Category.SUBSCRIPTIONS, Category.GROCERIES, Category.EATING_OUT, Category.TRANSPORT), used.take(5))
+        assertTrue(Category.OTHER !in used && Category.CASH !in used)
+        val offered = unknown(entries).associate { it.key to likely(it, used) }
+        assertEquals(used.take(5), offered["LOJA UM"])
+        assertEquals("money that came in", listOf(Category.INCOME, Category.TRANSFER), offered["ANA EXEMPLO"]?.take(2))
+        assertEquals("a person can be you", Category.TRANSFER, offered["RUI EXEMPLO"]?.last())
+    }
+
     @Test fun `from when each account is in the figures`() =
         assertEquals(
             mapOf(Account.TRADE_REPUBLIC to day(3, 2), Account.CAIXA to day(1)),

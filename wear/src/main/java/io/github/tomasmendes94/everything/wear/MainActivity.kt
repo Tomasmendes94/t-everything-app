@@ -66,13 +66,13 @@ private fun Home(phone: Phone, updates: Updates, onMeals: () -> Unit, onBills: (
     val list = rememberTransformingLazyColumnState()
     ScreenScaffold(list) { padding ->
         TransformingLazyColumn(state = list, contentPadding = padding, horizontalAlignment = Alignment.CenterHorizontally) {
-            item { Text("Eaten today", style = MaterialTheme.typography.titleMedium) }
+            item { Kicker("Eaten today") }
             item { Text(kcal(diary.eaten(now.toLocalDate())), style = MaterialTheme.typography.numeralMedium, color = MaterialTheme.colorScheme.primary) }
             item { Small(diary.note(now.toLocalDate())) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     diary.buttons.forEach { amount ->
-                        Button(onClick = { phone.add(amount) }, Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
+                        Button(onClick = { phone.add(amount) }, Modifier.weight(1f), colors = mealColors(), contentPadding = PaddingValues(0.dp)) {
                             Text("+$amount", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         }
                     }
@@ -91,8 +91,20 @@ private fun Home(phone: Phone, updates: Updates, onMeals: () -> Unit, onBills: (
 }
 
 @Composable
-internal fun WatchTheme(primary: Color = Color(0xFFFFB596), onPrimary: Color = Color(0xFF4A1700), content: @Composable () -> Unit) =
-    MaterialTheme(MaterialTheme.colorScheme.copy(primary = primary, onPrimary = onPrimary)) { AppScaffold { content() } }
+internal fun WatchTheme(content: @Composable () -> Unit) = MaterialTheme(
+    MaterialTheme.colorScheme.copy(
+        primary = Color(MINT), onPrimary = Color(INK), surfaceContainer = Color(NAVY), onSurface = Color(WHITE), onSurfaceVariant = Color(WATER),
+        error = Color(BLUSH), onError = Color(INK),
+    ),
+) { AppScaffold { content() } }
+
+/** Something that adds to what you ate. */
+@Composable
+internal fun mealColors() = ButtonDefaults.buttonColors(containerColor = Color(SAND), contentColor = Color(INK), secondaryContentColor = Color(AMBER))
+
+/** The name of a screen. */
+@Composable
+internal fun Kicker(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
 /** Later than every entry in [diary], or Undo would not know the one you just made. Also read again when the screen comes back. */
 @Composable

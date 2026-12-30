@@ -103,7 +103,7 @@ internal fun BackupScreen(vault: Vault, onBack: () -> Unit) = Page("Backup", onB
     }
     SecretField("Master password", password, { password = it }, onDone = { if (!busy && !writing && password.isNotEmpty()) next() })
     Problem(problem ?: failed)
-    WorkButton("Choose a place", busy || writing, password.isNotEmpty(), next)
+    WorkButton("Choose a place", busy || writing, password.isNotEmpty(), onClick = next)
 }
 
 private const val NO_LOGINS = "There are no logins in your vault, so there is nothing to back up."

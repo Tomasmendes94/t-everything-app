@@ -9,6 +9,7 @@ import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
 import androidx.wear.protolayout.TimelineBuilders.Timeline
 import androidx.wear.protolayout.material3.ButtonDefaults.filledTonalButtonColors
+import androidx.wear.protolayout.material3.ButtonColors
 import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.protolayout.material3.Typography
 import androidx.wear.protolayout.material3.button
@@ -18,6 +19,7 @@ import androidx.wear.protolayout.material3.textEdgeButton
 import androidx.wear.protolayout.modifiers.LayoutModifier
 import androidx.wear.protolayout.modifiers.clickable
 import androidx.wear.protolayout.modifiers.contentDescription
+import androidx.wear.protolayout.types.argb
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.Material3TileService
 import androidx.wear.tiles.RequestBuilders.TileRequest
@@ -47,7 +49,10 @@ class MealsTile : Material3TileService(allowDynamicTheme = false, defaultColorSc
         val meals = diary.meals(now.hour)
         val undoable = diary.undoable(now)
         return primaryLayout(
-            titleSlot = { text("Log a meal".layoutString) },
+            titleSlot = {
+                val eaten = if (diary.day == null) "" else " · ${kcal(diary.eaten(now.toLocalDate()))} kcal"
+                text("Log a meal$eaten".layoutString, color = colorScheme.onSurfaceVariant)
+            },
             mainSlot = {
                 if (meals.isEmpty()) {
                     text((if (diary.day == null) "Open T on your phone" else NO_MEALS).layoutString, typography = Typography.BODY_MEDIUM, maxLines = 4)
@@ -78,7 +83,8 @@ class MealsTile : Material3TileService(allowDynamicTheme = false, defaultColorSc
     private fun MaterialScope.mealButton(meal: WatchMeal) = button(
         onClick = clickable(id = "$EAT${meal.id}"),
         labelContent = { text(meal.name.layoutString, typography = Typography.LABEL_MEDIUM, maxLines = 1) },
-        secondaryLabelContent = { text("${kcal(meal.kcal)} kcal".layoutString, typography = Typography.BODY_SMALL) },
+        secondaryLabelContent = { text("+${kcal(meal.kcal)} kcal".layoutString, typography = Typography.BODY_SMALL) },
+        colors = ButtonColors(containerColor = SAND.argb, labelColor = INK.argb, secondaryLabelColor = AMBER.argb),
         modifier = LayoutModifier.contentDescription("Log ${meal.name}, ${meal.kcal} kcal"),
         width = expand(), height = expand(),
     )
