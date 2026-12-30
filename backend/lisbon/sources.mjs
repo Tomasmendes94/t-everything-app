@@ -42,6 +42,7 @@ export function fromStructured(source, event, kind = null) {
     place: plain(location?.name ?? (typeof address === 'string' ? address : address?.streetAddress)) || null,
     area: plain(address?.addressLocality) || null,
     online: /Online/.test(event.eventAttendanceMode ?? '') || location?.['@type'] === 'VirtualLocation',
+    image: [event.image].flat().map((image) => image?.url ?? image?.contentUrl ?? image).find((image) => typeof image === 'string') ?? null,
     price: priceOf(event), kind, url: decode([event.url].flat()[0] ?? '').replace(/[?&]utm_[^#]*/, ''),
   };
 }

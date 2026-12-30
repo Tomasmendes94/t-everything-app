@@ -77,9 +77,9 @@ import kotlinx.coroutines.launch
 
 private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
 
-/** Classes of Urban Sports Club near your way home, to choose one as the activity of a day. */
+/** Classes of Urban Sports Club near your way home, to choose one as the activity of a day. Starts with the class [startId] open. */
 @Composable
-internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports, startDate: LocalDate, onBack: () -> Unit) {
+internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports, startDate: LocalDate, startId: String?, onBack: () -> Unit) {
     val settings = repository.weighing.collectAsStateWithLifecycle().value?.settings
     val commute = settings?.commute
     val today = rememberToday()
@@ -106,7 +106,7 @@ internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports,
             when {
                 settings == null -> Unit
                 commute == null -> CommuteSection(settings, repository, urbanSports)
-                else -> Found(date, today, settings.membership, commute, tries, repository, urbanSports, onPlan = repository::planClass)
+                else -> Found(date, today, settings.membership, commute, tries, startId, repository, urbanSports, onPlan = repository::planClass)
             }
         }
     }
@@ -135,6 +135,7 @@ private fun Found(
     membership: Membership,
     commute: Commute,
     tries: Int,
+    startId: String?,
     repository: DietRepository,
     urbanSports: UrbanSports,
     onPlan: (PlannedClass) -> Unit,
@@ -147,6 +148,7 @@ private fun Found(
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var showEarly by rememberSaveable { mutableStateOf(false) }
     var chosen by remember(date) { mutableStateOf<NearbyClass?>(null) }
+    var opened by rememberSaveable { mutableStateOf(startId == null) }
 
     LaunchedEffect(date, membership, commute, tries, again) {
         try {
@@ -162,6 +164,10 @@ private fun Found(
     }
 
     val answer = live ?: saved
+    LaunchedEffect(answer) {
+        if (opened) return@LaunchedEffect
+        answer?.classes?.firstOrNull { it.sport.id == startId }?.let { chosen = it; opened = true }
+    }
     problem?.let {
         Text(if (answer == null) it else "$it This is the list of ${answer.at.moment()}.")
         FilledTonalButton(onClick = { again++ }) { Text("Try again") }
@@ -200,7 +206,7 @@ private fun Found(
 }
 
 @Composable
-private fun ClassRows(classes: List<NearbyClass>, onChoose: (NearbyClass) -> Unit) = classes.forEachIndexed { index, nearby ->
+internal fun ClassRows(classes: List<NearbyClass>, onChoose: (NearbyClass) -> Unit) = classes.forEachIndexed { index, nearby ->
     val sport = nearby.sport
     GroupRow(groupShape(index, classes.size), onClick = { onChoose(nearby) }) {
         Text(sport.start.format(HOUR), style = MaterialTheme.typography.titleMedium)

@@ -47,7 +47,7 @@ import io.github.tomasmendes94.everything.feature.diet.ui.LastChange
 import io.github.tomasmendes94.everything.feature.diet.ui.MealScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.SettingsScreen
 import io.github.tomasmendes94.everything.feature.diet.ui.TodayFigures
-import io.github.tomasmendes94.everything.feature.diet.ui.TodayMeals
+import io.github.tomasmendes94.everything.feature.diet.ui.TodayFitness
 import io.github.tomasmendes94.everything.feature.diet.ui.healthLine
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -77,7 +77,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     private val prefs = context.getSharedPreferences("diet", Context.MODE_PRIVATE)
 
     override val place = Place(R.drawable.ic_nutrition, Tone.Orange, "diet/home")
-    override val cardOptions = listOf(BURNED, STEPS, WEIGHT, MEALS, TIP)
+    override val cardOptions = listOf(BURNED, STEPS, WEIGHT, CLASSES, TIP)
 
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(Routes.HOME) { entry ->
@@ -92,7 +92,8 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
             )
         }
         composable(Routes.CLASSES) { entry ->
-            ClassesScreen(repository, urbanSports, LocalDate.parse(requireNotNull(entry.arguments).getString("date")), onBack = { nav.popBackStack() })
+            val arguments = requireNotNull(entry.arguments)
+            ClassesScreen(repository, urbanSports, LocalDate.parse(arguments.getString("date")), arguments.getString("id"), onBack = { nav.popBackStack() })
         }
         composable(Routes.MEAL) { entry ->
             val arguments = requireNotNull(entry.arguments)
@@ -129,13 +130,17 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     override fun line(card: CardSettings) = healthLine(repository)
 
     @Composable
-    override fun TodayCard(nav: NavController, card: CardSettings) = TodayMeals(repository, lastChange, meals = card[MEALS], tips = card[TIP], onOpenMeal = { nav.navigate(Routes.meal(it)) })
+    override fun TodayCard(nav: NavController, card: CardSettings) = TodayFitness(
+        repository, urbanSports, most = card[CLASSES], tips = card[TIP],
+        onFindClass = { date, id -> nav.navigate(Routes.classes(date, id)) },
+        onOpenDay = { nav.navigate(Routes.home(HomeTab.DAY)) },
+    )
 
     override val shortcuts = listOf(Shortcut("log", "Log a meal", R.drawable.shortcut_meal, Routes.LOG))
 
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> =
         repository.loadedWeighing()?.let { weightReminders(it.settings, it.weights, from, to, Routes.ADD_WEIGHT) }.orEmpty() +
-            classReminders(repository.loadedClasses().orEmpty(), from, to, Routes::classes)
+            classReminders(repository.loadedClasses().orEmpty(), from, to, { Routes.classes(it) })
 
     override val remindersChanged = merge(repository.weighing.map { }, repository.classes.map { })
 
@@ -200,7 +205,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
 private val BURNED = CardOption.Switch("burned", "Calories burned")
 private val STEPS = CardOption.Switch("steps", "Steps")
 private val WEIGHT = CardOption.Switch("weight", "Weight")
-private val MEALS = CardOption.Switch("meals", "Meals of today")
+private val CLASSES = CardOption.Choice("classes", "How many classes", listOf(1, 3, 5), 3)
 private val TIP = CardOption.Switch("tip", "Tip of the week")
 
 private const val HEALTH_DAYS = 14L
@@ -219,9 +224,10 @@ internal object Routes {
     const val LOG = "diet/log"
     const val MEAL = "diet/meal/{date}/{slot}?planned={planned}&id={id}"
     const val SETTINGS = "diet/settings"
-    const val CLASSES = "diet/classes/{date}"
+    const val CLASSES = "diet/classes/{date}?id={id}"
 
-    fun classes(date: LocalDate) = "diet/classes/$date"
+    /** With [id], that class is open. */
+    fun classes(date: LocalDate, id: String? = null) = "diet/classes/$date" + id?.let { "?id=$it" }.orEmpty()
     fun home(tab: HomeTab) = "diet/home?tab=${tab.name}"
     fun meal(ref: MealRef) = "diet/meal/${ref.date}/${ref.slot.name}?planned=${ref.planned}" + ref.id?.let { "&id=$it" }.orEmpty()
 }

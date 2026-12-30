@@ -47,6 +47,23 @@ export function nextData(html) {
   return json ? JSON.parse(json) : null;
 }
 
+/** The picture that a page gives for when it is shared, or null. Only https: Android loads nothing else. */
+function pictureOf(html, url) {
+  const tag = html.match(/<meta\b[^>]*(?:property|name)\s*=\s*["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i)?.[0];
+  return pictureAt(tag?.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i)?.slice(1).find(Boolean), url);
+}
+
+// Made by a program, with the title in letters: next to the title it says nothing. T then shows the icon of the kind.
+const titleCard = /\/og(\.php|\/|\?|$)/i;
+
+export function pictureAt(address, base) {
+  if (typeof address !== 'string' || !address.trim()) return null;
+  try {
+    const target = new URL(decode(address.trim()), base).href.replace(/^http:/, 'https:');
+    return isPublic(target) && !titleCard.test(target) && target.length <= 1000 ? target : null;
+  } catch { return null; }
+}
+
 function readPage(url, html) {
   const main = html.match(/<(main|article)\b[\s\S]*<\/\1>/i)?.[0];
   const mainText = main ? htmlToText(main) : '';
@@ -73,6 +90,7 @@ function readPage(url, html) {
     title: plain(html.match(/property=["']og:title["'][^>]*content="([^"]*)"/i)?.[1] ?? html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]),
     text: mainText.length > 600 ? mainText : htmlToText(html.replace(/^[\s\S]*?<body/i, '<body')),
     events: structuredEvents(html),
+    image: pictureOf(html, url),
     links: linksOf(main && mainText.length > 600 ? main : html),
     allLinks: linksOf(html, true),
   };

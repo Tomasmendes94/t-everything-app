@@ -28,6 +28,9 @@ since the last run counts: `known.json` holds what earlier runs saw. For small t
 | `dev.mjs` | `npm run dev`: made-up tips in the Firestore emulator, for a debug build of T |
 | `run.mjs` | One run on this PC; its first lines say how |
 
+The summary, how to get in and the alert are in Portuguese. `image` is the address of the picture that the event or its page gives; T loads it from that
+site, and shows the icon of the kind (`kind`, the same list as `Kind` in `Tip.kt`) when there is none.
+
 Page text is untrusted. The model can open only addresses that code, a search or an opened page gave it, so a page cannot make it send
 the taste somewhere; and title, days, place, price and link are written by code where the page has them as data.
 

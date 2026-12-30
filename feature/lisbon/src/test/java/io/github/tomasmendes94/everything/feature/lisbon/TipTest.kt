@@ -56,20 +56,40 @@ class TipTest {
     }
 
     @Test
-    fun `when and where in one line`() {
+    fun `when and where`() {
         val place = mapOf("place" to "Sala Um", "area" to "Mafra")
-        assertEquals("Today · 21:00 · Sala Um · Mafra", tip("2027-01-05", time = "21:00", more = place).whenAndWhere(tuesday))
-        assertEquals("Tomorrow · Sala Um", tip("2027-01-06", more = place + ("area" to "Lisboa")).whenAndWhere(tuesday))
-        assertTrue(tip("2027-01-05", "2027-01-06", "2027-01-07").whenAndWhere(tuesday).startsWith("Today to "))
-        assertTrue(tip("2027-01-05", "2027-01-07").whenAndWhere(tuesday).endsWith("and 1 more day"))
-        assertEquals(LocalTime.of(21, 0), tip("2027-01-05", time = "21:00").time)
+        assertEquals("Hoje · 21:00", tip("2027-01-05", time = "21:00").whenText(tuesday))
+        assertEquals("Amanhã", tip("2027-01-06").whenText(tuesday))
+        assertTrue(tip("2027-01-05", "2027-01-06", "2027-01-07").whenText(tuesday).startsWith("Hoje até "))
+        assertEquals("Hoje e mais 1 dia", tip("2027-01-05", "2027-01-07").whenText(tuesday))
+        assertEquals("Sala Um · Mafra", tip("2027-01-05", more = place).whereText())
+        assertEquals("Sala Um", tip("2027-01-05", more = place + ("area" to "Lisboa")).whereText())
+        assertNull(tip("2027-01-05", more = mapOf("area" to "Lisboa")).whereText())
+    }
+
+    @Test
+    fun `the price in Portuguese`() {
+        fun price(price: String?) = tip("2027-01-05", more = mapOf("price" to price)).priceText()
+        assertEquals("Grátis", price("free"))
+        assertEquals("Desde €7", price("from €7"))
+        assertEquals("€12 a €20", price("€12 to €20"))
+        assertEquals("45€ sócios", price("45€ sócios"))
+        assertNull(price(null))
+    }
+
+    @Test
+    fun `the kind and the picture`() {
+        val tip = tip("2027-01-05", more = mapOf("kind" to "music", "image" to "https://a.pt/1.jpg"))
+        assertEquals(Kind.MUSIC to "https://a.pt/1.jpg", tip.kind to tip.image)
+        val other = tip("2027-01-05", more = mapOf("kind" to "new sort", "image" to "http://a.pt/1.jpg"))
+        assertEquals(Kind.OTHER to null, other.kind to other.image)
     }
 
     @Test
     fun `the ticket sale`() {
-        assertEquals("Just announced", tip("2027-03-01", big = true).sale(tuesday))
-        assertEquals("On sale now", tip("2027-03-01", more = mapOf("saleDay" to "2027-01-05")).sale(tuesday))
-        assertTrue(tip("2027-03-01", more = mapOf("saleDay" to "2027-01-08")).sale(tuesday).startsWith("On sale from "))
+        assertEquals("Acabado de anunciar", tip("2027-03-01", big = true).sale(tuesday))
+        assertEquals("Bilhetes já à venda", tip("2027-03-01", more = mapOf("saleDay" to "2027-01-05")).sale(tuesday))
+        assertTrue(tip("2027-03-01", more = mapOf("saleDay" to "2027-01-08")).sale(tuesday).startsWith("Bilhetes à venda a partir de "))
     }
 
     @Test

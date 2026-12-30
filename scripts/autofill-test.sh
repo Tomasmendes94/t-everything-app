@@ -39,7 +39,7 @@ vault_with_a_login() {
   on $phone shell "settings put secure autofill_service $SERVICE; setprop debug.t.screenshots ${SCREENSHOTS:-0}; logcat -G 16M; logcat -c"
   phone_does 'a vault with a login for harbour.example.com' "open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll Audiobooks
 wait 2
 tap Not set up yet
@@ -662,7 +662,7 @@ wait 3"
   prepare $tablet
   that 'the tablet has it' play $tablet <<< "open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll Audiobooks
 wait 2
 tap Locked

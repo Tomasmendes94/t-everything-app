@@ -83,7 +83,7 @@ wait 1
 home"
   phone_does 'a vault with a login, and one that must never go to a PC' "open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll Audiobooks
 wait 2
 tap Not set up yet
@@ -249,7 +249,7 @@ see Until
 wait 3'
   that 'the tablet changes it without a connection' play $tablet <<< "open
 tap Sign in with Google
-see Meals today
+see Fitness
 $unlocked
 see Harbour Library
 wait 3

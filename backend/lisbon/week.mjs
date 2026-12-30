@@ -1,7 +1,7 @@
 // One Monday: reads what the owner likes and said of earlier tips, hunts, and puts the tips in T's database.
 //   modules/lisbon/job/settings     taste, and the settings of README.md. Written by hand, never by the job.
 //   modules/lisbon/job/known        every address that a calendar ever showed, one per line
-//   modules/lisbon/events/<id>      a tip. T adds opinion (interested or no), reason and opinionAt; the job leaves those alone.
+//   modules/lisbon/events/<id>      a tip. T adds opinion (interested or no) and opinionAt, and older versions a reason; the job leaves those alone.
 //   modules/lisbon/runs/<monday>    what the run of that week found, and what it cost
 import { createHash } from 'node:crypto';
 import { hunt as newHunt, pick } from './agent.mjs';
@@ -31,16 +31,16 @@ export function tasteWith(taste, events) {
     not.length && `Earlier tips that were not for them:\n${not.join('\n')}`].filter(Boolean).join('\n\n');
 }
 
-const dayName = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+export const dayName = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('pt-PT', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 
 /** One alert for all ticket sales that open about now, or null. */
 export function saleAlert(events, today) {
   const sales = events.filter((event) => event.big && event.ahead);
   if (!sales.length) return null;
-  const lines = sales.map((event) => [oneLine(event.title, 80), dayName(event.days[0]), event.place && oneLine(event.place, 40), event.price && oneLine(event.price, 20),
-    event.saleDay ? `${event.saleDay > today ? 'on sale from' : 'on sale since'} ${dayName(event.saleDay)}` : 'just announced'].filter(Boolean).join(' · '));
+  const lines = sales.map((event) => [oneLine(event.title, 80), dayName(event.days[0]), event.place && oneLine(event.place, 40), event.price && (event.price === 'free' ? 'grátis' : oneLine(event.price, 20)),
+    event.saleDay ? `${event.saleDay > today ? 'à venda a partir de' : 'à venda desde'} ${dayName(event.saleDay)}` : 'acabado de anunciar'].filter(Boolean).join(' · '));
   return {
-    title: sales.length === 1 ? `Tickets: ${oneLine(sales[0].title, 80)}` : `Tickets: ${sales.length} big shows`,
+    title: sales.length === 1 ? `Bilhetes: ${oneLine(sales[0].title, 80)}` : `Bilhetes: ${sales.length} grandes espetáculos`,
     text: lines.join('\n'), priority: 'normal', link: sales.length === 1 && sales[0].url.length <= 300 ? sales[0].url : undefined,
   };
 }

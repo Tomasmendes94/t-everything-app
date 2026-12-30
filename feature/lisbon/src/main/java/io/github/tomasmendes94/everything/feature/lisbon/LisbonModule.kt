@@ -17,7 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 /** Things to do in and around Lisbon. backend/lisbon finds them, once a week. */
 class LisbonModule(cloud: Cloud, scope: CoroutineScope) : FeatureModule {
     override val id = "lisbon"
-    override val title = "Lisbon"
+    override val title = "Lisboa"
 
     private val repository = LisbonRepository(cloud, scope)
 

@@ -61,6 +61,21 @@ class ClassesTest {
     }
 
     @Test
+    fun todayShowsWhatYouCanStillGoTo() {
+        fun near(id: String, start: String, spots: Int? = 5) = NearbyClass(sport(id, start, spots = spots), 1.0)
+        fun ids(now: LocalDateTime, planned: Set<LocalDate> = emptySet(), most: Int = 3) = nextClasses(
+            listOf(monday to listOf(near("early", "16:30"), near("a", "17:30"), near("full", "18:00", 0), near("b", "19:00", null)), monday.plusDays(1) to listOf(near("c", "18:00"))),
+            planned, now, most,
+        )?.let { (day, classes) -> day to classes.map { it.sport.id } }
+        assertEquals(monday to listOf("a", "b"), ids(monday.atTime(9, 0)))
+        assertEquals(monday to listOf("a"), ids(monday.atTime(9, 0), most = 1))
+        assertEquals(monday to listOf("b"), ids(monday.atTime(17, 30)))
+        assertEquals(monday.plusDays(1) to listOf("c"), ids(monday.atTime(19, 0)))
+        assertEquals(monday.plusDays(1) to listOf("c"), ids(monday.atTime(9, 0), setOf(monday)))
+        assertEquals(null, ids(monday.atTime(19, 0), setOf(monday.plusDays(1))))
+    }
+
+    @Test
     fun theSameClassTwiceIsOneWithTheMostPlaces() {
         val twice = listOf(sport("a", "18:00", spots = 0), sport("b", "18:00", spots = 3), sport("c", "18:00", name = "Pilates"))
         assertEquals(setOf("b", "c"), find(twice, monday, mapOf("1" to Point(38.70, -9.15))).toSet())

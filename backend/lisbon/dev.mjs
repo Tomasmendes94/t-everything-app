@@ -12,11 +12,11 @@ const tip = (title, days, fields) => {
   return set(`modules/lisbon/events/${idOf(event)}`, event);
 };
 await database.commit(
-  tip('Vinyl fair', [today], { time: '10:00', place: 'Mercado', price: 'free', kind: 'market', summary: 'Forty sellers of second-hand records, with a listening corner.' }),
-  tip('Quartet in the garden house', [sunday], { time: '17:00', place: 'Casa do Jardim', price: 'free', kind: 'music', summary: 'An hour of Beethoven in a room for sixty people.', howToGetIn: 'Book a free seat on the page' }),
-  tip('Last days: maps of a city that was never built', [today, addDays(today, 1), addDays(today, 2)].filter((day) => day <= sunday), { place: 'Museu', price: '5 €', kind: 'art', summary: 'Plans for bridges and districts that stayed on paper.' }),
-  tip('A very big band', [addDays(today, 80)], { time: '20:30', place: 'Coliseu', price: '39 €', kind: 'music', big: true, saleDay: addDays(today, 2), summary: 'Their first show here in ten years.', howToGetIn: 'Tickets on the page' }),
-  tip('Night walk with an astronomer', [addDays(sunday, 13)], { time: '20:00', area: 'Mafra', price: '12 €', kind: 'outdoors', summary: 'Twelve places, away from the lights.', howToGetIn: 'Book by e-mail' }),
+  tip('Feira do vinil', [today], { time: '10:00', place: 'Mercado', price: 'free', kind: 'market', summary: 'Quarenta vendedores de discos em segunda mão, com um canto para os ouvir.' }),
+  tip('Quarteto na casa do jardim', [sunday], { time: '17:00', place: 'Casa do Jardim', price: 'free', kind: 'music', summary: 'Uma hora de Beethoven numa sala para sessenta pessoas.', howToGetIn: 'Reserva um lugar gratuito na página' }),
+  tip('Últimos dias: mapas de uma cidade que nunca se construiu', [today, addDays(today, 1), addDays(today, 2)].filter((day) => day <= sunday), { place: 'Museu', price: '5 €', kind: 'art', summary: 'Planos de pontes e bairros que ficaram no papel.' }),
+  tip('Uma banda muito grande', [addDays(today, 80)], { time: '20:30', place: 'Coliseu', price: '39 €', kind: 'music', big: true, saleDay: addDays(today, 2), summary: 'O primeiro concerto cá em dez anos.', howToGetIn: 'Bilhetes na página' }),
+  tip('Passeio noturno com um astrónomo', [addDays(sunday, 13)], { time: '20:00', area: 'Mafra', price: '12 €', kind: 'outdoors', summary: 'Doze lugares, longe das luzes.', howToGetIn: 'Reserva por e-mail' }),
   set('modules/lisbon/jobs/events', { startedAt: Date.now() - 200_000, running: false, failures: 0, told: false, lastError: null, succeededAt: Date.now() }),
 );
 console.log('Five made-up tips');

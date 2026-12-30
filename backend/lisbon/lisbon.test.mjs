@@ -4,7 +4,7 @@ import { hunt, pick } from './agent.mjs';
 import { checker } from './check.mjs';
 import { addDays, quoteSays, readMoment } from './dates.mjs';
 import { collect, euros, fromStructured, priceOf, sameEvent } from './sources.mjs';
-import { decode, isPublic, structuredEvents, web } from './web.mjs';
+import { decode, isPublic, pictureAt, structuredEvents, web } from './web.mjs';
 
 const html = (body, head = '') => new Response(`<html><head>${head}</head><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } });
 const ld = (event) => `<script type="application/ld+json">${JSON.stringify(event)}</script>`;
@@ -114,6 +114,17 @@ test('the check: no date on the page is out, whatever the model says', async () 
   assert.deepEqual(later.event.days, ['2027-01-10']);
   const list = await check('Sunday 10 January 2027', { own_page: false })({ url: 'https://a.pt/1' });
   assert.match(list.refused, /not the page of one event/);
+});
+
+test('the picture is the one of the event, or else of the page', async () => {
+  assert.equal(pictureAt('/a.jpg?x=1&amp;y=2', 'http://a.pt/1'), 'https://a.pt/a.jpg?x=1&y=2');
+  for (const bad of [null, '', {}, 'data:image/png;base64,x', 'http://localhost/a.jpg', 'https://a.pt/og.php?f=market']) assert.equal(pictureAt(bad, 'https://a.pt/1'), null);
+  const event = { '@type': 'Event', name: 'M', startDate: '2027-01-10', url: 'https://a.pt/1' };
+  const meta = '<meta content="https://a.pt/page.jpg" property="og:image">';
+  const of = async (body) => (await check(body)({ url: 'https://a.pt/1' })).event.image;
+  assert.equal(await of(meta + ld({ ...event, image: [{ url: 'https://a.pt/event.jpg' }] })), 'https://a.pt/event.jpg');
+  assert.equal(await of(meta + ld(event)), 'https://a.pt/page.jpg');
+  assert.equal(await of(ld(event)), null);
 });
 
 test('a big show is a tip when its sale opens, not later and not in its own week', async () => {

@@ -31,7 +31,7 @@ $unlock
 see ~Search.*|No logins yet"
 signed_in='open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll Audiobooks
 wait 2'
 # page [ana|ben|cleo]: the site, in Chrome

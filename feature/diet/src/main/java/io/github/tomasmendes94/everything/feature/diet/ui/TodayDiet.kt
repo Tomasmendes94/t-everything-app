@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.data.Days
 import io.github.tomasmendes94.everything.core.module.Line
@@ -47,12 +48,19 @@ import io.github.tomasmendes94.everything.feature.diet.MealRef
 import io.github.tomasmendes94.everything.feature.diet.R
 import io.github.tomasmendes94.everything.feature.diet.Routes
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
+import io.github.tomasmendes94.everything.feature.diet.data.PlannedClass
+import io.github.tomasmendes94.everything.feature.diet.data.UrbanSports
 import io.github.tomasmendes94.everything.feature.diet.domain.Burned
 import io.github.tomasmendes94.everything.feature.diet.domain.Eaten
+import io.github.tomasmendes94.everything.feature.diet.domain.NearbyClass
 import io.github.tomasmendes94.everything.feature.diet.domain.formatKg
+import io.github.tomasmendes94.everything.feature.diet.domain.isWeekend
+import io.github.tomasmendes94.everything.feature.diet.domain.nextClasses
 import io.github.tomasmendes94.everything.feature.diet.domain.slotAt
 import io.github.tomasmendes94.everything.feature.diet.domain.usualBurned
 import io.github.tomasmendes94.everything.feature.diet.domain.weightReminders
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlinx.coroutines.delay
 
@@ -132,14 +140,19 @@ private fun Burned.text() = (if (estimated) "~" else "") + number(kcal)
 
 private fun String.lowercaseFirst() = if (this == "Today" || this == "Yesterday") lowercase() else this
 
-/** The rest of the day: what you logged, what you planned and the tip. */
+/** What you do today, classes that you could go to, and the tip. */
 @Composable
-internal fun TodayMeals(repository: DietRepository, lastChange: LastChange, meals: Boolean, tips: Boolean, onOpenMeal: (MealRef) -> Unit) {
+internal fun TodayFitness(
+    repository: DietRepository, urbanSports: UrbanSports, most: Int, tips: Boolean,
+    onFindClass: (LocalDate, String?) -> Unit, onOpenDay: () -> Unit,
+) {
     val today = rememberToday()
     val tip = collected(today) { repository.tips(today) }?.firstOrNull()?.takeIf { tips && !it.dismissed && it.date > today.minusDays(7) }
 
     Column {
-        if (meals) MealsOfToday(repository, lastChange, onOpenMeal)
+        SectionHeader("Fitness", "Find a class") { onFindClass(today, null) }
+        Plans(repository, today, onFindClass, onOpenDay)
+        NextClasses(repository, urbanSports, today, most, onFindClass)
         tip?.let {
             Tile(Modifier.fillMaxWidth().padding(top = 12.dp), color = Tone.Violet.soft.copy(alpha = 0.55f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,42 +166,74 @@ internal fun TodayMeals(repository: DietRepository, lastChange: LastChange, meal
     }
 }
 
+/** The activity of today, and the next class that you planned. */
 @Composable
-private fun MealsOfToday(repository: DietRepository, lastChange: LastChange, onOpenMeal: (MealRef) -> Unit) {
-    val today = rememberToday()
-    val eaten = collected(today) { repository.eaten(Days(today, today)) }
-    val planned = collected(today) { repository.planned(Days(today, today)) }.orEmpty().filter { plan -> eaten?.none { it.id == plan.id } == true }
+private fun Plans(repository: DietRepository, today: LocalDate, onFindClass: (LocalDate, String?) -> Unit, onOpenDay: () -> Unit) {
     val activity = collected(today) { repository.activity(Days(today, today)) }?.get(today)
-
-    SectionHeader("Meals today")
-    val total = eaten?.let(Eaten::of)
-    listOfNotNull(total?.range?.let(::rangeText), total?.missing()).joinToString(". ").ifEmpty { null }?.let {
-        Text(it, Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    if (eaten?.isEmpty() == true && planned.isEmpty()) {
-        Text("Nothing logged yet.", Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    val classes by repository.classes.collectAsStateWithLifecycle()
     val exercise = activity?.measured?.exerciseMinutes?.takeIf { it > 0 }?.let { "$it min exercise so far" }
-    val rows = eaten.orEmpty().size + planned.size + (if (activity?.plan != null || exercise != null) 1 else 0)
+    val next = classes?.firstOrNull { it.date > today }
+    val hasToday = activity?.plan != null || exercise != null
+    val rows = listOf(hasToday, next != null).count { it }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        eaten.orEmpty().forEachIndexed { index, meal ->
-            MealRow(meal, eaten = true, groupShape(index, rows), onClick = { onOpenMeal(MealRef(meal, planned = false)) }, badge = true)
+        if (hasToday) {
+            val sport = activity?.sport
+            GroupRow(groupShape(0, rows), onClick = { if (sport != null) onFindClass(today, null) else onOpenDay() }, color = Tone.Violet.soft) {
+                IconBadge(painterResource(R.drawable.ic_directions_run), Tone.Violet)
+                TwoLines(activity?.plan ?: "Exercise", listOfNotNull("Planned for today".takeIf { activity?.plan != null }, sport?.notice(), exercise).joinToString(" · "), maxLines = 2)
+            }
         }
-        planned.forEachIndexed { index, meal ->
-            MealRow(
-                meal, eaten = false, groupShape(eaten.orEmpty().size + index, rows), badge = true,
-                onClick = {
-                    repository.saveEaten(meal.copy(added = System.currentTimeMillis()))
-                    lastChange.set("${meal.name}: logged as eaten") { repository.deleteEaten(meal.id) }
-                },
-                onEdit = { onOpenMeal(MealRef(meal, planned = true)) },
-            )
-        }
-        if (activity?.plan != null || exercise != null) GroupRow(groupShape(rows - 1, rows), onClick = null) {
-            IconBadge(painterResource(R.drawable.ic_directions_run), Tone.Teal)
-            TwoLines(activity?.plan ?: "Exercise", listOfNotNull("Planned activity".takeIf { activity?.plan != null }, exercise).joinToString(" · "))
+        next?.let {
+            GroupRow(groupShape(rows - 1, rows), onClick = { onFindClass(it.date, null) }, color = Tone.Violet.soft) {
+                IconBadge(painterResource(R.drawable.ic_directions_run), Tone.Violet)
+                TwoLines(it.plan, listOfNotNull("Planned, ${it.date.relative(today).lowercaseFirst()}", it.notice()).joinToString(" · "), maxLines = 2)
+            }
         }
     }
+}
+
+private fun PlannedClass.notice(): String? = if (gone) "No longer on the timetable" else cancelText()
+
+/** The first [most] classes near your way, from the timetable that backend/classes keeps: Today itself asks no website. */
+@Composable
+private fun NextClasses(repository: DietRepository, urbanSports: UrbanSports, today: LocalDate, most: Int, onFindClass: (LocalDate, String?) -> Unit) {
+    val settings = repository.weighing.collectAsStateWithLifecycle().value?.settings ?: return
+    val commute = settings.commute
+    if (commute == null) {
+        GroupRow(groupShape(0, 1), onClick = { onFindClass(today, null) }, Modifier.padding(top = 8.dp)) {
+            IconBadge(painterResource(R.drawable.ic_directions_run), Tone.Teal)
+            TwoLines("Set your way home", "Then T shows classes near it here", maxLines = 2)
+        }
+        return
+    }
+    val planned = repository.classes.collectAsStateWithLifecycle().value ?: return
+    // A class starts, so what is left of today changes.
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LifecycleResumeEffect(Unit) {
+        now = LocalDateTime.now()
+        onPauseOrDispose { }
+    }
+    val days = listOf(today, today.plusDays(1))
+    val timetables = days.map { day -> collected(day) { repository.timetable(day) }?.takeIf { it.date == day } }
+    if (timetables.any { it == null }) return
+    var found by remember { mutableStateOf<List<Pair<LocalDate, List<NearbyClass>>>?>(null) }
+    LaunchedEffect(timetables, settings.membership, commute) {
+        found = timetables.filterNotNull().map { stored ->
+            stored.date to stored.timetable?.let { urbanSports.findIn(it, stored.date, settings.membership, commute).classes }.orEmpty()
+        }
+    }
+    val (day, classes) = nextClasses(found ?: return, planned.mapTo(HashSet()) { it.date }, now, most) ?: run {
+        Text(
+            "No other classes known for today and tomorrow. Tap Find a class to look now.",
+            Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    Text(
+        "${day.relative(today)}, near ${if (day.isWeekend) "home" else "your way home"}", Modifier.padding(top = 10.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { ClassRows(classes, onChoose = { onFindClass(day, it.sport.id) }) }
 }
 
 @Composable

@@ -25,13 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.ui.GroupRow
-import io.github.tomasmendes94.everything.core.ui.IconBadge
 import io.github.tomasmendes94.everything.core.ui.RoundButton
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
@@ -118,21 +116,17 @@ internal fun MealRow(
     shape: Shape,
     onClick: () -> Unit,
     onEdit: (() -> Unit)? = null,
-    /** Shows which meal of the day it is, where nothing else does. */
-    badge: Boolean = false,
     /** For a narrow column: everything under the name. */
     compact: Boolean = false,
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) = GroupRow(shape, onClick, color = color) {
-    if (badge) IconBadge(painterResource(meal.slot.icon), meal.slot.tone)
     val beside = eaten && !compact && meal.kcal != null
     TwoLines(
         meal.name,
         listOfNotNull(
-            meal.slot.title.takeIf { badge },
-            (if (badge) "planned" else "Planned").takeIf { !eaten } ?: "Eaten".takeIf { compact },
+            "Planned".takeIf { !eaten } ?: "Eaten".takeIf { compact },
             meal.kcalText().takeIf { !beside },
-            meal.range?.takeIf { !badge }?.let { "${number(it.first)}–${number(it.last)}" },
+            meal.range?.let { "${number(it.first)}–${number(it.last)}" },
         ).joinToString(" · ").ifEmpty { null },
         maxLines = 2,
     )

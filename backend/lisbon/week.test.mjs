@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from './dates.mjs';
 import { runJob } from './job.mjs';
-import { findWeek, idOf, isDone, mondayOf, saleAlert, tasteWith } from './week.mjs';
+import { dayName, findWeek, idOf, isDone, mondayOf, saleAlert, tasteWith } from './week.mjs';
 
 /** The database as far as the job uses it. */
 function memory(documents) {
@@ -75,8 +75,8 @@ test('what was shown lately or got an opinion does not come again, and an opinio
 test('one alert for the ticket sales, none for the rest', async () => {
   const big = event('Big band', '2027-03-11', { big: true, ahead: true, saleDay: '2027-01-07' });
   assert.equal(saleAlert([event('Fair', '2027-01-09')], '2027-01-04'), null);
-  assert.deepEqual(saleAlert([big], '2027-01-04'), { title: 'Tickets: Big band', text: 'Big band · Thu 11 Mar · Sala · €10 · on sale from Thu 7 Jan', priority: 'normal', link: 'https://a.pt/Big band' });
-  assert.equal(saleAlert([big, { ...big, saleDay: null }], '2027-01-04').title, 'Tickets: 2 big shows');
+  assert.deepEqual(saleAlert([big], '2027-01-04'), { title: 'Bilhetes: Big band', text: `Big band · ${dayName('2027-03-11')} · Sala · €10 · à venda a partir de ${dayName('2027-01-07')}`, priority: 'normal', link: 'https://a.pt/Big band' });
+  assert.equal(saleAlert([big, { ...big, saleDay: null }], '2027-01-04').title, 'Bilhetes: 2 grandes espetáculos');
   // The tips stay when the alert does not go out.
   const { database, run } = await week({ accepted: [big], alert: async () => { throw new Error('no'); } });
   await run;

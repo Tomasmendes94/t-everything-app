@@ -24,9 +24,9 @@ class LisbonRepository(cloud: Cloud, scope: CoroutineScope) {
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** The next run takes it into account. Null takes it back. */
-    fun say(tip: Tip, opinion: Opinion?, reason: String? = null) = store.save(
+    fun say(tip: Tip, opinion: Opinion?) = store.save(
         EVENTS, tip.id,
-        mapOf(listOf("opinion") to opinion?.key, listOf("reason") to reason?.trim()?.ifEmpty { null }, listOf("opinionAt") to opinion?.let { System.currentTimeMillis() }),
+        mapOf(listOf("opinion") to opinion?.key, listOf("opinionAt") to opinion?.let { System.currentTimeMillis() }),
     )
 
     suspend fun sync() {

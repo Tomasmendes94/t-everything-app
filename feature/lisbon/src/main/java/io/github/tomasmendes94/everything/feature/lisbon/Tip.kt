@@ -1,6 +1,8 @@
 package io.github.tomasmendes94.everything.feature.lisbon
 
+import androidx.annotation.DrawableRes
 import io.github.tomasmendes94.everything.core.data.Fields
+import io.github.tomasmendes94.everything.core.ui.Tone
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -8,14 +10,35 @@ import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
 // What is synced, and how it is written in Firestore. backend/lisbon writes it, on Mondays:
-//   modules/lisbon/events/<id>    a tip. T only adds "opinion", "reason" and "opinionAt", which the next run learns from.
+//   modules/lisbon/events/<id>    a tip. T only adds "opinion" and "opinionAt", which the next run learns from.
 //   modules/lisbon/jobs/events    how the last run went
+
+/** What sort of event it is. [Tip.kind] comes from the same list in backend/lisbon/check.mjs. */
+enum class Kind(val key: String, val label: String, @DrawableRes val icon: Int, val tone: Tone) {
+    MARKET("market", "Mercado", R.drawable.ic_storefront, Tone.Amber),
+    MUSIC("music", "Música", R.drawable.ic_music_note, Tone.Violet),
+    NIGHTLIFE("nightlife", "Noite", R.drawable.ic_nightlife, Tone.Indigo),
+    TECH("tech", "Tecnologia", R.drawable.ic_computer, Tone.Indigo),
+    FOOD("food", "Comida", R.drawable.ic_restaurant, Tone.Orange),
+    OUTDOORS("outdoors", "Ar livre", R.drawable.ic_forest, Tone.Teal),
+    ART("art", "Arte", R.drawable.ic_palette, Tone.Pink),
+    STAGE("stage", "Palco", R.drawable.ic_theater_comedy, Tone.Pink),
+    FILM("film", "Cinema", R.drawable.ic_movie, Tone.Indigo),
+    TALK("talk", "Conversa", R.drawable.ic_forum, Tone.Teal),
+    WORKSHOP("workshop", "Workshop", R.drawable.ic_construction, Tone.Orange),
+    FESTIVAL("festival", "Festival", R.drawable.ic_celebration, Tone.Violet),
+    SPORT("sport", "Desporto", R.drawable.ic_sports_soccer, Tone.Teal),
+    OTHER("other", "Outro", R.drawable.ic_explore, Tone.Amber),
+}
 
 enum class Opinion(val key: String) { INTERESTED("interested"), NO("no") }
 
 data class Tip(
     val id: String,
     val title: String,
+    val kind: Kind,
+    /** The picture that the page shows of itself. */
+    val image: String?,
     val link: String,
     /** The days on which you can go, first one first. Never empty. */
     val days: List<LocalDate>,
@@ -40,6 +63,8 @@ data class Tip(
             return Tip(
                 id = id,
                 title = fields.text("title") ?: return null,
+                kind = Kind.entries.firstOrNull { it.key == fields["kind"] } ?: Kind.OTHER,
+                image = fields.text("image")?.takeIf { it.startsWith("https://") },
                 link = fields.text("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null,
                 days = (fields["days"] as? List<*>).orEmpty().mapNotNull { day(it) }.sorted().ifEmpty { return null },
                 time = fields.text("time")?.let { runCatching { LocalTime.parse(it) }.getOrNull() },

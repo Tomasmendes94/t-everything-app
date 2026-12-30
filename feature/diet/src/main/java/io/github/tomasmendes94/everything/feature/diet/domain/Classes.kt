@@ -69,6 +69,15 @@ internal fun reachable(classes: List<SportClass>, date: LocalDate, membership: M
         .sortedWith(compareBy({ it.sport.start }, { it.km }))
 }
 
+/**
+ * For Today: the first [most] classes of the first day in [days] on which there still are any, or null. Not of a day in
+ * [planned], for which you chose already. On a working day only those after work, and never one that is full.
+ */
+internal fun nextClasses(days: List<Pair<LocalDate, List<NearbyClass>>>, planned: Set<LocalDate>, now: LocalDateTime, most: Int): Pair<LocalDate, List<NearbyClass>>? =
+    days.filter { (day, _) -> day !in planned }.map { (day, classes) ->
+        day to classes.filter { day.atTime(it.sport.start) > now && it.sport.spots != 0 && (day.isWeekend || it.sport.start >= AFTER_WORK) }.take(most)
+    }.firstOrNull { (_, classes) -> classes.isNotEmpty() }
+
 /** In a straight line to the nearest point of [line]. */
 internal fun kmFrom(point: Point, line: List<Point>): Double {
     // Flat is good enough for a city.

@@ -160,7 +160,7 @@ real data; `scripts/sync-test.sh` runs the two-device test on them.
 | Calories afterwards | Save does not wait for the AI: the meal is there at once as "Estimating…", and its calories follow, also when T is closed (WorkManager, `feature/diet/.../Estimates.kt`). Without a connection it waits for one. The question is saved in the meal (`ask`); an answer only counts while the meal still has the same one, so deleting the meal, changing its text or entering calories drops it. After 8 tries, or when the AI finds no food, the meal says "Could not estimate". "Estimate first" waits, as before. |
 | Photo calories | Take a photo, add an optional note ("fried in butter, I ate two"). The AI also gets what you typed as the name of the meal, and an amount in either counts over what the photo shows. It returns each food with grams, kcal and a low-high range, and shows what it counted: "Bread rolls (2 × 70 g)". You correct it, then save. |
 | Activity | Plan an activity per day; actual steps, exercise and calories come from Health Connect. |
-| Classes | "Find a class" in the activity of a day: classes of Urban Sports Club near your way home, and a reminder before cancelling one costs money. See below. |
+| Classes | "Find a class" under Fitness on Today, and in the activity of a day: classes of Urban Sports Club near your way home, and a reminder before cancelling one costs money. See below. |
 | Balance | Calories eaten against calories burned, per day and as a 7-day average. |
 | Weight | Reminder on Monday and Thursday morning, skipped if you logged in the last two days. Type the number in the notification itself. |
 | Tips | At most one a week, from a summary of your last 14 days. Shown as a card on Today, with no notification. |
@@ -197,7 +197,9 @@ logging or copying twice, even on two devices that are offline, never gives a me
   may not "reproduce, process, share" the contents without consent.
 - **Places.** The site gives only addresses. Android's geocoder turns each into a point once, which stays on the device. The route comes once from the public
   OSRM server, which only gets home and work rounded to about a kilometre. The addresses and the route are in Firestore, never in this repo.
-- **Not built:** gyms, padel and other offers without a timetable; a suggestion on Today.
+- **Not built:** gyms, padel and other offers without a timetable.
+- **On Today** (2026-12-30) the part under the figures is Fitness, in place of the meals of the day, which are in Health > Day: what you planned, and the next one, three or five classes
+  of today or tomorrow. They come from the timetable that the job below keeps, so opening Today asks no website. A tap opens the class.
 
 #### The job that keeps them fresh (decided and built on 2026-12-29)
 
@@ -670,6 +672,9 @@ this week, plan ahead, and what you saved. How the job works, and what it costs:
 
 - **What you mark steers the next run**, with your taste, which is only in Firestore because this repo is public.
 - **A big show gets an alert when its ticket sale opens**, not in the week of the show.
+- **All in Portuguese** (2026-12-30), also the screen in T. Each tip has the picture of its page, or the icon of its kind, and an icon for when, where and how much. The device loads
+  the picture from the site itself, with Coil.
+- **Not for you is one tap**, without a reason; you can undo it for a few seconds.
 - **On Today:** the next one, three or five tips, or one line. What you marked comes first, and the line counts as needed on the day itself.
 
 ## Sources

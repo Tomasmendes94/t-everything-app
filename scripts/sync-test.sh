@@ -96,7 +96,7 @@ test_birthdays() {
 
 local start='open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll Set up
 tap Set up
 tap Get started'
@@ -106,7 +106,7 @@ see Upcoming (2)" "$start
 see Upcoming (2)"
 
 local all='open
-see Meals today
+see Fitness
 scroll All birthdays
 tap All birthdays'
 check 'tablet marks a birthday as sent: the phone shows it, and its reminder goes away' "open
@@ -182,7 +182,7 @@ wait 5"
 
 check 'phone goes offline, changes a setting, and sends it later' "open
 shell cmd connectivity airplane-mode enable
-see Meals today
+see Fitness
 scroll All birthdays
 tap All birthdays
 tap [Settings]
@@ -385,7 +385,7 @@ see 8,123"
 
   node scripts/seed-diet.mjs
 check 'the tip of the week comes by itself; read on the phone, it is gone on the tablet' "open
-see Meals today
+see Fitness
 wait 8
 scroll Tip of the week
 see Tip of the week
@@ -452,7 +452,7 @@ test_arrange() {
   prepare $phone & prepare $tablet & wait
 check 'the bar: on the phone and on the tablet it goes to a module, a group and all of them' 'open
 tap Sign in with Google
-see Meals today
+see Fitness
 shot today
 tap =Reading
 see Audiobooks
@@ -467,9 +467,9 @@ see Get started
 gone =Reading
 back
 tap =Today
-see Meals today' 'open
+see Fitness' 'open
 tap Sign in with Google
-see Meals today
+see Fitness
 shot today
 tap =Reading
 see Audiobooks
@@ -477,7 +477,7 @@ tap =All
 see Birthdays
 shot all
 back
-see Meals today'
+see Fitness'
 
 check 'a card in one line, a module that is hidden, and a card with fewer figures: only on the phone, also after a restart' 'open
 tap [Arrange Today]
@@ -498,9 +498,9 @@ tap [Arrange Today]
 tap One line
 back
 see ~0 kcal eaten|Time to weigh yourself
-gone Meals today' 'open
+gone Fitness' 'open
 wait 5
-see Meals today
+see Fitness
 see Passwords
 see Steps'
 
@@ -596,12 +596,12 @@ test_alerts() {
   on $phone shell "setprop debug.t.device emulator-$phone; appops set $APP USE_FULL_SCREEN_INTENT allow"
 check 'sign in: there are no alerts yet' 'open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll All alerts
 see None in the last 30 days
 wait 5' 'open
 tap Sign in with Google
-see Meals today
+see Fitness
 wait 3'
 
   on $phone shell "logcat -b events -c; am start -n $APP/io.github.tomasmendes94.everything.MainActivity > /dev/null; sleep 5; input keyevent HOME; am kill $APP"
@@ -647,7 +647,7 @@ wait 12
 gone Water leak
 gone Disk nearly full
 open
-see Meals today
+see Fitness
 never Water leak' 'open
 tap Water leak
 see New
@@ -674,7 +674,7 @@ test_codes() {
   on $phone shell "setprop debug.t.device emulator-$phone; appops set $APP RECEIVE_SENSITIVE_NOTIFICATIONS default; cmd notification disallow_listener $reader"
   that 'sign in' play $phone <<< 'open
 tap Sign in with Google
-see Meals today
+see Fitness
 wait 2'
   gives 'nothing is given while it is off' 'switch it on' Shop
   that 'switched on, it says what Android has to allow' play $phone <<< 'open
@@ -723,7 +723,7 @@ test_passwords() {
   forget_cloud
   for port in $phone $tablet; do on $port shell "setprop debug.t.screenshots 0; logcat -G 16M; logcat -c; rm -f /sdcard/Download/*.kdbx /sdcard/Download/logins*.csv"; done
   local start='open
-see Meals today
+see Fitness
 scroll Audiobooks
 wait 2
 tap Locked
@@ -733,7 +733,7 @@ type 0=$MASTER
 tap =Open"
   local signed_in='open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll Audiobooks
 wait 2'
 
@@ -899,7 +899,7 @@ type 0=$newer
 tap =Open
 see The recovery code opened your vault" "open
 tap Sign in with Google
-see Meals today
+see Fitness
 scroll Audiobooks
 wait 2
 tap Locked
