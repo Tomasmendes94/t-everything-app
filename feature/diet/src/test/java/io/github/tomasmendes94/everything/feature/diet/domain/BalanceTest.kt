@@ -69,6 +69,7 @@ class BalanceTest {
         val agrees = scaleCheck(days, listOf(start, Weight(today.minusDays(1), 79.8)), today)!!
         assertEquals(-1.3, agrees.expectedKg, 0.01)
         assertEquals(-1.2, agrees.actualKg, 0.01)
+        assertEquals(today.minusDays(21) to today.minusDays(1), agrees.from to agrees.to)
         assertTrue(agrees.agrees)
         assertFalse(scaleCheck(days, listOf(start, Weight(today.minusDays(1), 81.1)), today)!!.agrees)
     }

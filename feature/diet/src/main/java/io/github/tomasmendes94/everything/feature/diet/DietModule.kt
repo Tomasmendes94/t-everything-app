@@ -18,6 +18,7 @@ import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.ReminderReply
 import io.github.tomasmendes94.everything.core.module.Shortcut
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.watch.CaloriesForWatch
 import io.github.tomasmendes94.everything.core.watch.QuickAdd
@@ -76,7 +77,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     // Each device tries at most once a day, so a tip that keeps failing costs next to nothing.
     private val prefs = context.getSharedPreferences("diet", Context.MODE_PRIVATE)
 
-    override val place = Place(R.drawable.ic_nutrition, Tone.Orange, "diet/home")
+    override val place = Place(TIcons.Health, Tone.Good, "diet/home")
     override val cardOptions = listOf(BURNED, STEPS, WEIGHT, CLASSES, TIP)
 
     override fun NavGraphBuilder.screens(nav: NavController) {

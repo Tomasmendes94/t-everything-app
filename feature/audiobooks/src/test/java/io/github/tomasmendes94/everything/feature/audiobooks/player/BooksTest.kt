@@ -30,6 +30,17 @@ class BooksTest {
     }
 
     @Test
+    fun placeSaysChapterAndTime() {
+        val book = book()
+        assertEquals("Part 2 · 1:30:00 of 3:00:00", book.chapterAndPlace(BookProgress(positionMs = 5_400_000, playedAt = 1)))
+        assertEquals("Not started · 3 h", book.chapterAndPlace(BookProgress()))
+        assertEquals("Finished · 3 h", book.chapterAndPlace(BookProgress(positionMs = 10_800_000, playedAt = 1, finished = true)))
+        assertEquals("Part 2 of 3", book.parts().partOfAll(5_400_000))
+        assertEquals("The crossing · 2 of 2", listOf(Chapter("Chapter 1", 0), Chapter("The crossing", 10)).partOfAll(10))
+        assertNull(emptyList<Chapter>().partOfAll(0))
+    }
+
+    @Test
     fun currentThenRecentThenNewThenFinished() {
         val books = listOf("new b", "New a", "done", "old", "recent", "current").map { book(it) }
         val progress = mapOf(

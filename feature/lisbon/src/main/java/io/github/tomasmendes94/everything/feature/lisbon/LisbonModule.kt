@@ -10,6 +10,7 @@ import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +22,7 @@ class LisbonModule(cloud: Cloud, scope: CoroutineScope) : FeatureModule {
 
     private val repository = LisbonRepository(cloud, scope)
 
-    override val place = Place(R.drawable.ic_place, Tone.Amber, HOME)
+    override val place = Place(TIcons.Place, Tone.Good, HOME)
     override val cardOptions = listOf(MOST)
 
     override fun NavGraphBuilder.screens(nav: NavController) {

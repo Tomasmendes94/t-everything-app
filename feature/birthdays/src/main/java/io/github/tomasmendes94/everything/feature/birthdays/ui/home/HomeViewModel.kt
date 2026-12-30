@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
+import java.time.YearMonth
 
 data class ContactItem(
     val contact: Contact,
@@ -25,7 +26,21 @@ data class ContactItem(
     val scheduledMinute: Int?,
 )
 
+/** The parts of the list of birthdays. */
+enum class Group(val title: String) {
+    TODAY("Today"), THIS_MONTH("This month"), LATER("Later");
+
+    companion object {
+        fun of(date: LocalDate, today: LocalDate) = when {
+            date == today -> TODAY
+            YearMonth.from(date) == YearMonth.from(today) -> THIS_MONTH
+            else -> LATER
+        }
+    }
+}
+
 data class HomeUiState(
+    val today: LocalDate = LocalDate.now(),
     val loaded: Boolean = false,
     val query: String = "",
     val refreshing: Boolean = false,
@@ -45,6 +60,7 @@ class HomeViewModel(private val repository: BirthdayRepository) : ViewModel() {
             .filter { !it.hidden && (needle.isEmpty() || Names.fold(it.name).contains(needle)) }
             .map { it.toItem(day) }
         HomeUiState(
+            today = day,
             loaded = true,
             query = q,
             refreshing = isRefreshing,

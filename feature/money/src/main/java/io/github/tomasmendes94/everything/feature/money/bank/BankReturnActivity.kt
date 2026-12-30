@@ -5,23 +5,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTheme
 import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
 import io.github.tomasmendes94.everything.feature.money.MoneyHost
@@ -37,20 +31,12 @@ class BankReturnActivity : ComponentActivity() {
         model.finish((application as MoneyHost).money.banks, intent.data)
         setContent {
             TTheme {
-                Scaffold { insets ->
-                    Column(
-                        Modifier.fillMaxSize().padding(insets).padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+                TScreen("Your bank", onBack = ::openT) {
+                    SheetColumn(16.dp) {
                         val result = model.result
-                        if (result == null) {
-                            CircularProgressIndicator()
-                            Text("Fetching from your bank. This can take a minute.", textAlign = TextAlign.Center)
-                        } else {
-                            Text(result, textAlign = TextAlign.Center)
-                        }
-                        Button(onClick = ::openT) { Text("Open T") }
+                        if (result == null) CircularProgressIndicator()
+                        Text(result ?: "Fetching from your bank. This can take a minute.")
+                        PrimaryButton(onClick = ::openT) { Text("Open T") }
                     }
                 }
             }

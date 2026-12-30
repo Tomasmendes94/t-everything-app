@@ -3,11 +3,8 @@ package io.github.tomasmendes94.everything.feature.money.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -22,13 +19,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
-import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.DateColumn
+import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.SecondButton
+import io.github.tomasmendes94.everything.core.ui.TRow
+import io.github.tomasmendes94.everything.core.ui.Tag
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.money.data.Money
 import io.github.tomasmendes94.everything.feature.money.domain.Bill
@@ -36,6 +37,7 @@ import io.github.tomasmendes94.everything.feature.money.domain.Category
 import io.github.tomasmendes94.everything.feature.money.domain.Entry
 import io.github.tomasmendes94.everything.feature.money.domain.Group
 import io.github.tomasmendes94.everything.feature.money.domain.merchantKey
+import java.time.LocalDate
 
 // What every list of payments has: its rows, the sheet of one payment, and undo.
 
@@ -66,13 +68,17 @@ internal fun rememberPendingChoice(money: Money, snackbar: SnackbarHostState): M
 )
 
 @Composable
-internal fun EntryRow(entry: Entry, title: String, shape: Shape, onClick: () -> Unit) = GroupRow(shape, onClick) {
+internal fun EntryRow(entry: Entry, today: LocalDate, title: String, detail: String, onClick: () -> Unit) = TRow(onClick) {
+    val cents = entry.movement.cents
+    DateColumn(entry.movement.date.column(today), 54.dp, MaterialTheme.colorScheme.onSurfaceVariant)
     Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Detail("${entry.category.title} · ${entry.movement.account.title}")
-        if (entry.unsure) Text("To check", style = MaterialTheme.typography.labelMedium, color = Tone.Amber.ink)
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (entry.unsure) FlowRow {
+            Detail("$detail · ")
+            Tag("To check", Tone.Warn)
+        } else Detail(detail)
     }
-    Text(entry.movement.cents.euros(), style = MaterialTheme.typography.titleMedium)
+    Amount(cents, color = if (cents > 0 && entry.category.group == Group.INCOME) Tone.Good.ink else LocalContentColor.current, text = cents.signed())
 }
 
 /** The sheet of [entry], and the one for a bill made from it. [onShop] gets a [merchantKey]; null when you are already there. */
@@ -100,20 +106,20 @@ private fun EntrySheet(entry: Entry, onDismiss: () -> Unit, onChoose: (Choice) -
     val movement = entry.movement
     var always by rememberSaveable(movement.id) { mutableStateOf(entry.forMerchant()) }
     MoneySheet(onDismiss) {
-        Text(movement.cents.euros(), style = MaterialTheme.typography.headlineMedium)
-        Text(movement.text)
-        Detail("${movement.date.full()} · ${movement.account.title}")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onShop != null) FilledTonalButton(onClick = onShop) { Text("All payments at ${entry.merchant}") }
-            if (movement.cents < 0) FilledTonalButton(onClick = onBill) { Text("This comes back") }
+        Column {
+            Text(movement.cents.euros(), style = MaterialTheme.typography.headlineMedium)
+            Text(movement.text)
+            Detail("${movement.date.full()} · ${movement.account.title}")
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onShop != null) SecondButton(onClick = onShop) { Text("All payments at ${entry.merchant}") }
+            if (movement.cents < 0) SecondButton(onClick = onBill) { Text("This comes back") }
         }
         if (entry.canRemember()) {
-            Row(
-                Modifier.fillMaxWidth().toggleable(always, role = Role.Switch) { always = it },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Always for ${entry.merchant}", Modifier.weight(1f).padding(end = 8.dp))
-                Switch(always, onCheckedChange = null)
+            Column {
+                Rule()
+                LabeledRow("Always for ${entry.merchant}", Modifier.toggleable(always, role = Role.Switch) { always = it }) { Switch(always, onCheckedChange = null) }
+                Rule()
             }
         }
         CategoryChoice(entry.category) { onChoose(Choice(entry, it, always)) }
@@ -128,10 +134,12 @@ internal fun CategoryChoice(selected: Category?, onChoose: (Category) -> Unit) =
         Group.INCOME -> "Income"
         Group.OWN -> "Your own money"
     }
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Category.entries.filter { it.group == group }.forEach { category ->
-            ChoiceChip(category == selected, { onChoose(category) }, category.title)
+    Column {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Category.entries.filter { it.group == group }.forEach { category ->
+                ChoiceChip(category == selected, { onChoose(category) }, category.title)
+            }
         }
     }
 }

@@ -12,6 +12,7 @@ import io.github.tomasmendes94.everything.core.module.CardSettings
 import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.books.reader.ReadiumInspector
 import io.github.tomasmendes94.everything.feature.books.reader.ShelfScreen
@@ -31,7 +32,8 @@ class BooksModule(context: Context, cloud: Cloud, scope: CoroutineScope) : Featu
         CloudBookStore(it, cloud.module(id), fileCloud(it, cloud), ReadiumInspector(it), scope)
     }
 
-    override val place = Place(R.drawable.book_open, Tone.Violet, SHELF)
+    override val place = Place(TIcons.Book, Tone.Navy, SHELF)
+    override val cardInGroup get() = true
     override val cardOptions = listOf(MOST)
 
     override fun NavGraphBuilder.screens(nav: NavController) {

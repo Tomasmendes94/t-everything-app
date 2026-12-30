@@ -3,7 +3,6 @@ package io.github.tomasmendes94.everything.wear
 import io.github.tomasmendes94.everything.core.watch.WatchBill
 import io.github.tomasmendes94.everything.core.watch.WatchMoney
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.YearMonth
@@ -19,12 +18,18 @@ fun Diary.note(today: LocalDate): String {
     return "of ${if (day.burnedEstimated) "about " else ""}${kcal(burned)} burned"
 }
 
-/** Written as on the phone: 1.234 €, and −12,50 € when not [whole]. */
-fun euros(cents: Long, whole: Boolean = true): String {
-    val rounded = BigDecimal.valueOf(cents, 2).setScale(if (whole) 0 else 2, RoundingMode.HALF_UP)
-    val digits = rounded.abs().toPlainString()
+/** Written as on the phone: 1.234,00 € and −12,50 €. */
+fun euros(cents: Long): String {
+    val digits = BigDecimal.valueOf(cents, 2).abs().toPlainString()
     val units = digits.substringBefore('.').reversed().chunked(3).joinToString(".").reversed()
-    return (if (rounded.signum() < 0) "−" else "") + units + (if (whole) "" else "," + digits.substringAfter('.')) + "\u00a0€"
+    return (if (cents < 0) "−" else "") + units + "," + digits.substringAfter('.') + "\u00a0€"
+}
+
+/** The part of the monthly limit that is spent, or null without a limit, or when what is left comes from the balance. */
+fun WatchMoney.spentShare(): Float? {
+    val limit = limitCents?.takeIf { it > 0 } ?: return null
+    val left = leftCents?.takeIf { !leftByCash } ?: return null
+    return ((limit - left).toFloat() / limit).coerceIn(0f, 1f)
 }
 
 fun LocalDate.short(): String = format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))

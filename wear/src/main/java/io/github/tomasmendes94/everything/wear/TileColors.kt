@@ -3,20 +3,24 @@ package io.github.tomasmendes94.everything.wear
 import androidx.wear.protolayout.material3.ColorScheme
 import androidx.wear.protolayout.types.argb
 
-/** Orange for eaten, as on the phone, on the black of a watch. */
-val TileColors = ColorScheme(
-    primary = 0xFFFFB596.argb,
-    onPrimary = 0xFF4A1700.argb,
-    primaryDim = 0xFFF97B45.argb,
-    primaryContainer = 0xFF6B2406.argb,
-    onPrimaryContainer = 0xFFFFE1D3.argb,
-)
+// The colours of T on the phone, on the black of a watch.
+internal const val INK = 0xFF102C42
+internal const val NAVY = 0xFF143D70
+internal const val MINT = 0xFFDCF5EA
+internal const val AMBER = 0xFF87450B
+internal const val SAND = 0xFFFFE8CC
+internal const val BLUSH = 0xFFFFE5E8
+internal const val WATER = 0xFFA6DDE9
+internal const val SEA = 0xFF22B7A1
+internal const val STOP = 0xFFFF753A
+internal const val WHITE = 0xFFFFFFFF
 
-/** Teal for money, as on the phone. */
-val MoneyColors = ColorScheme(
-    primary = 0xFF7FE0CE.argb,
-    onPrimary = 0xFF00382F.argb,
-    primaryDim = 0xFF12B39C.argb,
-    primaryContainer = 0xFF00473D.argb,
-    onPrimaryContainer = 0xFFA6F1E2.argb,
+val TileColors = ColorScheme(
+    primary = MINT.argb,
+    onPrimary = INK.argb,
+    surfaceContainer = NAVY.argb,
+    onSurface = WHITE.argb,
+    onSurfaceVariant = WATER.argb,
+    error = BLUSH.argb,
+    onError = INK.argb,
 )

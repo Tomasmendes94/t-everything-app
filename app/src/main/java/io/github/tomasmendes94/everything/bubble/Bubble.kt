@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,10 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.tomasmendes94.everything.R
 import io.github.tomasmendes94.everything.TApp
 import io.github.tomasmendes94.everything.core.module.FeatureModule
-import io.github.tomasmendes94.everything.core.ui.IconBadge
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.layout.BubbleItem
 import io.github.tomasmendes94.everything.layout.BubbleWhere
@@ -76,7 +75,7 @@ fun bubbleChoices(modules: List<FeatureModule>): Map<BubbleItem, BubbleChoice> =
 }
 
 internal fun Layout.chosenForBubble(modules: List<FeatureModule>): List<BubbleChoice> = bubbleChoices(modules).let { all -> bubbleItems.mapNotNull { all[it] } } +
-    BubbleChoice("Open T", R.drawable.ic_group, Tone.Indigo, route = "")
+    BubbleChoice("Open T", TIcons.All, Tone.Navy, route = "")
 
 internal fun BubbleChoice.choose(context: Context) {
     if (route == null) run() else context.startActivity(
@@ -159,7 +158,7 @@ internal fun OpenBubble(place: BubblePlace, choices: List<BubbleChoice>, onChoos
                 Surface({ onChoose(choice) }, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
                     Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Text(choice.label, style = MaterialTheme.typography.bodyLarge)
-                        IconBadge(painterResource(choice.icon), choice.tone, 36.dp)
+                        Box(Modifier.size(36.dp), Alignment.Center) { TIcon(choice.icon, null, tint = choice.tone.ink) }
                     }
                 }
             }

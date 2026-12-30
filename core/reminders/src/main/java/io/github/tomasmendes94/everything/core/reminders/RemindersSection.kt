@@ -2,20 +2,26 @@ package io.github.tomasmendes94.everything.core.reminders
 
 import android.Manifest
 import android.os.Build
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
-import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.SectionHeader
 import io.github.tomasmendes94.everything.core.ui.StatusRow
 import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
 
@@ -35,27 +41,26 @@ fun ReminderProblem() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else if (!allowed) {
-        NotificationsRow(allowed = false) { allowed = SystemAccess.notificationsAllowed(context) }
+        StatusRow(ok = false, "Notifications", "You won't get any reminders.", fix = notificationsFix { allowed = SystemAccess.notificationsAllowed(context) })
     }
 }
 
+/** What to do to get notifications. */
 @Composable
-private fun NotificationsRow(allowed: Boolean, onAnswered: () -> Unit) {
+private fun notificationsFix(onAnswered: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val request = rememberPermissionRequest(Manifest.permission.POST_NOTIFICATIONS) {
         onAnswered()
         context.reminders.requestSync()
     }
-    StatusRow(
-        ok = allowed,
-        label = "Notifications",
-        problem = "You won't get any reminders.",
-        fix = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) request()
-            else SystemAccess.open(context, SystemAccess.notificationSettings(context))
-        },
-    )
+    return {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) request()
+        else SystemAccess.open(context, SystemAccess.notificationSettings(context))
+    }
 }
+
+/** Something that Android has to allow. */
+private class Need(val ok: Boolean, val label: String, val problem: String, val okText: String = "Allowed", val fix: () -> Unit)
 
 /** The switch for this device, and what Android has to allow for reminders to arrive on time. */
 @Composable
@@ -67,43 +72,40 @@ fun RemindersSection(reminders: Reminders) {
         access = SystemAccess.snapshot(context)
         onPauseOrDispose {}
     }
+    val allowNotifications = notificationsFix { access = SystemAccess.snapshot(context) }
 
-    SectionCard("Reminders") {
+    Column {
+        SectionHeader("Reminders")
+        Rule()
         LabeledRow("This device sends reminders", supporting = "Alerts too. Leave it on for one device only, or everything arrives twice.") {
             Switch(checked = enabled, onCheckedChange = reminders::setEnabled)
         }
         if (enabled) {
-            NotificationsRow(access.notifications) { access = SystemAccess.snapshot(context) }
-            StatusRow(
-                ok = access.exactAlarms,
-                label = "Exact alarms",
-                problem = "Reminders may arrive several minutes late.",
-                fix = { SystemAccess.open(context, SystemAccess.exactAlarmSettings(context)) },
+            val needs = listOfNotNull(
+                Need(access.notifications, "Notifications", "You won't get any reminders.", fix = allowNotifications),
+                Need(access.exactAlarms, "Exact alarms", "Reminders may arrive several minutes late.") {
+                    SystemAccess.open(context, SystemAccess.exactAlarmSettings(context))
+                },
+                Need(
+                    access.batteryUnrestricted, "Battery optimization", "Android may stop T in the background and cancel its reminders.",
+                    okText = "Excluded: reminders stay reliable",
+                ) { SystemAccess.open(context, SystemAccess.batteryOptimizationRequest(context)) },
+                Need(access.alarmVolume, "Alarm volume", "It is at zero, so an alarm makes no sound.", okText = "On") {
+                    SystemAccess.open(context, SystemAccess.soundSettings())
+                },
+                // There is no such setting before Android 14, and then it is always allowed.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) null
+                else Need(access.alarmScreen, "Alarms on the locked screen", "An alarm rings, but the screen stays off.") {
+                    SystemAccess.open(context, SystemAccess.alarmScreenSettings(context))
+                },
             )
-            StatusRow(
-                ok = access.batteryUnrestricted,
-                label = "Battery optimization",
-                okText = "Excluded: reminders stay reliable",
-                problem = "Android may stop T in the background and cancel its reminders.",
-                fix = { SystemAccess.open(context, SystemAccess.batteryOptimizationRequest(context)) },
-            )
-            StatusRow(
-                ok = access.alarmVolume,
-                label = "Alarm volume",
-                okText = "On",
-                problem = "It is at zero, so an alarm makes no sound.",
-                fix = { SystemAccess.open(context, SystemAccess.soundSettings()) },
-            )
-            // There is no such setting before Android 14, and then it is always allowed.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) StatusRow(
-                ok = access.alarmScreen,
-                label = "Alarms on the locked screen",
-                problem = "An alarm rings, but the screen stays off.",
-                fix = { SystemAccess.open(context, SystemAccess.alarmScreenSettings(context)) },
-            )
-            TextButton(onClick = { SystemAccess.open(context, SystemAccess.notificationSettings(context)) }) {
-                Text("Notification sounds & channels")
+            // What needs you comes first.
+            needs.sortedBy { it.ok }.forEach {
+                if (it.ok) Rule()
+                Box(if (it.ok) Modifier else Modifier.padding(vertical = 6.dp)) { StatusRow(it.ok, it.label, it.problem, it.fix, it.okText) }
             }
+            Rule()
+            LinkButton("Notification sounds & channels", onClick = { SystemAccess.open(context, SystemAccess.notificationSettings(context)) })
         }
     }
 }

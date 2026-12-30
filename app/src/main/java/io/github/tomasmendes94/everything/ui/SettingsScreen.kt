@@ -2,9 +2,8 @@ package io.github.tomasmendes94.everything.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,10 +15,12 @@ import io.github.tomasmendes94.everything.BuildConfig
 import io.github.tomasmendes94.everything.TApp
 import io.github.tomasmendes94.everything.core.reminders.RemindersSection
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
 import io.github.tomasmendes94.everything.core.ui.TScreen
-import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.feature.codes.CodesSection
 import io.github.tomasmendes94.everything.update.UpdateState
 import io.github.tomasmendes94.everything.watch.WatchSection
@@ -29,12 +30,12 @@ fun SettingsScreen(nav: NavController, app: TApp) {
     val updater = app.updater
     val email by app.cloud.account.email.collectAsStateWithLifecycle()
     val update by updater.state.collectAsStateWithLifecycle()
-    TScreen("Settings", Tint.App, onBack = { nav.popBackStack("today", inclusive = false) }) {
-        SheetColumn {
+    TScreen("Settings", onBack = { nav.popBackStack("today", inclusive = false) }) {
+        SheetColumn(20.dp) {
             email?.let {
                 SectionCard("Google account") {
                     LabeledRow(it, supporting = "Your data syncs with your other device") {
-                        FilledTonalButton(onClick = app.cloud.account::signOut) { Text("Sign out") }
+                        QuietButton("Sign out", app.cloud.account::signOut)
                     }
                 }
             }
@@ -54,11 +55,11 @@ fun SettingsScreen(nav: NavController, app: TApp) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (update is UpdateState.Available) {
-                        Button(onClick = updater::installInBackground) { Text("Update now") }
+                        PrimaryButton(onClick = updater::installInBackground) { Text("Update now") }
                     }
-                    FilledTonalButton(
+                    SecondButton(
                         onClick = updater::checkInBackground,
                         enabled = update !is UpdateState.Checking && update !is UpdateState.Installing,
                     ) { Text("Check for updates") }

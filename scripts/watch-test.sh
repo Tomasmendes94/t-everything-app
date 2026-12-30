@@ -85,9 +85,9 @@ on shell input keyevent HOME
 show BudgetTile
 that 'the budget waits for the phone' sees 'Open T on your phone'
 that 'the phone sends it' phone_does money -e left 41250
-that 'the tile shows what is left' sees '413'
+that 'the tile shows what is left' sees '412,50'
 that 'and the date of the figures' sees 'As of '
-that 'a tap opens the bills' eval "tap '2 bills' && sees 'Water' && on shell input swipe 225 340 225 120 300 && sees 'Internet' && sees 'Overdue since'"
+that 'a tap opens the bills' eval "tap '2 bills due' && sees 'Water' && on shell input swipe 225 340 225 120 300 && sees 'Internet' && sees 'Overdue since'"
 on shell input keyevent HOME
 on push $OUT/v2.apk /data/local/tmp/v2.apk > /dev/null
 that 'the phone sends version 0.0.2' eval "phone_does update -e apk /data/local/tmp/v2.apk -e code 2 || true"

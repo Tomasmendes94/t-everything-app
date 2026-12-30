@@ -78,7 +78,9 @@ tap Harbour Library
 see This login is for harbour.example.com
 see You are in the app Quay
 shot app-sure
-tap =Fill in
+scroll Fill in
+wait 1
+tap Fill in
 see =$ANA
 tap Log in
 see In: $ANA / Kite-Lantern-1"
@@ -87,7 +89,9 @@ tap Unlock T
 $unlock
 tap Harbour Library
 tap Remember for next time
-tap =Fill in
+scroll Fill in
+wait 1
+tap Fill in
 see =$ANA
 wait 3"
   phone_does 'locked, one login fits: it is filled in at once' "$login
@@ -243,7 +247,9 @@ tap Unlock T
 $unlock
 tap Harbour Library
 tap Remember for next time
-tap =Fill in
+scroll Fill in
+wait 1
+tap Fill in
 see =$ANA
 wait 3"
   phone_does 'a login without a password: T says that there is nothing to fill in' "$unlocked
@@ -338,7 +344,9 @@ see Is this right?
 tap Remember for next time
 $(turn 1)
 wait 3
-tap =Fill in
+scroll Fill in
+wait 1
+tap Fill in
 $(turn 0)
 see =empty.harbour@example.com
 wait 3
@@ -355,7 +363,9 @@ tap Unlock T
 $unlock
 tap Harbour Library
 tap Remember for next time
-tap =Fill in
+scroll Fill in
+wait 1
+tap Fill in
 see =$ANA
 wait 3"
   on $phone uninstall $SHOP > /dev/null; on $phone install $OUT/shop/quay-other-key.apk > /dev/null
@@ -593,7 +603,9 @@ tap ?Username
 tap Choose a login
 tap Harbour Library
 tap Remember for next time
-tap =Fill in
+scroll Fill in
+wait 1
+tap Fill in
 see =$ANA
 wait 3
 $(page /login harb0ur.example.com)
@@ -634,7 +646,7 @@ wait 1
 secure 1
 tap Harbour Library
 see This login is for
-secure 2"
+secure 1"
   phone_does 'T offers nothing on its own screens' "$unlocked
 tap [New login]
 tap Username
@@ -656,7 +668,9 @@ $login
 tap Choose a login
 tap Harbour Garden
 tap Remember for next time
-tap =Fill in
+scroll Fill in
+wait 1
+tap Fill in
 see =garden.harbour@example.com
 wait 3"
   prepare $tablet
@@ -672,7 +686,7 @@ $garden"
   change() { echo "$passwords
 $unlock
 tap Harbour Garden
-tap [Edit]
+tap =Edit
 type 2=$1
 scroll =Save
 tap =Save
@@ -726,7 +740,7 @@ test_two_versions() {
 $passwords
 $unlock
 tap Harbour Garden
-tap [Edit]
+tap =Edit
 type 2=$2
 scroll =Save
 tap =Save

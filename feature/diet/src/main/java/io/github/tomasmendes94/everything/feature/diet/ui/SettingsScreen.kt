@@ -2,12 +2,8 @@ package io.github.tomasmendes94.everything.feature.diet.ui
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,16 +15,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.reminders.ReminderProblem
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
+import io.github.tomasmendes94.everything.core.ui.IconAction
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.SectionCard
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TimeDialog
-import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.TwoLines
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.DietSettings
 import io.github.tomasmendes94.everything.feature.diet.data.HealthReader
 import io.github.tomasmendes94.everything.feature.diet.data.UrbanSports
+import io.github.tomasmendes94.everything.feature.diet.data.Weight
 import java.time.DayOfWeek
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -40,8 +41,8 @@ internal fun SettingsScreen(repository: DietRepository, health: HealthReader, ur
     val settings = weighing?.settings ?: DietSettings()
     val saved = collected(Unit) { repository.saved }.orEmpty()
 
-    TScreen("Health settings", Tint.Health, onBack = onBack) {
-        SheetColumn {
+    TScreen("Health settings", onBack = onBack) {
+        SheetColumn(spacing = 20.dp) {
             WeightReminderSection(settings, repository)
             HealthConnectSection(health)
             weighing?.let { ProfileSection(it.settings.profile, repository) }
@@ -50,9 +51,12 @@ internal fun SettingsScreen(repository: DietRepository, health: HealthReader, ur
             weighing?.let { QuickAddSection(it.settings.quickAdds, repository) }
             SectionCard("Saved meals") {
                 if (saved.isEmpty()) Text("None yet. Turn on \"Keep to use again\" when you enter a meal.")
-                saved.forEach { meal ->
-                    LabeledRow(meal.name, supporting = kcalText(meal.kcal)) {
-                        IconButton(onClick = { repository.deleteSaved(meal.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete ${meal.name}") }
+                Column {
+                    saved.forEach { meal ->
+                        TRow {
+                            TwoLines(meal.name, kcalText(meal.kcal), maxLines = 2)
+                            IconAction(TIcons.Delete, "Delete ${meal.name}", { repository.deleteSaved(meal.id) })
+                        }
                     }
                 }
             }
@@ -76,7 +80,7 @@ private fun WeightReminderSection(settings: DietSettings, repository: DietReposi
             }
         }
         LabeledRow("Time") {
-            FilledTonalButton(onClick = { pickingTime = true }) {
+            SecondButton(onClick = { pickingTime = true }) {
                 Text(settings.weightTime.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")))
             }
         }

@@ -1,12 +1,24 @@
 package io.github.tomasmendes94.everything.feature.passwords.ui
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -15,18 +27,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.withResumed
 import io.github.tomasmendes94.everything.core.data.Account
-import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
+import io.github.tomasmendes94.everything.core.ui.GUTTER
+import io.github.tomasmendes94.everything.core.ui.MonoText
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.TScreen
-import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.vault.RecoveryCode
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.core.vault.VaultResult
@@ -52,16 +72,35 @@ internal fun VaultGate(vault: Vault, account: Account, thisTime: ThisTime, onBac
         is VaultState.Locked -> Page("Passwords", onBack) { Unlock(vault, now.fingerprint, thisTime) }
         VaultState.None -> SetUp(vault, onBack)
         VaultState.Looking -> Page("Passwords", onBack) {
-            Text("Looking for your vault…", style = MaterialTheme.typography.titleLarge)
+            Text("Looking for your vault…", style = MaterialTheme.typography.headlineSmall)
             Detail("The first time on a device, this needs a connection.")
         }
         VaultState.SignedOut -> Page("Passwords", onBack) { SignIn(account) }
     }
 }
 
-/** A form of this module. */
+/** A form of this module. It is at least as high as the screen, so what comes after [ToBottom] is at the bottom when there is room. */
 @Composable
-internal fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) = TScreen(title, Tint.Passwords, onBack) { SheetColumn { content() } }
+internal fun Page(
+    title: String,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    snackbar: SnackbarHostState? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) = TScreen(title, onBack, actions = actions, snackbar = snackbar) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val height = maxHeight
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = FORM_WIDTH).fillMaxWidth().heightIn(min = height).padding(horizontal = GUTTER, vertical = 16.dp),
+                Arrangement.spacedBy(12.dp), content = content,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.ToBottom() = Box(Modifier.weight(1f))
 
 @Composable
 private fun SignIn(account: Account) {
@@ -70,7 +109,7 @@ private fun SignIn(account: Account) {
     var problem by remember { mutableStateOf<String?>(null) }
     Text("Sign in to T first: your vault syncs through your Google account.")
     Problem(problem)
-    Button(onClick = { scope.launch { problem = if (account.signedInAgain(context)) null else "The sign-in did not work. Try again." } }) { Text("Sign in with Google") }
+    PrimaryButton(onClick = { scope.launch { problem = if (account.signedInAgain(context)) null else "The sign-in did not work. Try again." } }, Wide) { Text("Sign in with Google") }
 }
 
 internal suspend fun Account.signedInAgain(activity: Context): Boolean = try {
@@ -125,7 +164,8 @@ internal fun Unlock(vault: Vault, fingerprint: Boolean, thisTime: ThisTime) {
         finger()
     }
 
-    Text("Your passwords are locked", style = MaterialTheme.typography.titleLarge)
+    Box(Modifier.size(52.dp).background(Tone.Navy.soft, MaterialTheme.shapes.medium), Alignment.Center) { TIcon(TIcons.Lock, null, tint = Tone.Navy.ink) }
+    Text("Your passwords are locked", style = MaterialTheme.typography.headlineSmall)
     if (byCode) {
         val open = {
             val read = RecoveryCode.read(code)
@@ -133,17 +173,18 @@ internal fun Unlock(vault: Vault, fingerprint: Boolean, thisTime: ThisTime) {
             else open({ vault.open(read) }, "That is not the recovery code of your vault. Is there a newer sheet?")
         }
         Detail("Type the code from your recovery sheet. After that you choose a new master password.")
-        PlainField("Recovery code", code, { code = it }, type = KeyboardType.Password, capitals = KeyboardCapitalization.Characters, singleLine = false)
+        PlainField("Recovery code", code, { code = it }, type = KeyboardType.Password, capitals = KeyboardCapitalization.Characters, singleLine = false, style = MonoText)
         Problem(problem)
-        WorkButton("Open", busy, code.isNotBlank(), open)
-        TextButton(onClick = { byCode = false; problem = null }) { Text("Use the master password") }
+        WorkButton("Open", busy, code.isNotBlank(), onClick = open)
+        QuietButton("Use the master password", { byCode = false; problem = null }, Wide)
     } else {
         val open = { open({ vault.open(password) }, "That is not your master password.") }
-        SecretField("Master password", password, { password = it }, onDone = open)
+        Detail(if (fingerprint) "Unlock them with your fingerprint or master password. T never uses the PIN of the device." else "Unlock them with your master password. T never uses the PIN of the device.")
+        SecretField("Master password", password, { password = it }, placeholder = "Enter master password", onDone = open)
         Problem(problem)
-        WorkButton("Open", busy, password.isNotEmpty(), open)
-        if (fingerprint) FilledTonalButton(onClick = { screen.launch { finger() } }, enabled = !busy) { Text("Use fingerprint") }
-        TextButton(onClick = { byCode = true; problem = null }) { Text("Use the recovery code") }
+        if (fingerprint) PrimaryButton(onClick = { screen.launch { finger() } }, Wide, enabled = !busy) { Text("Unlock with fingerprint") }
+        WorkButton(if (fingerprint) "Unlock with password" else "Open", busy, password.isNotEmpty(), if (fingerprint) Kind.SECOND else Kind.MAIN, open)
+        QuietButton("Use the recovery code", { byCode = true; problem = null }, Wide)
     }
 }
 
@@ -169,7 +210,7 @@ private fun PasswordAfterCode(vault: Vault, onBack: () -> Unit, onLater: () -> U
         }
     }
     // Without a connection it cannot be changed, and you may need a password now.
-    if (offline) TextButton(onClick = { new.clear(); onLater() }, Modifier.fillMaxWidth()) { Text("Do this later") }
+    if (offline) QuietButton("Do this later", { new.clear(); onLater() }, Wide)
 }
 
 /** A new master password, typed twice. */

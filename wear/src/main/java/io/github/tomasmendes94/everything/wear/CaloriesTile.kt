@@ -6,6 +6,7 @@ import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
 import androidx.wear.protolayout.TimelineBuilders.Timeline
+import androidx.wear.protolayout.material3.ButtonColors
 import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.protolayout.material3.Typography
 import androidx.wear.protolayout.material3.buttonGroup
@@ -17,6 +18,7 @@ import androidx.wear.protolayout.material3.textEdgeButton
 import androidx.wear.protolayout.modifiers.LayoutModifier
 import androidx.wear.protolayout.modifiers.clickable
 import androidx.wear.protolayout.modifiers.contentDescription
+import androidx.wear.protolayout.types.argb
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.Material3TileService
 import androidx.wear.tiles.RequestBuilders.TileRequest
@@ -45,11 +47,11 @@ class CaloriesTile : Material3TileService(allowDynamicTheme = false, defaultColo
     private fun MaterialScope.layout(diary: Diary, now: LocalDateTime): LayoutElement {
         val undoable = diary.undoable(now)
         return primaryLayout(
-            titleSlot = { text("Eaten today".layoutString) },
+            titleSlot = { text("Eaten today".layoutString, color = colorScheme.onSurfaceVariant) },
             mainSlot = {
                 Column.Builder().setWidth(expand()).setHeight(expand())
                     .addContent(text(kcal(diary.eaten(now.toLocalDate())).layoutString, typography = Typography.NUMERAL_MEDIUM, color = colorScheme.primary))
-                    .addContent(text(diary.note(now.toLocalDate()).layoutString, typography = Typography.BODY_SMALL, color = colorScheme.onSurfaceVariant))
+                    .addContent(text(diary.note(now.toLocalDate()).layoutString, typography = Typography.BODY_SMALL, color = colorScheme.onSurface))
                     .addContent(Spacer.Builder().setHeight(dp(6f)).build())
                     .addContent(
                         buttonGroup {
@@ -60,6 +62,7 @@ class CaloriesTile : Material3TileService(allowDynamicTheme = false, defaultColo
                                         labelContent = { text("+$amount".layoutString, typography = Typography.LABEL_MEDIUM) },
                                         modifier = LayoutModifier.contentDescription("Add $amount kcal"),
                                         width = expand(), height = expand(),
+                                        colors = ButtonColors(containerColor = SAND.argb, labelColor = INK.argb),
                                     )
                                 }
                             }

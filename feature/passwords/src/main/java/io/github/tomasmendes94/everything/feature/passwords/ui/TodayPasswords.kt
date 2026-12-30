@@ -1,24 +1,21 @@
 package io.github.tomasmendes94.everything.feature.passwords.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.module.Line
-import io.github.tomasmendes94.everything.core.ui.GroupRow
-import io.github.tomasmendes94.everything.core.ui.IconBadge
+import io.github.tomasmendes94.everything.core.ui.Go
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.core.vault.Vault
 import io.github.tomasmendes94.everything.core.vault.VaultState
 import io.github.tomasmendes94.everything.core.vault.Warning
 import io.github.tomasmendes94.everything.feature.passwords.Memory
-import io.github.tomasmendes94.everything.feature.passwords.R
 import io.github.tomasmendes94.everything.feature.passwords.domain.BackupTimes
 import java.time.LocalDate
 import java.time.ZoneId
@@ -37,10 +34,10 @@ internal fun TodayPasswords(vault: Vault, memory: Memory, onOpen: () -> Unit, on
         warnings.forEach { add(Triple(it.title, "Open for more", onOpen)) }
         if (times.isDue()) add(Triple("Time for a backup", times.lastText(), onBackup))
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SectionHeader("Passwords", "Open", onOpen)
-        GroupRow(groupShape(0, notes.size + 1), onOpen) {
-            IconBadge(painterResource(R.drawable.ic_key), Tone.Indigo)
+    Column {
+        SectionHeader("Passwords", "Open", onAction = onOpen)
+        TRow(onOpen, line = false) {
+            TIcon(TIcons.Key, null, tint = Tone.Navy.ink)
             when (state) {
                 is VaultState.Open -> TwoLines("Open", count(logins.size, "login"))
                 is VaultState.Locked -> TwoLines("Locked", null)
@@ -49,8 +46,12 @@ internal fun TodayPasswords(vault: Vault, memory: Memory, onOpen: () -> Unit, on
                 VaultState.SignedOut -> TwoLines("No vault on this device", "Sign in to get it")
             }
         }
-        notes.forEachIndexed { i, (title, detail, onClick) ->
-            GroupRow(groupShape(i + 1, notes.size + 1), onClick, color = Tone.Amber.soft) { TwoLines(title, detail, maxLines = 2) }
+        notes.forEach { (title, detail, onClick) ->
+            TRow(onClick) {
+                TIcon(TIcons.Warning, null, tint = Tone.Warn.ink)
+                TwoLines(title, detail, maxLines = 2)
+                Go()
+            }
         }
     }
 }

@@ -4,25 +4,26 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -42,7 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,17 +54,21 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.tomasmendes94.everything.core.module.Line
-import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
-import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.GUTTER
+import io.github.tomasmendes94.everything.core.ui.Go
+import io.github.tomasmendes94.everything.core.ui.IconAction
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.Palette
+import io.github.tomasmendes94.everything.core.ui.PictureShape
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.Scene
 import io.github.tomasmendes94.everything.core.ui.SectionHeader
 import io.github.tomasmendes94.everything.core.ui.SegmentedTabs
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TScreen
-import io.github.tomasmendes94.everything.core.ui.Tag
-import io.github.tomasmendes94.everything.core.ui.Tile
-import io.github.tomasmendes94.everything.core.ui.Tint
-import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -77,6 +83,7 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
     val all by repository.tips.collectAsStateWithLifecycle()
     val lastRun by repository.lastRun.collectAsStateWithLifecycle()
     val today = rememberToday()
+    val tips = remember(all, today) { all?.sorted(today) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -89,95 +96,118 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
             if (result == SnackbarResult.ActionPerformed) repository.say(tip, tip.opinion)
         }
     }
+    val counts = tips?.let { listOf(it.thisWeek.values.sumOf(List<Tip>::size), it.later.size, it.saved.size) }
     TScreen(
-        "Lisboa", Tint.Lisbon, onBack, subtitle = lastRun?.let(::updated), snackbar = snackbar,
-        header = { SegmentedTabs(listOf("Esta semana", "Mais tarde", "Guardados"), tab, onSelect = { tab = it }) },
+        "Lisboa", onBack, subtitle = lastRun?.let(::updated), scene = Scene.LISBON, snackbar = snackbar,
+        part = tab,
+        header = {
+            val titles = listOf("Esta semana", "Mais tarde", "Guardados")
+            SegmentedTabs(titles.mapIndexed { i, title -> if (counts == null) title else "$title (${counts[i]})" }, tab, onSelect = { tab = it })
+        },
     ) {
-        val tips = remember(all, today) { all?.sorted(today) } ?: return@TScreen
-        val card: @Composable (Tip) -> Unit = { tip ->
-            TipTile(
-                tip, today,
+        if (tips == null) return@TScreen
+        val days = when (tab) {
+            0 -> tips.thisWeek
+            1 -> tips.later.groupBy { it.next(today)!! }
+            else -> tips.saved.groupBy { it.next(today)!! }
+        }
+        val nothing = when (tab) {
+            0 -> "Nada para o resto desta semana. Há sugestões novas na segunda-feira de manhã."
+            1 -> "Nada para reservar já."
+            else -> "Toca em Interessa-me numa sugestão para a guardares aqui."
+        }
+        TipList(nothing, days, today) { tip, wide ->
+            Event(
+                tip, today, wide,
                 onInterested = { repository.say(tip, if (tip.opinion == Opinion.INTERESTED) null else Opinion.INTERESTED) },
                 onNo = { hide(tip) },
             )
         }
-        when (tab) {
-            0 -> TipList("Nada para o resto desta semana. Há sugestões novas na segunda-feira de manhã.", tips.thisWeek.isEmpty()) {
-                tips.thisWeek.forEach { (day, some) ->
-                    item(day.toString()) { SectionHeader(day.relative(today)) }
-                    items(some, key = { it.id }) { card(it) }
-                }
-            }
-            1 -> TipList("Nada para reservar já.", tips.later.isEmpty()) { items(tips.later, key = { it.id }) { card(it) } }
-            else -> TipList("Toca em Interessa-me numa sugestão para a guardares aqui.", tips.saved.isEmpty()) { items(tips.saved, key = { it.id }) { card(it) } }
-        }
     }
 }
 
+/** Under a heading for each day; side by side where there is room for two. */
 @Composable
-private fun TipList(nothing: String, empty: Boolean, content: LazyListScope.() -> Unit) {
-    if (empty) {
-        Text(nothing, Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TipList(nothing: String, days: Map<LocalDate, List<Tip>>, today: LocalDate, event: @Composable (Tip, Boolean) -> Unit) {
+    if (days.isEmpty()) {
+        Text(nothing, Modifier.padding(GUTTER), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
-    LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, content = content,
-    )
-}
-
-/** What it is on the left, when, where and how much next to it. A tap opens its page. */
-@Composable
-private fun TipTile(tip: Tip, today: LocalDate, onInterested: () -> Unit, onNo: () -> Unit) {
-    val context = LocalContext.current
-    Tile(Modifier.widthIn(max = FORM_WIDTH).fillMaxWidth(), onClick = { open(context, Intent(Intent.ACTION_VIEW, tip.link.toUri())) }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Picture(tip, 104.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(tip.kind.icon), contentDescription = null, Modifier.size(18.dp), tint = tip.kind.tone.ink)
-                    Text(tip.kind.label, style = MaterialTheme.typography.labelMedium, color = tip.kind.tone.ink)
-                }
-                Text(tip.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Fact(R.drawable.ic_calendar_month, tip.whenText(today))
-                tip.whereText()?.let { Fact(R.drawable.ic_place, it) }
-                tip.priceText()?.let { Fact(R.drawable.ic_confirmation_number, it) }
-            }
-        }
-        if (tip.big) Tag(tip.sale(today), Tone.Orange)
-        if (tip.summary.isNotEmpty()) Text(tip.summary, style = MaterialTheme.typography.bodyMedium)
-        tip.howToGetIn?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val saved = tip.opinion == Opinion.INTERESTED
-            TextButton(onClick = onInterested, contentPadding = PaddingValues(end = 12.dp)) {
-                Icon(painterResource(if (saved) R.drawable.ic_favorite_filled else R.drawable.ic_favorite), contentDescription = null, Modifier.size(20.dp))
-                Text(if (saved) "Guardado" else "Interessa-me", Modifier.padding(start = 6.dp))
-            }
-            TextButton(onClick = onNo, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = null, Modifier.size(20.dp))
-                Text("Não é para mim", Modifier.padding(start = 6.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { open(context, tip.forCalendar(today)) }) {
-                Icon(painterResource(R.drawable.ic_calendar_add_on), contentDescription = "Pôr no calendário", tint = MaterialTheme.colorScheme.primary)
+    BoxWithConstraints {
+        val wide = maxWidth >= 700.dp
+        LazyVerticalGrid(
+            GridCells.Fixed(if (wide) 2 else 1), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (wide) 32.dp else GUTTER, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
+        ) {
+            days.forEach { (day, some) ->
+                item(key = day.toString(), span = { GridItemSpan(maxLineSpan) }) { DayHeader(day, today) }
+                items(some, key = { it.id }) { event(it, wide) }
             }
         }
     }
 }
 
-/** One thing to know about it, with an icon that says which. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Fact(@DrawableRes icon: Int, text: String) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    Icon(painterResource(icon), contentDescription = null, Modifier.padding(top = 1.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun DayHeader(day: LocalDate, today: LocalDate) =
+    FlowRow(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp), Arrangement.SpaceBetween) {
+        Text(day.relative(today), Modifier.alignByBaseline().semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+        // "Hoje" and "Amanhã" do not say which day it is.
+        if (day <= today.plusDays(1)) {
+            Text(
+                day.format(FULL_DAY).replaceFirstChar { it.titlecase(PORTUGUESE) }, Modifier.alignByBaseline(),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+/** The time, the price and the place are always in the same spot. A tap opens its page. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Event(tip: Tip, today: LocalDate, wide: Boolean, onInterested: () -> Unit, onNo: () -> Unit) {
+    val context = LocalContext.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().clickable { open(context, Intent(Intent.ACTION_VIEW, tip.link.toUri())) }) {
+        Rule()
+        Column(Modifier.padding(top = 16.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Picture(tip, 94.dp)
+                Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                        Text(listOfNotNull(tip.time?.toString(), tip.kind.label).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = Palette.Teal)
+                        tip.priceText()?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Palette.Teal) }
+                    }
+                    Text(tip.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val where = listOfNotNull(tip.whereText(), tip.moreText(today)?.replaceFirstChar { it.titlecase(PORTUGUESE) })
+                    if (where.isNotEmpty()) Text(where.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+            }
+            if (tip.big) Text(tip.sale(today), style = MaterialTheme.typography.labelMedium, color = Palette.Teal)
+            if (tip.summary.isNotEmpty()) Text(tip.summary, style = MaterialTheme.typography.bodyMedium)
+            tip.howToGetIn?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+            val saved = tip.opinion == Opinion.INTERESTED
+            FlowRow(Modifier.fillMaxWidth(), if (wide) Arrangement.spacedBy(32.dp) else Arrangement.SpaceBetween) {
+                LinkButton(
+                    if (saved) "Guardado" else "Interessa-me", onInterested, Modifier.align(Alignment.CenterVertically),
+                    goes = false, icon = if (saved) TIcons.HeartFull else TIcons.Heart,
+                )
+                TextButton(onNo, Modifier.align(Alignment.CenterVertically), colors = ButtonDefaults.textButtonColors(contentColor = muted), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    TIcon(TIcons.Close, null, Modifier.padding(end = 8.dp).size(20.dp))
+                    Text("Não é para mim")
+                }
+                Box(if (wide) Modifier.weight(1f) else Modifier, Alignment.CenterEnd) {
+                    IconAction(TIcons.CalendarAdd, "Pôr no calendário", { open(context, tip.forCalendar(today)) }, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
 }
 
 /** The picture of its page. The icon of its kind is behind it, for when there is none or it does not load. */
 @Composable
 private fun Picture(tip: Tip, size: Dp) {
-    val tone = tip.kind.tone
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 6)).background(tone.soft), Alignment.Center) {
-        Icon(painterResource(tip.kind.icon), contentDescription = null, Modifier.size(size * 0.46f), tint = tone.ink)
+    Box(Modifier.size(size).clip(PictureShape).background(Palette.Sky), Alignment.Center) {
+        TIcon(tip.kind.icon, null, Modifier.size(size * 0.46f), tint = Palette.Navy)
         if (tip.image != null) AsyncImage(tip.image, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
@@ -187,18 +217,19 @@ private fun Picture(tip: Tip, size: Dp) {
 fun TodayLisbon(repository: LisbonRepository, most: Int, onOpen: () -> Unit) {
     val all by repository.tips.collectAsStateWithLifecycle()
     val today = rememberToday()
-    SectionHeader("Lisboa", "Ver tudo", onOpen)
+    SectionHeader("Lisboa", "Ver tudo", onAction = onOpen)
     val tips = remember(all, today) { all?.sorted(today) } ?: return
     val next = tips.next().take(most)
     if (next.isEmpty()) {
         Text(NEW_ON_MONDAY, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column {
         next.forEachIndexed { index, tip ->
-            GroupRow(groupShape(index, next.size), onOpen) {
-                Picture(tip, 48.dp)
+            TRow(onOpen, line = index > 0) {
+                Picture(tip, 52.dp)
                 TwoLines(tip.title, listOfNotNull(tip.whenText(today), tip.whereText()).joinToString(" · "))
+                Go()
             }
         }
     }
@@ -218,6 +249,7 @@ private fun Tips.next(): List<Tip> = thisWeek.values.flatten().sortedBy { it.opi
 
 private const val NEW_ON_MONDAY = "Há sugestões novas na segunda-feira"
 private val PORTUGUESE = Locale.forLanguageTag("pt-PT")
+private val FULL_DAY = DateTimeFormatter.ofPattern("EEEE, d MMM", PORTUGUESE)
 private val DAY = DateTimeFormatter.ofPattern("EEE, d MMM", PORTUGUESE)
 private val UPDATED = DateTimeFormatter.ofPattern("EEE, d MMM, HH:mm", PORTUGUESE)
 
@@ -228,15 +260,20 @@ private fun LocalDate.relative(today: LocalDate) = when (this) {
 }
 
 internal fun Tip.whenText(today: LocalDate): String {
+    val day = (next(today) ?: days.last()).relative(today) + moreText(today)?.let { " $it" }.orEmpty()
+    return listOfNotNull(day, time?.toString()).joinToString(" · ")
+}
+
+/** The days after the next one, or null when that is the only one. */
+internal fun Tip.moreText(today: LocalDate): String? {
     val next = next(today) ?: days.last()
     val more = days.count { it > next }
-    val day = next.relative(today) + when {
-        more == 0 -> ""
+    return when {
+        more == 0 -> null
         // Every day up to the last one.
-        next.plusDays(more.toLong()) == days.last() -> " até ${days.last().format(DAY)}"
-        else -> " e mais $more ${if (more == 1) "dia" else "dias"}"
+        next.plusDays(more.toLong()) == days.last() -> "até ${days.last().format(DAY)}"
+        else -> "e mais $more ${if (more == 1) "dia" else "dias"}"
     }
-    return listOfNotNull(day, time?.toString()).joinToString(" · ")
 }
 
 internal fun Tip.whereText(): String? {
@@ -245,13 +282,20 @@ internal fun Tip.whereText(): String? {
     return listOfNotNull(place, town).joinToString(" · ").ifEmpty { null }
 }
 
-/** The job writes "free", "from €7" and "€7 to €10" itself; anything else is in the words of the page. */
+/** The job writes "free", "€7", "from €7" and "€7 to €10" itself; anything else is in the words of the page. */
 internal fun Tip.priceText(): String? = when {
     price == null -> null
     price == "free" -> "Grátis"
-    price.startsWith("from €") -> "Desde " + price.removePrefix("from ")
-    else -> price.replace(Regex("^(€\\S+) to (€\\S+)$"), "$1 a $2")
+    OURS.matches(price) -> price.replace("from ", "Desde ").replace(" to ", " a ").replace(AMOUNT) { euros(it.groupValues[1]) }
+    else -> price.replace(BARE) { euros(it.value) }
 }
+
+private val AMOUNT = Regex("""€(\d+(?:[.,]\d{1,2})?)""")
+/** A price that the page starts with a number only, such as "5, preço normal". */
+private val BARE = Regex("""^\d+(?:[.,]\d{1,2})?(?=, \D|$)""")
+private val OURS = Regex("(from )?${AMOUNT.pattern}( to ${AMOUNT.pattern})?")
+
+private fun euros(amount: String) = amount.replace(',', '.').toBigDecimal().setScale(2).toPlainString().replace('.', ',') + "\u00a0€"
 
 internal fun Tip.sale(today: LocalDate): String = when {
     saleDay == null -> "Acabado de anunciar"

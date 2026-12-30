@@ -13,6 +13,7 @@ import io.github.tomasmendes94.everything.core.module.FeatureModule
 import io.github.tomasmendes94.everything.core.module.Place
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.module.Shortcut
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.watch.MoneyForWatch
 import io.github.tomasmendes94.everything.core.watch.WatchMoney
@@ -49,7 +50,7 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
     /** Caixa first. */
     val banks = Account.entries.map { EnableBankingLink(it, context.applicationContext, cloud, store, money, scope) }
 
-    override val place = Place(R.drawable.ic_wallet, Tone.Teal, "money/home")
+    override val place = Place(TIcons.Wallet, Tone.Navy, "money/home")
     override val cardOptions = listOf(AMOUNTS, BAR, BILLS_SHOWN)
 
     override fun NavGraphBuilder.screens(nav: NavController) {
@@ -97,8 +98,8 @@ class MoneyModule(context: Context, cloud: Cloud, private val scope: CoroutineSc
 
     private companion object {
         val AMOUNTS = CardOption.Switch("amounts", "Show amounts")
-        val BAR = CardOption.Switch("bar", "Spending bar")
-        val BILLS_SHOWN = CardOption.Choice("bills", "Bills coming up", listOf(0, 1, 3, 5), 3) { if (it == 0) "None" else "$it" }
+        val BAR = CardOption.Switch("bar", "Spending bar", default = false)
+        val BILLS_SHOWN = CardOption.Choice("bills", "Bills coming up", listOf(0, 1, 3, 5), 1) { if (it == 0) "None" else "$it" }
 
         const val HOME = "money/home?tab={tab}"
         const val SETTINGS = "money/settings"

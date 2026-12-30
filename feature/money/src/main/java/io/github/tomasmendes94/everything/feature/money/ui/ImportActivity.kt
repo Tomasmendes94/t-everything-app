@@ -7,9 +7,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,14 +18,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.Rule
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTheme
-import io.github.tomasmendes94.everything.core.ui.Tile
-import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.lightEdgeToEdge
 import io.github.tomasmendes94.everything.feature.money.MoneyHost
 import io.github.tomasmendes94.everything.feature.money.data.ImportException
@@ -48,12 +51,12 @@ class ImportActivity : ComponentActivity() {
         }
         setContent {
             TTheme {
-                TScreen("Add export", Tint.Money, onBack = ::finish) {
+                TScreen("Add export", onBack = ::finish) {
                     SheetColumn {
                         importer.status?.let { status ->
                             ImportResult(status)
                             if (status !is ImportStatus.Reading) {
-                                Button(onClick = {
+                                PrimaryButton(onClick = {
                                     packageManager.getLaunchIntentForPackage(packageName)?.let {
                                         startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                     }
@@ -110,7 +113,7 @@ internal fun ImportSheet(status: ImportStatus, onClose: () -> Unit) {
     }
     MoneySheet(onDismiss = onClose) {
         ImportResult(status)
-        Button(onClick = onClose) { Text("Done") }
+        PrimaryButton(onClick = onClose) { Text("Done") }
     }
 }
 
@@ -118,16 +121,21 @@ internal fun ImportSheet(status: ImportStatus, onClose: () -> Unit) {
 private fun ImportResult(status: ImportStatus) {
     when (status) {
         ImportStatus.Reading -> Text("Reading export…")
-        is ImportStatus.Problem -> Warning(status.message)
+        is ImportStatus.Problem -> Warning(status.message, Tone.Bad)
         is ImportStatus.Done -> with(status.result) {
-            Text(account.title, style = MaterialTheme.typography.titleLarge)
+            Text(account.title, style = MaterialTheme.typography.headlineSmall)
             Detail("${from.full()} – ${to.full()}")
-            Text("$added new, $known ${if (known == 1) "was" else "were"} already in T", style = MaterialTheme.typography.headlineSmall)
+            Text("$added new, $known ${if (known == 1) "was" else "were"} already in T", style = MaterialTheme.typography.titleMedium)
             balance?.let { Text("Balance on ${it.date.full()} · ${it.cents.euros()}") }
             gapCents?.let { Warning("Difference from the bank’s balance: ${it.euros()}. Check for missing or duplicate entries.") }
             if (notRead.isNotEmpty()) {
                 Warning("Lines T couldn’t read: ${notRead.size}. These are missing from the figures.")
-                Tile(Modifier.fillMaxWidth()) { notRead.forEach { Detail(it) } }
+                Column {
+                    notRead.forEach {
+                        Rule()
+                        Box(Modifier.padding(vertical = 8.dp)) { Detail(it) }
+                    }
+                }
             }
         }
     }

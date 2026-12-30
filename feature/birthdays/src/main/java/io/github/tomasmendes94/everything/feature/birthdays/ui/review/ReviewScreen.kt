@@ -7,16 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,17 +25,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.tomasmendes94.everything.core.ui.ButtonIcon
 import io.github.tomasmendes94.everything.core.ui.DropdownSelector
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.Note
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.SheetColumn
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTextField
-import io.github.tomasmendes94.everything.core.ui.Tint
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.birthdays.data.BirthdayRepository
 import io.github.tomasmendes94.everything.feature.birthdays.domain.PhoneNormalizer
 import io.github.tomasmendes94.everything.feature.birthdays.system.MessageLauncher
 import io.github.tomasmendes94.everything.feature.birthdays.ui.Format
 import io.github.tomasmendes94.everything.feature.birthdays.ui.components.ContactAvatar
-import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusChip
+import io.github.tomasmendes94.everything.feature.birthdays.ui.components.StatusTag
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
@@ -60,18 +61,16 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
     }
 
     TScreen(
-        "Birthday message", Tint.Birthdays, onBack, snackbar = snackbar,
+        "Birthday message", onBack, snackbar = snackbar,
     ) {
         val message = text
         when {
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            contact == null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text("This contact is not in this device's contacts.")
-            }
+            contact == null -> Text("This contact is not in this device's contacts.", Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
             message == null -> Unit // text is filled in by the LaunchedEffect above on the next frame
-            else -> SheetColumn {
+            else -> SheetColumn(spacing = 16.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     ContactAvatar(contact.photoUri, contact.name, size = 56.dp)
                     Column {
@@ -79,16 +78,16 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
                         state.occurrence?.let { occ ->
                             Text(
                                 listOfNotNull(whenText(occ), contact.ageTurning(occ.year)?.let { "turns $it" }).joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
 
                 state.status?.let { status ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusChip(status)
-                        TextButton(onClick = vm::undo) { Text("Undo") }
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        StatusTag(status)
+                        LinkButton("Undo", onClick = vm::undo, goes = false)
                     }
                 }
 
@@ -105,13 +104,9 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else if (number != null) {
-                    Text("To: ${PhoneNormalizer.display(number)}", style = MaterialTheme.typography.bodyLarge)
+                    Text("To: ${PhoneNormalizer.display(number)}", style = MaterialTheme.typography.titleMedium)
                 } else if (state.phones != null) {
-                    Text(
-                        "No usable phone number for this contact. WhatsApp will open its chat picker; SMS lets you choose the recipient.",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    Note(Tone.Warn, "WhatsApp will open its chat picker; SMS lets you choose the recipient.", title = "No usable phone number for this contact")
                 }
 
                 TTextField(
@@ -121,11 +116,11 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = { text = vm.templateMessage(contact) }) { Text("Reset to template") }
+                LinkButton("Reset to template", onClick = { text = vm.templateMessage(contact) }, goes = false)
 
                 val hasWhatsApp = remember { MessageLauncher.whatsAppPackage(context) != null }
                 if (hasWhatsApp) {
-                    Button(
+                    PrimaryButton(
                         onClick = {
                             if (MessageLauncher.openWhatsApp(context, number, message)) {
                                 vm.markSent()
@@ -136,13 +131,13 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
                         enabled = message.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                        Text("Send via WhatsApp", Modifier.padding(start = 8.dp))
+                        ButtonIcon(TIcons.Send)
+                        Text("Send via WhatsApp")
                     }
                 } else {
-                    Text("WhatsApp isn't installed on this device.", color = MaterialTheme.colorScheme.error)
+                    Note(Tone.Warn, "You can send it as an SMS.", title = "WhatsApp isn't installed on this device")
                 }
-                FilledTonalButton(
+                SecondButton(
                     onClick = {
                         if (MessageLauncher.openSms(context, number, message)) {
                             vm.markSent()
@@ -154,7 +149,7 @@ fun ReviewScreen(repository: BirthdayRepository, lookupKey: String, occurrenceYe
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Send via SMS") }
                 if (state.status == null) {
-                    TextButton(onClick = vm::skip, modifier = Modifier.fillMaxWidth()) { Text("Skip this year") }
+                    QuietButton("Skip this year", onClick = vm::skip, Modifier.fillMaxWidth())
                 }
                 Text(
                     "WhatsApp (or your SMS app) opens with the message ready: tap Send there. This birthday is then " +

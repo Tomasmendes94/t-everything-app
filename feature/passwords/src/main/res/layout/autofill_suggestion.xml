@@ -15,8 +15,8 @@
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/ic_key"
-        android:tint="#1E2F8C"
+        android:src="@drawable/t_key"
+        android:tint="#143D70"
         tools:ignore="UseAppTint" />
 
     <LinearLayout
@@ -32,7 +32,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#1B1C22"
+            android:textColor="#102C42"
             android:textSize="16sp" />
 
         <TextView
@@ -41,7 +41,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#555866"
+            android:textColor="#485F70"
             android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

@@ -12,14 +12,14 @@ class TextsTest {
 
     @Test
     fun `money is written as on the phone`() {
-        assertEquals("1.235\u00a0€", euros(123450))
-        assertEquals("−12,50\u00a0€", euros(-1250, whole = false))
-        assertEquals("0\u00a0€", euros(-20))
+        assertEquals("1.234,50\u00a0€", euros(123450))
+        assertEquals("−12,50\u00a0€", euros(-1250))
+        assertEquals("−0,20\u00a0€", euros(-20))
     }
 
     @Test
     fun `the budget says what is left, of what, and as of when`() {
-        assertEquals(BudgetText("Left to spend", "413\u00a0€", "of 900\u00a0€ this month", "As of 3 Jan", false), budgetText(money, today))
+        assertEquals(BudgetText("Left to spend", "412,50\u00a0€", "of 900,00\u00a0€ this month", "As of 3 Jan", false), budgetText(money, today))
         assertEquals("Old: as of 3 Jan", budgetText(money.copy(old = true), today).asOf)
         assertEquals("Over the limit" to true, budgetText(money.copy(leftCents = -100), today).let { it.title to it.warn })
         assertEquals("Cash shortfall", budgetText(money.copy(leftCents = -100, leftByCash = true), today).title)

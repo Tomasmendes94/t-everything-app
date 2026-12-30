@@ -4,8 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,10 +16,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.ui.DangerButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.SectionCard
+import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.money.bank.BankException
 import io.github.tomasmendes94.everything.feature.money.bank.BankLink
 import io.github.tomasmendes94.everything.feature.money.bank.BankState
@@ -75,21 +81,21 @@ internal fun BankSection(bank: BankLink, today: LocalDate) {
                 if (balanceOnly) Detail("T only gets the cash balance this way. Keep adding exports for what you spent and invested.")
             }
             is BankState.Connected -> {
-                Text(if (expired) "Permission ended ${link.until.full()}" else "Connected until ${link.until.full()}")
+                if (expired) Late("Permission ended ${link.until.full()}") else Text("Connected until ${link.until.full()}")
                 Detail(link.lastSync?.let { "Last sync · ${it.atZone(ZoneId.systemDefault()).format(syncTime)}" } ?: "No updates yet")
             }
         }
-        (problem ?: connected?.problem)?.let { Warning(it) }
+        (problem ?: connected?.problem)?.let { Warning(it, Tone.Bad) }
         if (busy) Detail("Please wait…")
         result?.let { Detail(it) }
         if (link != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp)) {
                 if (connected == null || expired) {
-                    FilledTonalButton(enabled = !busy, onClick = {
+                    SecondButton(enabled = !busy, onClick = {
                         runAction { context.startActivity(Intent(Intent.ACTION_VIEW, bank.start())) }
                     }) { Text(if (expired) "Reconnect" else "Connect $name") }
                 } else {
-                    FilledTonalButton(enabled = !busy, onClick = {
+                    SecondButton(enabled = !busy, onClick = {
                         runAction {
                             result = when (val added = bank.sync()) {
                                 null, 0 -> "Up to date"
@@ -99,7 +105,7 @@ internal fun BankSection(bank: BankLink, today: LocalDate) {
                         }
                     }) { Text("Update now") }
                 }
-                if (connected != null) TextButton(enabled = !busy, onClick = { confirm = true }) { Text("Disconnect") }
+                if (connected != null) DangerButton(enabled = !busy, onClick = { confirm = true }) { Text("Disconnect") }
             }
         }
     }
@@ -112,9 +118,9 @@ internal fun BankSection(bank: BankLink, today: LocalDate) {
                 TextButton(onClick = {
                     confirm = false
                     runAction { bank.disconnect() }
-                }) { Text("Disconnect") }
+                }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+            dismissButton = { QuietButton("Cancel", { confirm = false }) },
         )
     }
 }

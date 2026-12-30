@@ -3,22 +3,17 @@ package io.github.tomasmendes94.everything.feature.passwords.pc
 import android.Manifest.permission.CAMERA
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -30,17 +25,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
-import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.MonoText
+import io.github.tomasmendes94.everything.core.ui.PrimaryButton
+import io.github.tomasmendes94.everything.core.ui.QuietButton
+import io.github.tomasmendes94.everything.core.ui.Rule
+import io.github.tomasmendes94.everything.core.ui.SecondButton
 import io.github.tomasmendes94.everything.core.ui.TScreen
-import io.github.tomasmendes94.everything.core.ui.Tag
-import io.github.tomasmendes94.everything.core.ui.Tint
 import io.github.tomasmendes94.everything.core.ui.Tone
-import io.github.tomasmendes94.everything.core.ui.TwoLines
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
 import io.github.tomasmendes94.everything.core.vault.ForPc
 import io.github.tomasmendes94.everything.core.vault.Login
@@ -53,17 +49,22 @@ import io.github.tomasmendes94.everything.feature.passwords.autofill.Autofill
 import io.github.tomasmendes94.everything.feature.passwords.autofill.Fit
 import io.github.tomasmendes94.everything.feature.passwords.autofill.MAYBE_OLD
 import io.github.tomasmendes94.everything.feature.passwords.autofill.WHEN_UNLOCKED
+import io.github.tomasmendes94.everything.feature.passwords.autofill.hosts
 import io.github.tomasmendes94.everything.feature.passwords.domain.name
 import io.github.tomasmendes94.everything.feature.passwords.domain.search
-import io.github.tomasmendes94.everything.feature.passwords.domain.shown
+import io.github.tomasmendes94.everything.feature.passwords.ui.AboveList
 import io.github.tomasmendes94.everything.feature.passwords.ui.Approve
 import io.github.tomasmendes94.everything.feature.passwords.ui.Detail
-import io.github.tomasmendes94.everything.feature.passwords.ui.Letter
+import io.github.tomasmendes94.everything.feature.passwords.ui.Hosts
+import io.github.tomasmendes94.everything.feature.passwords.ui.ListOfLogins
+import io.github.tomasmendes94.everything.feature.passwords.ui.LoginRow
+import io.github.tomasmendes94.everything.feature.passwords.ui.Notice
 import io.github.tomasmendes94.everything.feature.passwords.ui.Page
-import io.github.tomasmendes94.everything.feature.passwords.ui.PlainField
 import io.github.tomasmendes94.everything.feature.passwords.ui.Problem
 import io.github.tomasmendes94.everything.feature.passwords.ui.Proof
-import io.github.tomasmendes94.everything.feature.passwords.ui.WorkButton
+import io.github.tomasmendes94.everything.feature.passwords.ui.SearchField
+import io.github.tomasmendes94.everything.feature.passwords.ui.Step
+import io.github.tomasmendes94.everything.feature.passwords.ui.Wide
 import io.github.tomasmendes94.everything.feature.passwords.ui.count
 import io.github.tomasmendes94.everything.feature.passwords.ui.kept
 import io.github.tomasmendes94.everything.feature.passwords.ui.keptScope
@@ -74,14 +75,14 @@ private const val TITLE = "Send to a PC"
 
 /**
  * One login to a web page on a PC (backend/share): scan its code, choose, approve. [onSettle] opens a login with two versions, where the owner chooses
- * one.
+ * one. [first] is the login that you came from, if any.
  */
 @Composable
-internal fun SendScreen(vault: Vault, autofill: Autofill, share: Share, onSettle: (String) -> Unit, onBack: () -> Unit) {
+internal fun SendScreen(vault: Vault, autofill: Autofill, share: Share, first: String?, onSettle: (String) -> Unit, onBack: () -> Unit) {
     val logins by vault.logins.collectAsStateWithLifecycle()
     val scope = keptScope()
     var code by kept<MutableState<PcCode?>>("code") { mutableStateOf(null) }
-    var chosen by kept<MutableState<String?>>("chosen") { mutableStateOf(null) }
+    var chosen by kept<MutableState<String?>>("chosen") { mutableStateOf(first) }
     var password by kept("password") { mutableStateOf("") }
     var busy by kept("busy") { mutableStateOf(false) }
     var news by kept("news") { mutableStateOf(true) }
@@ -155,7 +156,7 @@ internal fun SendScreen(vault: Vault, autofill: Autofill, share: Share, onSettle
             failed = null
             if (it.versions.size > 1) onSettle(it.id) else chosen = it.id
         }
-        else -> ApproveLogin(vault, login, news, password, { password = it }, busy, problem ?: failed, onProblem = { problem = it }, ::send, onOther = back, back)
+        else -> ApproveLogin(vault, login, news, "The PC with the code that you scanned", share.page, password, { password = it }, busy, problem ?: failed, onProblem = { problem = it }, ::send, onOther = back, back)
     }
 }
 
@@ -178,7 +179,7 @@ internal val Saved.never get() = versions.any { it.login?.neverToPc == true }
 private fun Scan(page: String, forLogin: String?, failed: String?, onBack: () -> Unit, onCode: (PcCode) -> Unit) = Page(TITLE, onBack) {
     Problem(failed)
     Text("On the PC, open this page, and scan the code that it shows:")
-    Text(page, style = MaterialTheme.typography.titleLarge)
+    Text(page, style = MonoText.copy(fontWeight = FontWeight.Bold))
     if (forLogin != null) Detail("For “$forLogin”")
     CodeCamera { text -> PcCode.read(text)?.also(onCode) != null }
 }
@@ -206,17 +207,18 @@ internal fun CodeCamera(onText: (String) -> Boolean) {
         if (other) Problem("That QR code is not one of T’s.")
     } else {
         Detail("T needs the camera for this. It looks for the code and keeps no pictures.")
-        Button(ask) { Text("Use the camera") }
+        PrimaryButton(ask, Wide) { Text("Use the camera") }
     }
 }
 
-/** With a [question] of an agent, the logins for its site come first. */
+/** With a [question] of an agent, the logins for its site come first. [who] asks it. */
 @Composable
 internal fun ChooseLogin(
     logins: List<Saved>,
     news: Boolean,
     onBack: () -> Unit,
     question: Question? = null,
+    who: String = "",
     problem: String? = null,
     busy: Boolean = false,
     onRefuse: () -> Unit = {},
@@ -226,47 +228,51 @@ internal fun ChooseLogin(
     val (left, good) = logins.partition { it.never }
     val found = remember(good, query, question) { good.search(query).let { all -> if (question == null) all else all.sortedBy { it.fit(question) } } }
     TScreen(
-        "Choose a login", Tint.Passwords, onBack,
-        header = {
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), Alignment.TopCenter) {
-                PlainField("Search", query, { query = it }, Modifier.widthIn(max = FORM_WIDTH))
+        "Choose a login", onBack,
+        header = if (question == null) ({ AboveList { SearchField(query) { query = it } } }) else null,
+        bottomBar = {
+            if (question != null) Column(Modifier.navigationBarsPadding()) {
+                Rule()
+                QuietButton("Refuse", onRefuse, Wide.heightIn(min = 52.dp), enabled = !busy)
             }
         },
     ) {
-        Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = FORM_WIDTH).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (question != null) item {
-                    Column(Modifier.padding(bottom = 8.dp)) {
-                        Asks(question)
-                        Problem(problem)
-                        TextButton(onRefuse, enabled = !busy) { Text("Refuse") }
-                    }
-                }
-                if (left.isNotEmpty()) item { Note("Left out: ${count(left.size, "login")} marked “Never send to a PC”.") }
-                if (!news) item { Note(MAYBE_OLD) }
-                itemsIndexed(found, key = { _, saved -> saved.id }) { i, saved ->
-                    val login = saved.shown
-                    GroupRow(groupShape(i, found.size), onClick = { if (!busy) onChoose(saved) }) {
-                        Letter(login.name)
-                        TwoLines(login.name, login.username.ifBlank { null }.takeIf { it != login.name })
-                        if (question != null && saved.fit(question) == Fit.YES) Tag(if (question.asker == null) "This name" else "This site", Tone.Teal)
-                        if (saved.versions.size > 1) Tag("Two versions", Tone.Amber)
-                    }
-                }
-                if (found.isEmpty()) item { Detail(if (good.isEmpty()) "There is no login to send." else "Nothing found") }
+        ListOfLogins {
+            if (question != null) item {
+                Asks(who, question.wanted, question)
+                Problem(problem)
+                Text("3 · Which login", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Here and not above the list: with the steps there, a phone on its side has no room for the logins.
+                SearchField(query) { query = it }
             }
+            if (left.isNotEmpty()) item { Beside("Left out: ${count(left.size, "login")} marked “Never send to a PC”.") }
+            if (!news) item { Beside(MAYBE_OLD) }
+            items(found, key = { it.id }) { saved ->
+                LoginRow(
+                    saved, "", onClick = { if (!busy) onChoose(saved) },
+                    tag = if (question == null || saved.fit(question) != Fit.YES) null else if (question.asker == null) "This name" else "This site",
+                )
+            }
+            if (found.isEmpty()) item { Detail(if (good.isEmpty()) "There is no login to send." else "Nothing found") }
         }
     }
 }
 
 @Composable
-private fun Note(text: String) = Box(Modifier.padding(bottom = 8.dp)) { Detail(text) }
+private fun Beside(text: String) = Box(Modifier.padding(vertical = 8.dp)) { Detail(text) }
 
+/** The first two steps. Without a [question], [where] is the page that shows the code. */
 @Composable
-private fun Asks(question: Question) {
-    Text(if (question.asker == null) "${question.source} asks for" else "${question.source} asks for a login for")
-    Text(question.wanted, style = MaterialTheme.typography.titleLarge)
-    if (question.use != null) Text("What for: ${question.use}")
+private fun Asks(who: String, where: String, question: Question?) = Column {
+    val inFile = question != null && question.asker == null
+    Step(1, "Who asks") {
+        Text(who, style = MaterialTheme.typography.titleMedium)
+        if (inFile) Text("Asks for “$where”")
+        if (question?.use != null) Text("What for: ${question.use}")
+    }
+    Step(2, "Where") {
+        if (inFile) Text("In a file on the PC", style = MaterialTheme.typography.titleMedium) else Text(where, style = MonoText.copy(fontWeight = FontWeight.Bold))
+    }
 }
 
 @Composable
@@ -274,6 +280,8 @@ internal fun ApproveLogin(
     vault: Vault,
     login: Login,
     news: Boolean,
+    who: String,
+    where: String,
     password: String,
     onPassword: (String) -> Unit,
     busy: Boolean,
@@ -285,23 +293,30 @@ internal fun ApproveLogin(
     question: Question? = null,
     onRefuse: () -> Unit = {},
 ) = Page(if (question == null) TITLE else "Login for an agent", onBack) {
-    if (question != null) Asks(question)
     val what = listOfNotNull("username".takeIf { login.username.isNotEmpty() }, "password".takeIf { login.password.isNotEmpty() })
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Letter(login.name)
-        TwoLines(login.name, login.username.ifBlank { null })
+    Column {
+        Asks(who, where, question)
+        Step(3, "Which login", end = { LinkButton("Change", onOther, goes = false, enabled = !busy) }) {
+            Text(login.name, style = MaterialTheme.typography.titleMedium)
+            if (login.username.isNotBlank()) Detail(login.username)
+        }
     }
     if (what.isEmpty()) {
         Text("This login has no username and no password, so there is nothing to send.")
     } else {
-        Text("The PC gets the ${what.joinToString(" and ")} of “${login.name}”.", style = MaterialTheme.typography.titleLarge)
-        if (question == null) {
-            Text("The page shows this for 30 seconds. But whoever controls that PC can keep it.")
-        } else if (question.asker == null) {
-            Problem("It is saved in a file on the PC. The agent, and every program that runs there as you, can read it until it is deleted.")
-        } else {
-            if (question.asker.fit(login) != Fit.YES) Problem("This login is not saved for ${question.wanted}. Send it only when you are sure.")
-            Text("A program types it into the page and does not show it to the agent. But whoever controls that PC can keep it.")
+        if (question?.asker != null && question.asker.fit(login) != Fit.YES) {
+            Notice(Tone.Bad, "Look at the site") { Text("This login is not saved for ${question.wanted}. Send it only when you are sure.") }
+            login.hosts().let { if (question.wanted !in it) Hosts(question.wanted, it) }
+        }
+        Notice(if (question != null && question.asker == null) Tone.Bad else Tone.Warn, "4 · What happens") {
+            Text("The PC gets the ${what.joinToString(" and ")} of “${login.name}”.")
+            Text(
+                when {
+                    question == null -> "The page shows this for 30 seconds. But whoever controls that PC can keep it."
+                    question.asker == null -> "It is saved in a file on the PC. The agent, and every program that runs there as you, can read it until it is deleted."
+                    else -> "A program types it into the page and does not show it to the agent. But whoever controls that PC can keep it."
+                },
+            )
         }
         if (!news) Detail(MAYBE_OLD)
         Problem(problem)
@@ -314,15 +329,14 @@ internal fun ApproveLogin(
             }
         }
     }
-    TextButton(onOther, enabled = !busy) { Text("Choose another login") }
-    if (question != null) TextButton(onRefuse, enabled = !busy) { Text("Refuse") }
+    if (question != null) QuietButton("Refuse", onRefuse, Wide, enabled = !busy)
 }
 
 @Composable
 private fun Sent(onAgain: () -> Unit, onBack: () -> Unit) = Page(TITLE, onBack) {
-    Text("Sent", style = MaterialTheme.typography.titleLarge)
+    Text("Sent", style = MaterialTheme.typography.headlineSmall)
     Text("It shows on the PC within a few seconds, and is gone from the page 30 seconds later.")
     Detail("Nothing there? Then the page was closed or reloaded in the meantime. Send it again with its new code.")
-    Button(onBack) { Text("Done") }
-    TextButton(onAgain) { Text("Send another one") }
+    PrimaryButton(onBack, Wide) { Text("Done") }
+    SecondButton(onAgain, Wide) { Text("Send another one") }
 }

@@ -14,8 +14,8 @@ import io.github.tomasmendes94.everything.core.module.Priority
 import io.github.tomasmendes94.everything.core.module.Reminder
 import io.github.tomasmendes94.everything.core.push.PushAddress
 import io.github.tomasmendes94.everything.core.push.PushReceiver
-import io.github.tomasmendes94.everything.core.reminders.R as ReminderIcons
 import io.github.tomasmendes94.everything.core.reminders.reminders
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.Tone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -40,7 +40,7 @@ class AlertsModule(private val context: Context, cloud: Cloud, private val scope
         }
     }
 
-    override val place = Place(ReminderIcons.drawable.ic_notification, Tone.Orange, Routes.HOME)
+    override val place = Place(TIcons.Bell, Tone.Navy, Routes.HOME)
     override val cardOptions = listOf(MOST)
 
     override fun NavGraphBuilder.screens(nav: NavController) {

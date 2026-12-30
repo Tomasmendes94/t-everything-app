@@ -3,20 +3,11 @@ package io.github.tomasmendes94.everything.feature.money.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -29,16 +20,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
-import io.github.tomasmendes94.everything.core.ui.FORM_WIDTH
-import io.github.tomasmendes94.everything.core.ui.GroupRow
+import io.github.tomasmendes94.everything.core.ui.Go
+import io.github.tomasmendes94.everything.core.ui.IconAction
+import io.github.tomasmendes94.everything.core.ui.LinkButton
+import io.github.tomasmendes94.everything.core.ui.TIcon
+import io.github.tomasmendes94.everything.core.ui.TIcons
+import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.core.ui.TwoLines
-import io.github.tomasmendes94.everything.core.ui.groupShape
 import io.github.tomasmendes94.everything.feature.money.data.Money
 import io.github.tomasmendes94.everything.feature.money.domain.Category
 import io.github.tomasmendes94.everything.feature.money.domain.MonthView
+import io.github.tomasmendes94.everything.feature.money.domain.Shop
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -66,72 +64,72 @@ internal fun ActivityTab(
     val source = if (searching) all?.entries else view?.entries
     val entries = remember(source, pending) { source.orEmpty().map { pending?.preview(it) ?: it } }
     val matching = remember(entries, search, category) { entries.filter { it.matches(search.trim(), category) } }
-    val days = remember(matching, check) { matching.filter { !check || it.unsure }.groupBy { it.movement.date } }
+    val unsure = matching.count { it.unsure }
+    val shown = if (check) matching.filter { it.unsure } else matching
     val shops = remember(all, search, category, check) {
         if (category != null || check) emptyList() else all?.shops.orEmpty().filter { it.name.contains(search.trim(), ignoreCase = true) }.take(SHOPS)
     }
 
-    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.imePadding()) {
         key(month) {
-            LazyColumn(
-                Modifier.widthIn(max = FORM_WIDTH).fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+            RowList {
                 item {
-                    if (searching) Box(Modifier.heightIn(min = 52.dp), Alignment.CenterStart) { Text("All months", style = MaterialTheme.typography.headlineSmall) }
+                    if (searching) Box(Modifier.heightIn(min = 52.dp), Alignment.CenterStart) { Text("All months", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall) }
                     else stepper()
                 }
                 item {
                     TTextField(
-                        search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Search all months") },
-                        trailingIcon = {
-                            if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Clear, "Clear search") }
-                        },
+                        search, { search = it }, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp).semantics { contentDescription = "Search all months" }, singleLine = true,
+                        placeholder = { Text("Search all months or amount") },
+                        leadingIcon = { TIcon(TIcons.Search, null) },
+                        trailingIcon = if (search.isEmpty()) null else ({ IconAction(TIcons.Close, "Clear search", { search = "" }) }),
                     )
                 }
                 if (source == null) {
                     item { Detail("Loading…") }
                 } else {
-                    item {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ChoiceChip(check, { check = !check }, "To check (${matching.count { it.unsure }})")
+                    if (unsure > 0) item {
+                        Warning("${payments(unsure)} to check") { LinkButton("Sort", onSort) }
+                    }
+                    if (unsure > 0 || check || category != null) item {
+                        FlowRow(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                            if (unsure > 0 || check) ChoiceChip(check, { check = !check }, "Only to check")
                             if (category != null) ChoiceChip(true, onClear, "${category.title} ×")
                         }
                     }
-                    if (check) item { FilledTonalButton(onClick = onSort) { Text("Sort by shop, all months") } }
                     if (shops.isNotEmpty()) {
-                        item { Text("Shops", Modifier.padding(top = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium) }
-                        itemsIndexed(shops, key = { _, it -> "shop ${it.key}" }) { index, shop ->
-                            GroupRow(groupShape(index, shops.size), onClick = { onShop(shop.key) }) {
-                                TwoLines(shop.name, payments(shop.payments), maxLines = 2)
-                                Text(shop.cents.euros(), style = MaterialTheme.typography.titleMedium)
-                            }
-                        }
+                        item { PartTitle("Shops") }
+                        items(shops, key = { "shop ${it.key}" }) { ShopRow(it) { onShop(it.key) } }
+                        item { PartTitle("Payments") }
                     }
-                    if (days.isEmpty()) item {
+                    if (shown.isEmpty()) item {
                         Detail(when {
                             searching || category != null -> "No matching entries."
                             check -> "Nothing to check this month."
                             else -> "No entries this month."
                         })
                     }
-                    days.forEach { (date, items) ->
-                        item { Text(if (date.year == today.year) date.short() else date.full(), Modifier.padding(top = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium) }
-                        itemsIndexed(items, key = { _, it -> it.movement.id }) { index, entry ->
-                            EntryRow(entry, entry.merchant.ifBlank { entry.movement.text }, groupShape(index, items.size)) {
-                                snackbar.currentSnackbarData?.dismiss()
-                                selected = entry.movement.id
-                            }
+                    items(shown, key = { it.movement.id }) { entry ->
+                        EntryRow(entry, today, entry.merchant.ifBlank { entry.movement.text }, "${entry.category.title} · ${entry.movement.account.title}") {
+                            snackbar.currentSnackbarData?.dismiss()
+                            selected = entry.movement.id
                         }
                     }
+                    // An older month can still have some.
+                    if (unsure == 0 && !searching && category == null) item { LinkButton("Sort by shop, all months", onSort) }
                 }
             }
         }
     }
 
     EntrySheets(money, entries.firstOrNull { it.movement.id == selected }, onDismiss = { selected = null }, onChoose = { pending = it }, onShop = onShop)
+}
+
+@Composable
+internal fun ShopRow(shop: Shop, onClick: () -> Unit) = TRow(onClick) {
+    TwoLines(shop.name, payments(shop.payments), maxLines = 2)
+    Amount(shop.cents)
+    Go()
 }
 
 /** How many shops a search shows above the payments. */

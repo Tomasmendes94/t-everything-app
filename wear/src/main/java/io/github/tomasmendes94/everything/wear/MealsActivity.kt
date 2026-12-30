@@ -42,21 +42,22 @@ private fun Meals(phone: Phone) {
     val scope = rememberCoroutineScope()
     ScreenScaffold(list) { padding ->
         TransformingLazyColumn(state = list, contentPadding = padding, horizontalAlignment = Alignment.CenterHorizontally) {
-            item { Text("Log a meal", style = MaterialTheme.typography.titleMedium) }
+            item { Kicker("Log a meal") }
             diary.undoable(now)?.let { last ->
-                item { Button(onClick = { phone.undo(last.id) }, Modifier.fillMaxWidth()) { OneLine("Undo ${last.name ?: last.kcal}") } }
+                item { FilledTonalButton(onClick = { phone.undo(last.id) }, Modifier.fillMaxWidth()) { OneLine("Undo ${last.name ?: last.kcal}") } }
             }
             val meals = diary.meals(now.hour)
             if (meals.isEmpty()) item { Small(if (diary.day == null) "Open T on your phone" else NO_MEALS) }
             items(meals) { meal ->
-                FilledTonalButton(
+                Button(
                     onClick = {
                         phone.add(meal)
                         // Undo is there.
                         scope.launch { list.scrollToItem(0) }
                     },
                     Modifier.fillMaxWidth(),
-                    secondaryLabel = { Text("${kcal(meal.kcal)} kcal") },
+                    colors = mealColors(),
+                    secondaryLabel = { Text("+${kcal(meal.kcal)} kcal") },
                     label = { OneLine(meal.name) },
                 )
             }

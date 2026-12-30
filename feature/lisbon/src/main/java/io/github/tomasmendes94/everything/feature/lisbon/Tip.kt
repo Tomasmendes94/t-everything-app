@@ -2,7 +2,7 @@ package io.github.tomasmendes94.everything.feature.lisbon
 
 import androidx.annotation.DrawableRes
 import io.github.tomasmendes94.everything.core.data.Fields
-import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.core.ui.TIcons
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -14,21 +14,21 @@ import java.time.temporal.TemporalAdjusters
 //   modules/lisbon/jobs/events    how the last run went
 
 /** What sort of event it is. [Tip.kind] comes from the same list in backend/lisbon/check.mjs. */
-enum class Kind(val key: String, val label: String, @DrawableRes val icon: Int, val tone: Tone) {
-    MARKET("market", "Mercado", R.drawable.ic_storefront, Tone.Amber),
-    MUSIC("music", "Música", R.drawable.ic_music_note, Tone.Violet),
-    NIGHTLIFE("nightlife", "Noite", R.drawable.ic_nightlife, Tone.Indigo),
-    TECH("tech", "Tecnologia", R.drawable.ic_computer, Tone.Indigo),
-    FOOD("food", "Comida", R.drawable.ic_restaurant, Tone.Orange),
-    OUTDOORS("outdoors", "Ar livre", R.drawable.ic_forest, Tone.Teal),
-    ART("art", "Arte", R.drawable.ic_palette, Tone.Pink),
-    STAGE("stage", "Palco", R.drawable.ic_theater_comedy, Tone.Pink),
-    FILM("film", "Cinema", R.drawable.ic_movie, Tone.Indigo),
-    TALK("talk", "Conversa", R.drawable.ic_forum, Tone.Teal),
-    WORKSHOP("workshop", "Workshop", R.drawable.ic_construction, Tone.Orange),
-    FESTIVAL("festival", "Festival", R.drawable.ic_celebration, Tone.Violet),
-    SPORT("sport", "Desporto", R.drawable.ic_sports_soccer, Tone.Teal),
-    OTHER("other", "Outro", R.drawable.ic_explore, Tone.Amber),
+enum class Kind(val key: String, val label: String, @DrawableRes val icon: Int) {
+    MARKET("market", "Mercado", R.drawable.ic_storefront),
+    MUSIC("music", "Música", R.drawable.ic_music_note),
+    NIGHTLIFE("nightlife", "Noite", R.drawable.ic_nightlife),
+    TECH("tech", "Tecnologia", TIcons.Computer),
+    FOOD("food", "Comida", TIcons.Meal),
+    OUTDOORS("outdoors", "Ar livre", R.drawable.ic_forest),
+    ART("art", "Arte", R.drawable.ic_palette),
+    STAGE("stage", "Palco", R.drawable.ic_theater_comedy),
+    FILM("film", "Cinema", R.drawable.ic_movie),
+    TALK("talk", "Conversa", TIcons.Bubble),
+    WORKSHOP("workshop", "Workshop", R.drawable.ic_construction),
+    FESTIVAL("festival", "Festival", R.drawable.ic_celebration),
+    SPORT("sport", "Desporto", TIcons.Run),
+    OTHER("other", "Outro", TIcons.Place),
 }
 
 enum class Opinion(val key: String) { INTERESTED("interested"), NO("no") }

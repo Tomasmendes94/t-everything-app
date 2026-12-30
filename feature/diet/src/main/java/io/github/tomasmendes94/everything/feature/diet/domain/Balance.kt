@@ -88,8 +88,8 @@ internal fun average(days: List<DayBalance>): Average? {
 internal fun usualBurned(days: List<DayBalance>): Burned? = days.dropLast(1).takeLast(7).mapNotNull { it.burned }.ifEmpty { null }
     ?.let { known -> Burned(known.map { it.kcal }.average().roundToInt(), known.any { it.estimated }) }
 
-/** What the balance says your weight did, against what the scale says. */
-internal data class ScaleCheck(val expectedKg: Double, val actualKg: Double) {
+/** What the balance says your weight did between two times on the scale, against what the scale says. */
+internal data class ScaleCheck(val expectedKg: Double, val actualKg: Double, val from: LocalDate, val to: LocalDate) {
     val agrees get() = abs(expectedKg - actualKg) <= 1.0
 }
 
@@ -107,5 +107,5 @@ internal fun scaleCheck(days: List<DayBalance>, weights: List<Weight>, today: Lo
     if (between < 14) return null
     val average = average(days.filter { it.date >= first.date && it.date < last.date }) ?: return null
     if (average.daysCounted < between * 2 / 3) return null
-    return ScaleCheck(average.balance * between / KCAL_PER_KG, last.kg - first.kg)
+    return ScaleCheck(average.balance * between / KCAL_PER_KG, last.kg - first.kg, first.date, last.date)
 }

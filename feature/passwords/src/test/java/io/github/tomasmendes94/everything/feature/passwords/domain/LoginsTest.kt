@@ -93,4 +93,24 @@ class LoginsTest {
         assertEquals(mine.extra + ("AndroidApp_1" to "com.example.b"), takeTheirs(mine, theirs).extra)
         assertEquals(emptyList<String>(), lostByTakingTheirs(mine, theirs))
     }
+
+    /** The letters that [differing] marks, in both. */
+    private fun marked(one: String, other: String) = differing(one, other).let { (here, there) -> here.joinToString("") { "${one[it]}" } to there.joinToString("") { "${other[it]}" } }
+
+    @Test
+    fun `the letters that differ in a look-alike are found`() {
+        assertEquals(setOf(4) to setOf(4), differing("harb0ur.example.com", "harbour.example.com"))
+        assertEquals("01" to "ol", marked("harb0ur.examp1e.com", "harbour.example.com"))
+        assertEquals("rn" to "m", marked("rnarket.example.com", "market.example.com"))
+        assertEquals("" to "u", marked("harbor.example.com", "harbour.example.com"))
+    }
+
+    @Test
+    fun `what a host has more or a whole other name is all marked, and nothing of the same one`() {
+        assertEquals("login." to "", marked("login.harbour.example.com", "harbour.example.com"))
+        assertEquals("" to ":8443", marked("harbour.example.com", "harbour.example.com:8443"))
+        assertEquals("bank" to "harbour", marked("bank.example.com", "harbour.example.com"))
+        assertEquals("" to "", marked("harbour.example.com", "harbour.example.com"))
+        assertEquals("" to "a", marked("aa.com", "aaa.com"))
+    }
 }
