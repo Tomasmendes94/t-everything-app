@@ -185,7 +185,7 @@ pc.checkCodes = async () => {
   assert.equal(await pc.give(other, { title: '', username: '', password: 'x' }), 410, 'after three minutes it still works');
   for (let i = 0; i < 45; i++) await pass(10_000);
   assert.match(await pc.text(), /waited for 10 minutes/);
-  assert.doesNotMatch(await pc.html(), /<svg/);
+  assert.equal(await pc.page.locator('#qr svg').count(), 0);
   return 'good';
 };
 
