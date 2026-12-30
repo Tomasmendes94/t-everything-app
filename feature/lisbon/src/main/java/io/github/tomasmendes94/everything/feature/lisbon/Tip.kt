@@ -31,6 +31,9 @@ enum class Kind(val key: String, val label: String, @DrawableRes val icon: Int) 
     OTHER("other", "Outro", TIcons.Place),
 }
 
+/** Where it is. [isNear] when only the town is known: then this is the middle of it. */
+data class Spot(val lat: Double, val lng: Double, val isNear: Boolean)
+
 enum class Opinion(val key: String) { INTERESTED("interested"), NO("no") }
 
 data class Tip(
@@ -45,6 +48,7 @@ data class Tip(
     val time: LocalTime?,
     val place: String?,
     val area: String?,
+    val spot: Spot?,
     val price: String?,
     val summary: String,
     /** Only if there is something to do for it, such as booking. */
@@ -70,6 +74,7 @@ data class Tip(
                 time = fields.text("time")?.let { runCatching { LocalTime.parse(it) }.getOrNull() },
                 place = fields.text("place"),
                 area = fields.text("area"),
+                spot = spot(fields),
                 price = fields.text("price"),
                 summary = fields.text("summary").orEmpty(),
                 howToGetIn = fields.text("howToGetIn"),
@@ -80,6 +85,12 @@ data class Tip(
         }
 
         private fun Fields.text(name: String) = (this[name] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+
+        private fun spot(fields: Fields): Spot? {
+            val lat = (fields["lat"] as? Number)?.toDouble() ?: return null
+            val lng = (fields["lng"] as? Number)?.toDouble() ?: return null
+            return Spot(lat, lng, isNear = fields["near"] == true)
+        }
 
         private fun day(value: Any?) = (value as? String)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     }

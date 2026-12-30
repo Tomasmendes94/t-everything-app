@@ -8,10 +8,11 @@ import { hunt as newHunt, pick } from './agent.mjs';
 import { checker } from './check.mjs';
 import { ZONE, addDays, today as dayNow } from './dates.mjs';
 import { set } from './firestore.mjs';
+import { places } from './places.mjs';
 import { collect as readCalendars } from './sources.mjs';
 
 const ROOT = 'modules/lisbon';
-const MODEL = 'gemini-helium';
+const MODELS = { agent: 'gemini-helium', check: 'gemini-helium', search: 'gemini-3.5-flash-lite' };
 const SHOWN_AGAIN_AFTER = 28; // days: a monthly market comes back, a long exhibition does not come every week
 const LIMITS = { searches: 30, pages: 25, proposals: 40, minutes: 10, score: 7 };
 
@@ -49,7 +50,8 @@ export function saleAlert(events, today) {
 export const isDone = async (database, today = dayNow()) => Boolean(await database.get(`${ROOT}/runs/${mondayOf(today)}`));
 
 /** From today to Sunday. Throws when nothing came of it, so that job.mjs counts it as failed. */
-export async function findWeek({ database, web, vertex, meter, alert, today = dayNow(), log = console.log, collect = readCalendars, hunt = newHunt }) {
+export async function findWeek({ database, web, vertex, meter, alert, today = dayNow(), log = console.log, collect = readCalendars, hunt = newHunt,
+  locate = places({ search: vertex.search, model: MODELS.search, log }), models = MODELS, limits = {} }) {
   const started = Date.now();
   const monday = mondayOf(today);
   const [from, to] = [today, addDays(monday, 6)];
@@ -65,24 +67,28 @@ export async function findWeek({ database, web, vertex, meter, alert, today = da
   const about = { today, from, to, area: config.area, taste: tasteWith(taste, earlier), startPages };
   const month = new Date(`${to}T12:00:00Z`).toLocaleDateString('pt-PT', { timeZone: ZONE, month: 'long', year: 'numeric' });
   const result = await hunt({
-    model: MODEL, thinking: 'LOW', searchModel: 'gemini-3.5-flash-lite', vertex, web, log,
-    check: checker({ web, ask: vertex.ask, model: MODEL, thinking: 'MINIMAL', ...about }),
+    model: models.agent, thinking: 'LOW', searchModel: models.search, vertex, web, log,
+    check: checker({ web, ask: vertex.ask, model: models.check, thinking: 'MINIMAL', ...about }),
     candidates: candidates.filter((event) => !skip.has(event.url)), skip: [...skip], seen: recent.map((event) => oneLine(event.title, 90)),
-    beats: beats.map((beat) => beat.replaceAll('{month}', month)), limits: { ...LIMITS, most }, ...about,
+    beats: beats.map((beat) => beat.replaceAll('{month}', month)), limits: { ...LIMITS, ...limits, most }, ...about,
   });
   const { picked } = pick(result.accepted.filter((event) => !skip.has(event.url)), most);
   const unread = Object.entries(report).filter(([, source]) => source.error).map(([name, source]) => `${name}: ${source.error}`);
   const run = {
     from, to, at: started, found: picked.length, refused: result.refused.length, ended: result.ended, unread, candidates: candidates.length,
-    seconds: Math.round((Date.now() - started) / 1000), dollars: Number(meter.total.dollars.toFixed(3)), googleQueries: meter.total.searches,
+    seconds: Math.round((Date.now() - started) / 1000), dollars: Number(meter.total.dollars.toFixed(3)), googleQueries: meter.total.searches, listPrice: meter.total.listPrice && Number(meter.total.listPrice.toFixed(3)),
   };
   log(JSON.stringify(run));
   if (!picked.length && result.ended !== 'finished') throw new Error(`No events: ${result.ended}`);
 
-  const writes = picked.map((event) => {
-    const { via, verdict, routine, refused, dateFrom, ...shown } = event;
+  // One after the other: the map service takes one question a second.
+  const points = [];
+  for (const event of picked) points.push(await locate(event));
+
+  const writes = picked.map((event, index) => {
+    const { via, verdict, routine, refused, dateFrom, geo, address, ...shown } = event;
     // date: the last day, so that T can ask for what is not over.
-    const fields = { ...shown, date: event.days.at(-1), foundOn: today, why: verdict };
+    const fields = { ...shown, date: event.days.at(-1), foundOn: today, why: verdict, ...points[index] };
     return set(`${ROOT}/events/${idOf(event)}`, fields, { only: Object.keys(fields) });
   });
   await database.commit(...writes, set(`${ROOT}/runs/${monday}`, run), set(`${ROOT}/job/known`, { urls: [...urls].slice(-9000).join('\n') }));

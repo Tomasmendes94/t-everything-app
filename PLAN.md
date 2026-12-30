@@ -211,7 +211,10 @@ logging or copying twice, even on two devices that are offline, never gives a me
 
 #### The job that keeps them fresh (decided and built on 2026-12-29)
 
-`backend/classes` is a Cloud Run job. At 07:00 and 15:00 Lisbon time it reads today and the next seven days: no AI, no browser, no login, about 75 to 100 requests one after
+**Since 2026-12-30 it runs on the owner's own computer**, started by a scheduled thread of T3 Code (`backend/classes/local.mjs`). The Cloud Run job is still there, with its schedule
+paused. The database, the alerts and the rest of the cloud stay as they were.
+
+`backend/classes` was made as a Cloud Run job. At 07:00 and 15:00 Lisbon time it reads today and the next seven days: no AI, no browser, no login, about 75 to 100 requests one after
 the other.
 
 - **T shows the saved list at once**, with its time, and still asks the site for the day that is open, because the free places change all day. If the site does not
@@ -675,9 +678,13 @@ You choose where each module is and how much of it you see. The bar was an open 
 
 ## 15. Lisbon (released as 0.25 on 2026-12-29)
 
-At most 20 tips a week for things to do in and around Lisbon. A Cloud Run job (`backend/lisbon`) finds them on Mondays, and `feature/lisbon` shows them:
+At most 20 tips a week for things to do in and around Lisbon. A job (`backend/lisbon`) finds them on Mondays, and `feature/lisbon` shows them:
 this week, plan ahead, and what you saved. How the job works, and what it costs: `backend/lisbon/README.md`.
 
+- **It runs on the owner's own computer** (decided on 2026-12-30), with the Claude subscription instead of Gemini on Vertex, started by a scheduled thread of T3 Code. The code keeps the
+  limits and does what the model asks; Claude gets no tools but web search, because pages are untrusted. The thread only starts it and sees its last line. The Cloud Run job is paused.
+- **The map** (2026-12-30): every tip of the tab as a stop, and a tap shows which ones. A broken line means that only the town is known. The job looks the places up in OpenStreetMap
+  and saves them with the tip. The map is MapLibre with the tiles of OpenFreeMap: no key, no account, no cost. It adds about 19 MB to the app.
 - **What you mark steers the next run**, with your taste, which is only in Firestore because this repo is public.
 - **A big show gets an alert when its ticket sale opens**, not in the week of the show.
 - **All in Portuguese** (2026-12-30), also the screen in T. Each tip has the picture of its page, or the icon of its kind, and an icon for when, where and how much. The device loads

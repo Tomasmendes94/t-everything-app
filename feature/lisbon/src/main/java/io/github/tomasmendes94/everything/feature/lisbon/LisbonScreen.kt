@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +86,14 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
     val today = rememberToday()
     val tips = remember(all, today) { all?.sorted(today) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var isMap by rememberSaveable { mutableStateOf(false) }
+    // The tips that you tapped on the map: more than one when they are in the same place.
+    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    fun showMap(tip: Tip?) {
+        chosen = listOfNotNull(tip?.id)
+        isMap = true
+    }
+    BackHandler(isMap) { isMap = false }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     fun hide(tip: Tip) {
@@ -98,11 +107,19 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
     }
     val counts = tips?.let { listOf(it.thisWeek.values.sumOf(List<Tip>::size), it.later.size, it.saved.size) }
     TScreen(
-        "Lisboa", onBack, subtitle = lastRun?.let(::updated), scene = Scene.LISBON, snackbar = snackbar,
+        "Lisboa", onBack, subtitle = lastRun?.let(::updated), snackbar = snackbar,
+        // The map gets the room of the picture.
+        scene = Scene.LISBON.takeUnless { isMap },
+        actions = {
+            if (isMap) IconAction(TIcons.Contents, "Ver a lista", { isMap = false }) else IconAction(R.drawable.ic_map, "Ver o mapa", { showMap(null) })
+        },
         part = tab,
         header = {
             val titles = listOf("Esta semana", "Mais tarde", "Guardados")
-            SegmentedTabs(titles.mapIndexed { i, title -> if (counts == null) title else "$title (${counts[i]})" }, tab, onSelect = { tab = it })
+            SegmentedTabs(titles.mapIndexed { i, title -> if (counts == null) title else "$title (${counts[i]})" }, tab, onSelect = {
+                tab = it
+                chosen = emptyList()
+            })
         },
     ) {
         if (tips == null) return@TScreen
@@ -116,11 +133,16 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
             1 -> "Nada para reservar já."
             else -> "Toca em Interessa-me numa sugestão para a guardares aqui."
         }
+        if (isMap) {
+            TipMap(days.values.flatten(), today, chosen, onChoose = { chosen = it })
+            return@TScreen
+        }
         TipList(nothing, days, today) { tip, wide ->
             Event(
                 tip, today, wide,
                 onInterested = { repository.say(tip, if (tip.opinion == Opinion.INTERESTED) null else Opinion.INTERESTED) },
                 onNo = { hide(tip) },
+                onMap = tip.spot?.let { { showMap(tip) } },
             )
         }
     }
@@ -164,10 +186,10 @@ private fun DayHeader(day: LocalDate, today: LocalDate) =
 /** The time, the price and the place are always in the same spot. A tap opens its page. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Event(tip: Tip, today: LocalDate, wide: Boolean, onInterested: () -> Unit, onNo: () -> Unit) {
+private fun Event(tip: Tip, today: LocalDate, wide: Boolean, onInterested: () -> Unit, onNo: () -> Unit, onMap: (() -> Unit)?) {
     val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().clickable { open(context, Intent(Intent.ACTION_VIEW, tip.link.toUri())) }) {
+    Column(Modifier.fillMaxWidth().clickable { openPage(context, tip) }) {
         Rule()
         Column(Modifier.padding(top = 16.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -179,7 +201,15 @@ private fun Event(tip: Tip, today: LocalDate, wide: Boolean, onInterested: () ->
                     }
                     Text(tip.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     val where = listOfNotNull(tip.whereText(), tip.moreText(today)?.replaceFirstChar { it.titlecase(PORTUGUESE) })
-                    if (where.isNotEmpty()) Text(where.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = muted)
+                    if (where.isNotEmpty() || onMap != null) {
+                        Row(
+                            if (onMap == null) Modifier else Modifier.fillMaxWidth().clickable(onClickLabel = "Ver no mapa", onClick = onMap).heightIn(min = 40.dp),
+                            Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                        ) {
+                            Text(where.joinToString(" · "), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = muted)
+                            if (onMap != null) TIcon(R.drawable.ic_map, "Ver no mapa", Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
             }
             if (tip.big) Text(tip.sale(today), style = MaterialTheme.typography.labelMedium, color = Palette.Teal)
@@ -205,7 +235,7 @@ private fun Event(tip: Tip, today: LocalDate, wide: Boolean, onInterested: () ->
 
 /** The picture of its page. The icon of its kind is behind it, for when there is none or it does not load. */
 @Composable
-private fun Picture(tip: Tip, size: Dp) {
+internal fun Picture(tip: Tip, size: Dp) {
     Box(Modifier.size(size).clip(PictureShape).background(Palette.Sky), Alignment.Center) {
         TIcon(tip.kind.icon, null, Modifier.size(size * 0.46f), tint = Palette.Navy)
         if (tip.image != null) AsyncImage(tip.image, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -324,6 +354,8 @@ private fun Tip.forCalendar(today: LocalDate) = Intent(Intent.ACTION_INSERT, Cal
     putExtra(CalendarContract.Events.EVENT_LOCATION, listOfNotNull(place, area).joinToString(", "))
     putExtra(CalendarContract.Events.DESCRIPTION, link)
 }
+
+internal fun openPage(context: Context, tip: Tip) = open(context, Intent(Intent.ACTION_VIEW, tip.link.toUri()))
 
 private fun open(context: Context, intent: Intent) {
     try {

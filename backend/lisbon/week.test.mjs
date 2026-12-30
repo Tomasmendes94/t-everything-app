@@ -33,6 +33,7 @@ async function week({ documents = {}, accepted = [], ended = 'finished', today =
   const run = findWeek({
     database, today, alert, web: {}, vertex: {}, log: quiet, meter: { total: { dollars: 0.3, searches: 9 } },
     collect: async (about) => { asked.collect = about; return { events: accepted.map(({ url, title }) => ({ url, title })), report: { BOL: { read: 1 }, Dice: { read: 0, error: 'x' } }, urls: ['https://a.pt/old', 'https://a.pt/new'] }; },
+    locate: async ({ title }) => (title === 'Nowhere' ? null : { lat: 38.7, lng: -9.1, near: false }),
     hunt: async (about) => { asked.hunt = about; return { accepted, refused: [], ended }; },
   });
   return { database, asked, run };
@@ -48,10 +49,12 @@ test('a week goes from today to Sunday', async () => {
 });
 
 test('the tips are saved, and the week is done', async () => {
-  const { database, run } = await week({ accepted: [event('Fair', '2027-01-09')] });
+  const { database, run } = await week({ accepted: [event('Fair', '2027-01-09', { address: 'Rua A 1' }), event('Nowhere', '2027-01-09')] });
   await run;
   const saved = database.store.get(`modules/lisbon/events/${idOf(event('Fair', '2027-01-09'))}`);
   assert.deepEqual([saved.date, saved.foundOn, saved.why, saved.via], ['2027-01-09', '2027-01-04', 'fits', undefined]);
+  assert.deepEqual([saved.lat, saved.lng, saved.near, saved.address], [38.7, -9.1, false, undefined]);
+  assert.equal(database.store.get(`modules/lisbon/events/${idOf(event('Nowhere', '2027-01-09'))}`).lat, undefined);
   assert.deepEqual(database.store.get('modules/lisbon/runs/2027-01-04').unread, ['Dice: x']);
   assert.match(database.store.get('modules/lisbon/job/known').urls, /new$/);
   assert.ok(await isDone(database, '2027-01-08'));

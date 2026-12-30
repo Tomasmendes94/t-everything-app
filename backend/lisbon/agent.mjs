@@ -152,7 +152,7 @@ export async function hunt({ model, thinking, searchModel, vertex, web, check, c
     const results = await Promise.all(turn.calls.map(async ({ name, args, id }) => {
       let response;
       try {
-        response = await (Object.hasOwn(does, name) ? inTime(does[name](args ?? {})) : { error: name === 'finish' ? 'finish alone, after the other calls' : 'no such tool' });
+        response = await (Object.hasOwn(does, name) ? inTime(does[name](args ?? {}), limits.patience) : { error: name === 'finish' ? 'finish alone, after the other calls' : 'no such tool' });
       } catch (error) { response = { error: error.message }; }
       log(`   ${name} ${JSON.stringify(args)}${response.error ? ` -> ${response.error}` : ''}`);
       return { functionResponse: { name, ...(id ? { id } : {}), response } };

@@ -1,6 +1,7 @@
 // The calendars, read with plain code. Each source gives events in one shape:
 // { source, title, start, end, days, time, place, area, price, kind, url }. A source that fails is reported and skipped.
 import { addDays, readMoment } from './dates.mjs';
+import { pointAt } from './places.mjs';
 import { decode, nextData, plain, structuredEvents } from './web.mjs';
 
 /** Pages worth opening that have no reader of their own. The agent may start from them. */
@@ -41,6 +42,8 @@ export function fromStructured(source, event, kind = null) {
     source, title: plain(event.name), start: start.day, time: start.time, end: end && !night && end.day >= start.day ? end.day : start.day,
     place: plain(location?.name ?? (typeof address === 'string' ? address : address?.streetAddress)) || null,
     area: plain(address?.addressLocality) || null,
+    address: plain(typeof address === 'string' ? address : address?.streetAddress) || null,
+    geo: pointAt(location?.geo?.latitude, location?.geo?.longitude),
     online: /Online/.test(event.eventAttendanceMode ?? '') || location?.['@type'] === 'VirtualLocation',
     image: [event.image].flat().map((image) => image?.url ?? image?.contentUrl ?? image).find((image) => typeof image === 'string') ?? null,
     price: priceOf(event), kind, url: decode([event.url].flat()[0] ?? '').replace(/[?&]utm_[^#]*/, ''),

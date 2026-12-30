@@ -37,8 +37,10 @@ zxing = "3.6.0"
 reorderable = "3.1.0"
 # 3.4 and later need a newer Kotlin.
 coil = "3.3.0"
+maplibre = "13.9.0"
 
 [libraries]
+maplibre = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "maplibre" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

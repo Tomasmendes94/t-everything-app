@@ -70,6 +70,8 @@ android {
         }
         release {
             isMinifyEnabled = false
+            // Real devices only: the map adds 11 MB for each kind of processor.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             signingConfig = signingConfigs.findByName("release")
         }
     }

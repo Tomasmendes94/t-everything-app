@@ -88,6 +88,14 @@ class TipTest {
     }
 
     @Test
+    fun `the place on the map`() {
+        val point = mapOf("lat" to 38.71, "lng" to -9.14)
+        assertEquals(Spot(38.71, -9.14, isNear = false), tip("2027-01-05", more = point + ("near" to false)).spot)
+        assertEquals(true, tip("2027-01-05", more = point + ("near" to true)).spot?.isNear)
+        assertNull(tip("2027-01-05", more = point - "lng").spot)
+    }
+
+    @Test
     fun `the ticket sale`() {
         assertEquals("Acabado de anunciar", tip("2027-03-01", big = true).sale(tuesday))
         assertEquals("Bilhetes já à venda", tip("2027-03-01", more = mapOf("saleDay" to "2027-01-05")).sale(tuesday))

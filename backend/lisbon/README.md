@@ -1,10 +1,12 @@
 # Finding things to do in Lisbon
 
-A Cloud Run job, `t-lisbon`, that puts at most 20 tips a week in T (`feature/lisbon`). Mondays at 8:00 Lisbon time, from that day to Sunday;
+A job that puts at most 20 tips a week in T (`feature/lisbon`). Mondays at 8:00 Lisbon time, from that day to Sunday;
 at 11:00 it tries again if that failed. After two failed runs in a row it sends an alert, and one when big ticket sales open.
 
+It runs on the owner's own computer (`local.mjs`), with Claude's subscription. The Cloud Run job `t-lisbon`, with Gemini, is the same work and is paused.
+
 1. **Collect** (`sources.mjs`, no AI): reads the calendars into one list, each event once.
-2. **Hunt** (`agent.mjs`): a Gemini model with five tools: `list_candidates`, `search`, `open_page`, `propose`, `finish`. Code keeps the
+2. **Hunt** (`agent.mjs`): a model with five tools: `list_candidates`, `search`, `open_page`, `propose`, `finish`. Code keeps the
    limits, and sends the model on to the topics in `beats` when it wants to stop early.
 3. **Check** (`check.mjs`): each proposal's own page is opened again. Another call, which does not know how the event was found, reads
    it, points at the words that give the date, and scores it. Code keeps a date only if it is in the page's event data, in the quoted
@@ -23,6 +25,8 @@ since the last run counts: `known.json` holds what earlier runs saw. For small t
 | `dates.mjs` | Lisbon days, and whether a quote really says a day |
 | `vertex.mjs` | Gemini with tools, single questions and Google Search; counts the cost and stops at the budget |
 | `week.mjs` | One week: reads the settings and opinions from the database, runs the loop, saves the tips. Its first lines list the documents |
+| `places.mjs` | Where a tip is on the map: `lat`, `lng`, and `near` when only the town is known |
+| `local.mjs`, `claude.mjs` | One run on the owner's computer, and Claude in the place of `vertex.mjs` |
 | `job.mjs`, `main.mjs` | One run at a time, how it went, and the start in the cloud |
 | `alerts.mjs`, `firestore.mjs`, `identity.mjs` | T's alerts and database, and the job's own identity |
 | `dev.mjs` | `npm run dev`: made-up tips in the Firestore emulator, for a debug build of T |
@@ -39,6 +43,16 @@ What you mark in T as interesting or not for you goes along with the taste. A ti
 
 On a PC it is files: `run.mjs --settings <folder>` reads `taste.md` and `config.json`
 (`area`, `areas`, `most`, `beats`, `viralAreas`, `linkLists`, `watchLists`, `startPages`) there and writes to `runs/`. With `--live` it also updates `known.json` and `seen.json`.
+
+## On the owner's computer
+
+Needs Node 22, `claude` signed in with the subscription, gcloud signed in with the owner's account, and `private/jobs.env` (see `../local.mjs`). Then `node backend/lisbon/local.mjs`;
+`--dry` changes nothing. A run takes about 10 minutes and as much of the subscription as $1 to $2 would buy (`listPrice` in the run).
+Scheduled tasks of T3 Code start it on Mondays at 8:00 and 11:00. To move them to another computer, set those four things up there, make the same tasks, and delete the ones here.
+
+## In the cloud
+
+On again: `gcloud scheduler jobs resume t-lisbon --location europe-west1`. When both are on, the second one finds the week done and stops.
 
 Publish: `T_PROJECT=... ./deploy.sh`, with `T_SCHEDULE=1` for the schedule. A run by hand in a week that is done: `gcloud run jobs execute t-lisbon
 --region europe-southwest1 --update-env-vars T_AGAIN=1`. What a run found and cost is in `modules/lisbon/runs/<monday>`.
