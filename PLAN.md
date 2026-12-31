@@ -516,8 +516,9 @@ waits up to 25 seconds. The phone answers with the code and who sent it, never w
 - **A code is never saved.** The phone keeps the ones of the last 5 minutes in memory and sends one straight to the call that waits for it.
   Each is given once, as long as T keeps running. This needs the service to run as one instance, which it does.
 - **You see every question, but do not have to approve it.** Decided on 2026-12-26: otherwise you still need the phone in your hand.
-- **Codes for payments stay on the phone.** A bank uses the same SMS for both, so T refuses a message with an amount or a word such as payment,
-  transfer or purchase (English, Portuguese, German). That is a guess from the words: a message that has none of them gets through.
+- **You approve each code for a payment** (2026-12-31; before, those stayed on the phone). A bank uses the same SMS for both, so when a message has an amount or
+  a word such as payment, transfer or purchase (English, Portuguese, German), T shows a notification. It opens a screen with the message, and you give the code or refuse.
+  Only the agent that asked gets it, then or when it asks again. That it is a payment is a guess from the words: a message that has none of them gets through.
 - **SMS and notifications.** An SMS only needs the SMS permission. Android 15 and later hide a code in a notification from apps like T, until you
   run once `adb shell appops set io.github.tomasmendes94.everything RECEIVE_SENSITIVE_NOTIFICATIONS allow`. Being the companion app of a watch
   also gives that right; tried on an emulator, not built.

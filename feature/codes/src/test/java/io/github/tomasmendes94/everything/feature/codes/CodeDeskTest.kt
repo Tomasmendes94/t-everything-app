@@ -6,11 +6,12 @@ import org.junit.Test
 
 class CodeDeskTest {
     private var now = 1_000_000L
+    private val asked = mutableListOf<PaymentQuestion>()
     private val sent = mutableListOf<CodeAnswer>()
 
     /** The questions that still have somebody waiting. */
     private val open = mutableSetOf("a", "b")
-    private val desk = CodeDesk({ now }) { answer -> (answer.id in open).also { if (it) sent += answer } }
+    private val desk = CodeDesk({ now }, { asked += it }) { answer -> (answer.id in open).also { if (it) sent += answer } }
 
     private suspend fun arrives(text: String, at: Long = now) = desk.arrived(CodeMessage.from("INFO", text, at)!!)
     private val given get() = sent.map { it.id to it.code }
@@ -81,6 +82,46 @@ class CodeDeskTest {
         arrives("Shop: Your Shop code: 1111")
         arrives("Code 2222 to pay in Shop")
         assertEquals(listOf("a" to "1111", "a" to null), given)
+    }
+
+    @Test
+    fun `a code for a payment is given to the agent that asked, once you approve`() = runTest {
+        desk.ask("a", "Shop", "Claude")
+        desk.ask("b", "Shop", "Other")
+        arrives("Code 2222 to pay in Shop", at = now)
+        assertEquals(listOf("b" to null), given)
+        assertEquals("Code 2222 to pay in Shop", asked.single().message.text)
+        assertEquals(Given.SENT, desk.approve(asked.single()))
+        assertEquals("b" to "2222", given.last())
+        assertEquals(true, sent.last().approved)
+        assertEquals(Given.TOO_LATE, desk.approve(asked.single()))
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun `approved after the agent stopped waiting, it gets the code when it asks again, and another agent does not`() = runTest {
+        desk.ask("a", "Shop", "Claude")
+        arrives("Code 2222 to pay in Shop")
+        now += 30_000
+        assertEquals(Given.LATER, desk.approve(asked.single()))
+        open += listOf("c", "d")
+        desk.ask("c", "Shop", "Other")
+        assertEquals("c" to null, given.last())
+        desk.ask("d", "Shop", "Claude")
+        assertEquals("d" to "2222", given.last())
+    }
+
+    @Test
+    fun `a refused code is never given, and an old one cannot be approved`() = runTest {
+        desk.ask("a", "Shop", "Claude")
+        arrives("Code 2222 to pay in Shop")
+        desk.refuse(asked.single())
+        assertEquals(Given.TOO_LATE, desk.approve(asked.single()))
+        desk.ask("b", "Shop", "Claude")
+        assertEquals(listOf<Pair<String, String?>>("a" to null), given)
+        arrives("Code 3333 to pay in Shop")
+        now += CodeDesk.KEPT_MILLIS + 1
+        assertEquals(Given.TOO_LATE, desk.approve(asked.last()))
     }
 
     @Test

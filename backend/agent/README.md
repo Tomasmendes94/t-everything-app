@@ -8,7 +8,7 @@ Run as `t-agent` in `europe-southwest1` (Madrid), only while somebody calls it.
 | `send_alert` | Shows an alert on the devices that send reminders. Priority `low`, `normal`, `high` or `alarm` | all |
 | `list_data` | What there is to read, and what the fields mean | read key |
 | `read_data` | One collection, by period, or the settings of a module. Nothing can be changed | read key |
-| `get_code` | The login code that just came by SMS or in a notification. Waits up to 25 seconds. Sends you an alert first | code key |
+| `get_code` | The code that just came by SMS or in a notification. Waits up to 25 seconds. One for a payment comes only after you approve it on the phone. Sends you an alert first | code key |
 
 | File | What |
 |---|---|

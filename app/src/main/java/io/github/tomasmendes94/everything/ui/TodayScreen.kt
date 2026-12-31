@@ -57,6 +57,7 @@ fun TodayScreen(nav: NavController, app: TApp) {
     val modules = layout.sorted(app.placed) { it.id }
     val cards = modules.filter { layout.shown(it.id) != CardSize.OFF }
     val tops: @Composable () -> Unit = {
+        app.modules.forEach { if (it.place == null) it.TodayUrgent(nav) }
         modules.forEach { if (layout.shown(it.id) == CardSize.FULL) it.TodayTop(nav, layout.settings(it)) else it.TodayUrgent(nav) }
     }
     val today = LocalDate.now().format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMMM")))

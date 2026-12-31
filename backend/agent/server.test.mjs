@@ -207,11 +207,16 @@ test('an old code waits for a newer one, and is given when none comes', async ()
   assert.deepEqual(await getCode(), { found: true, code: '111111', from: 'Shop', named: false, secondsAgo: 200 });
 });
 
-test('a code for a payment is not given', async () => {
+test('a code for a payment is given once the owner approves it', async () => {
   phoneAnswers({});
   const answer = await getCode();
   assert.equal(answer.found, false);
-  assert.match(answer.note, /payment/);
+  assert.match(answer.note, /payment.*call again/);
+  assert.equal(pushed.at(-1).data.source, 'Claude');
+  phoneAnswers({}, { code: '482913', age: 90, approved: true });
+  const started = Date.now();
+  assert.equal((await getCode()).code, '482913');
+  assert.ok(Date.now() - started < 500);
 });
 
 test('no code, no phone, no device', async () => {

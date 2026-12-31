@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.tomasmendes94.everything.core.reminders.reminders
 import io.github.tomasmendes94.everything.core.ui.LabeledRow
 import io.github.tomasmendes94.everything.core.ui.LinkButton
 import io.github.tomasmendes94.everything.core.ui.MonoText
@@ -30,6 +31,7 @@ import io.github.tomasmendes94.everything.core.ui.rememberPermissionRequest
 fun CodesSection(codes: CodesModule) {
     val context = LocalContext.current
     val enabled by codes.enabled.collectAsStateWithLifecycle()
+    val reminders by context.reminders.enabled.collectAsStateWithLifecycle()
     var access by remember { mutableStateOf(CodeAccess.of(context)) }
     LifecycleResumeEffect(Unit) {
         access = CodeAccess.of(context)
@@ -41,11 +43,12 @@ fun CodesSection(codes: CodesModule) {
         Rule()
         LabeledRow(
             "Agents can ask for codes",
-            supporting = "Login codes that arrive on this device. You get an alert each time. Codes for payments stay here.",
+            supporting = "Login codes that arrive on this device. You get an alert each time. When the message is about money, T asks you first.",
         ) {
             Switch(checked = enabled, onCheckedChange = codes::setEnabled, modifier = Modifier.semantics { contentDescription = "Agents can ask for codes" })
         }
         if (!enabled) return@SectionCard
+        if (!reminders) Small("T cannot ask you about codes for payments: “This device sends reminders” is off.")
         Rule()
         StatusRow(ok = access.sms, label = "SMS", problem = "T cannot read codes that come by SMS.", fix = askSms)
         Rule()

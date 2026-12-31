@@ -438,7 +438,7 @@ that() {
 # Android writes down for each notification whether it vibrated, made a sound and lit up. Counts the alerts with a sound.
 sounds() { on $phone shell logcat -d -b events | grep notification_alert | grep 'alerts|' | grep -cE ',[01],1,[01],[0-9]+,[0-9]+\]'; }
 # Without the test app, because Android stops T, and with it an alarm, when that starts.
-screen() { on $phone shell 'uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml'; }
+screen() { on $phone shell 'rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml'; }
 stop_alarm() {
   local at; at=$(screen | grep -oE 'text="Stop"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | grep -oE '[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+' | tr -c '0-9\n' ' ')
   [ -n "$at" ] && set -- $at && on $phone shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) && sleep 3
@@ -670,6 +670,18 @@ gives() {
   that "$1" grep -qE "$2" <<< "$answer"; grep -qE "$2" <<< "$answer" || echo "  $answer"
 }
 
+# tap_text <text>: without the test app, because Android stops T when that starts, and T keeps a code only in memory.
+tap_text() {
+  local at i
+  for i in 1 2 3 4; do
+    at=$(screen | grep -oE "text=\"$1\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" | head -1 | grep -oE '[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+' | tr -c '0-9\n' ' ')
+    [ -z "$at" ] || break
+    sleep 1
+  done
+  [ -n "$at" ] || return 1
+  set -- $at; on $phone shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 2
+}
+
 # Only needs the phone.
 test_codes() {
   local reader=$APP/io.github.tomasmendes94.everything.feature.codes.NotificationReader
@@ -696,7 +708,26 @@ wait 3'
   gives 'the same code is not given again' 'No code came' Shop
   sms 'Your code is 120934'; sleep 4
   gives 'an SMS that came before the question, and does not say from whom' '"code":"120934".*"named":false' Shop
-  gives 'a code for a payment stays on the phone' 'about a payment' Shop 'Code 771204 to confirm your purchase of 25.00 EUR at Shop'
+  gives 'a code for a payment is not given by itself' 'about a payment' Shop 'Code 771204 to confirm your purchase of 25.00 EUR at Shop'
+  on $phone shell cmd statusbar expand-notifications; sleep 2
+  that 'T asks you' tap_text 'Claude asks for a code for a payment'
+  # Android has put it in a bundle with the alerts, and that only opens T.
+  that 'Today has it too' tap_text 'Look'
+  that 'you see the message' eval 'screen | grep -q "Code 771204 to confirm your purchase of 25.00 EUR at Shop"'
+  mkdir -p $OUT && on $phone exec-out screencap -p > $OUT/codes-payment.png
+  that 'you approve' tap_text 'Give the code'
+  that 'it says so' eval 'screen | grep -q "Approved. Claude gets the code when it asks again"'
+  gives 'approved, the agent gets it when it asks again' '"code":"771204"' Shop
+  on $phone shell input keyevent BACK
+  { sleep 6; on $phone shell monkey -p $APP -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; tap_text 'Look'; tap_text 'Give the code'; } &
+  gives 'approved while the agent waits, it gets the code at once' '"code":"660912"' Shop 'Code 660912 to confirm your purchase of 27.00 EUR at Shop'
+  on $phone shell input keyevent BACK
+  gives 'another payment is asked again' 'about a payment' Shop 'Code 882315 to confirm your purchase of 30.00 EUR at Shop'
+  on $phone shell cmd statusbar expand-notifications; sleep 2
+  that 'T asks again' tap_text 'Claude asks for a code for a payment'
+  tap_text 'Look'
+  that 'you refuse' tap_text 'Refuse'
+  gives 'refused, it is never given' 'No code came' Shop
 
   on $phone shell "pm revoke $APP android.permission.RECEIVE_SMS; cmd notification allow_listener $reader"; sleep 3
   gives 'Android hides a code in a notification' 'No code came' Shop 'Your Shop code is 334455'
@@ -704,7 +735,7 @@ wait 3'
   gives 'after the command, the code that Android hid' '"code":"334455".*"named":true' Shop
   gives 'a code from a new notification' '"code":"556677".*"named":true' Shop 'Your Shop code is 556677'
   that 'you are told who asked' eval 'on $phone shell dumpsys notification --noredact | grep -q "Claude asks for the code from Shop"'
-  that 'no code is in the cloud' eval '! curl -s -m 15 -H "authorization: Bearer owner" "http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/alerts/alerts?pageSize=100" | grep -qE "482913|120934|334455|556677"'
+  that 'no code is in the cloud' eval '! curl -s -m 15 -H "authorization: Bearer owner" "http://localhost:8080/v1/projects/demo-t/databases/(default)/documents/modules/alerts/alerts?pageSize=100" | grep -qE "482913|120934|771204|660912|882315|334455|556677"'
 }
 
 # What must be in no document, log or notification. All made up.

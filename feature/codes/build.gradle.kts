@@ -25,6 +25,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:module"))
     implementation(project(":core:push"))
+    implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

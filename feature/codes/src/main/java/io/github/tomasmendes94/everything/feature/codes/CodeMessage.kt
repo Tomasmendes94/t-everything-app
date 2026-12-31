@@ -7,8 +7,10 @@ data class CodeMessage(
     val code: String,
     /** The number or name of who sent it, or the title of the notification. */
     val from: String,
-    /** It also mentions money. Such a code can approve a payment, so it is never given to an agent. */
+    /** It also mentions money. Such a code can approve a payment, so an agent only gets it when you approve that. */
     val payment: Boolean,
+    /** For a payment, so that you can see what you approve. Otherwise empty. */
+    val text: String,
     /** The words in it and in the name of who sent it, to see which service it is from. */
     private val words: Set<String>,
     val at: Long,
@@ -24,10 +26,12 @@ data class CodeMessage(
         fun from(sender: String, text: String, at: Long, app: String = ""): CodeMessage? {
             val plain = plain(text)
             val code = codeIn(plain) ?: return null
+            val payment = PAYMENT.containsMatchIn(plain) || PAYMENT.containsMatchIn(plain(sender))
             return CodeMessage(
                 code = code,
                 from = sender.ifBlank { app }.replace(Regex("\\p{Cntrl}+"), " ").trim().take(60),
-                payment = PAYMENT.containsMatchIn(plain) || PAYMENT.containsMatchIn(plain(sender)),
+                payment = payment,
+                text = if (payment) text.trim() else "",
                 words = wordsOf("$sender $app $text").toSet(),
                 at = at,
             )

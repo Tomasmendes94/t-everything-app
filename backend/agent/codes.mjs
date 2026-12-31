@@ -17,11 +17,13 @@ export const codeInput = z.object({
 /** What T sends back. It never sends the message itself. */
 export const codeAnswer = z.object({
   id: z.string().max(64),
-  /** Not there when T keeps it, because the message is about a payment. */
+  /** Not there while T asks the owner, because the message is about a payment. */
   code: z.string().regex(/^[A-Z0-9]{4,10}$/).optional(),
   from: z.string().max(60),
   named: z.boolean(),
   age: z.int().min(0),
+  /** The owner approved this one, so it is not from an earlier time. */
+  approved: z.boolean().optional(),
 });
 
 /**
@@ -47,12 +49,13 @@ export function codeBroker({ database, push, sendAlert, log, patience = 25_000 }
       waiting.set(id, (answer) => {
         // The first one that T sends is the best it had. Later ones have only just come.
         best = answer;
-        if (answer.age <= FRESH_SECONDS) done();
+        // Without a code the owner still has to approve it, and that can come in time.
+        if (answer.code && (answer.approved || answer.age <= FRESH_SECONDS)) done();
       });
     });
     try {
       const results = await Promise.allSettled(devices.map(async (device) => {
-        if (await push({ token: device.fields.token, data: { module: 'codes', id, service }, urgent: true, seconds: Math.ceil(patience / 1000) })) return true;
+        if (await push({ token: device.fields.token, data: { module: 'codes', id, service, source }, urgent: true, seconds: Math.ceil(patience / 1000) })) return true;
         await database.deleteUnchanged(CODE_DEVICES, device); // T was removed there
         return false;
       }));
@@ -66,7 +69,7 @@ export function codeBroker({ database, push, sendAlert, log, patience = 25_000 }
 
     if (!best) return { found: false, note: 'No code came. Call again if it can still arrive, or ask the owner.' };
     const { code, from, named, age } = best;
-    if (!code) return { found: false, from, note: 'T keeps this code, because its message is about a payment or a transfer. Ask the owner.' };
+    if (!code) return { found: false, from, note: 'The message is about a payment or a transfer, so T asks the owner on the phone to approve it. Not approved yet. Tell the owner, and call again, with the same source, while the code still works.' };
     return { found: true, code, from, named, secondsAgo: age };
   }
 
