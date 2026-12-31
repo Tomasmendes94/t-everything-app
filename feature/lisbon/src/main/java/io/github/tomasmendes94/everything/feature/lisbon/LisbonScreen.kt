@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,22 +71,25 @@ import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TwoLines
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** All in Portuguese, like the events themselves. */
 @Composable
 fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
-    val all by repository.tips.collectAsStateWithLifecycle()
     val lastRun by repository.lastRun.collectAsStateWithLifecycle()
-    val today = rememberToday()
-    val tips = remember(all, today) { all?.sorted(today) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val (today, tips) = rememberTips(repository)
+    var chosenTab by rememberSaveable { mutableIntStateOf(0) }
+    // The tab of a special event can go away while you look at it.
+    val tab = if (tips == null || chosenTab < FIXED_TABS + tips.specials.size) chosenTab else 0
     var isMap by rememberSaveable { mutableStateOf(false) }
     // The tips that you tapped on the map: more than one when they are in the same place.
     var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -105,7 +109,7 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
             if (result == SnackbarResult.ActionPerformed) repository.say(tip, tip.opinion)
         }
     }
-    val counts = tips?.let { listOf(it.thisWeek.values.sumOf(List<Tip>::size), it.later.size, it.saved.size) }
+    val counts = tips?.let { listOf(it.thisWeek.values.sumOf(List<Tip>::size), it.later.size, it.saved.size) + it.specials.values.map(List<Tip>::size) }
     TScreen(
         "Lisboa", onBack, subtitle = lastRun?.let(::updated), snackbar = snackbar,
         // The map gets the room of the picture.
@@ -115,9 +119,9 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
         },
         part = tab,
         header = {
-            val titles = listOf("Esta semana", "Mais tarde", "Guardados")
+            val titles = listOf("Esta semana", "Mais tarde", "Guardados") + tips?.specials?.keys.orEmpty().map { it.title }
             SegmentedTabs(titles.mapIndexed { i, title -> if (counts == null) title else "$title (${counts[i]})" }, tab, onSelect = {
-                tab = it
+                chosenTab = it
                 chosen = emptyList()
             })
         },
@@ -125,13 +129,15 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
         if (tips == null) return@TScreen
         val days = when (tab) {
             0 -> tips.thisWeek
-            1 -> tips.later.groupBy { it.next(today)!! }
-            else -> tips.saved.groupBy { it.next(today)!! }
+            1 -> tips.later.groupBy { it.day(today) }
+            2 -> tips.saved.groupBy { it.day(today) }
+            else -> tips.specials.values.elementAt(tab - FIXED_TABS).groupBy { it.day(today) }
         }
         val nothing = when (tab) {
             0 -> "Nada para o resto desta semana. Há sugestões novas na segunda-feira de manhã."
             1 -> "Nada para reservar já."
-            else -> "Toca em Interessa-me numa sugestão para a guardares aqui."
+            2 -> "Toca em Interessa-me numa sugestão para a guardares aqui."
+            else -> "Ainda não há sugestões."
         }
         if (isMap) {
             TipMap(days.values.flatten(), today, chosen, onChoose = { chosen = it })
@@ -245,11 +251,9 @@ internal fun Picture(tip: Tip, size: Dp) {
 /** On Today: the next [most] of this week. */
 @Composable
 fun TodayLisbon(repository: LisbonRepository, most: Int, onOpen: () -> Unit) {
-    val all by repository.tips.collectAsStateWithLifecycle()
-    val today = rememberToday()
+    val (today, tips) = rememberTips(repository)
     SectionHeader("Lisboa", "Ver tudo", onAction = onOpen)
-    val tips = remember(all, today) { all?.sorted(today) } ?: return
-    val next = tips.next().take(most)
+    val next = (tips ?: return).next().take(most)
     if (next.isEmpty()) {
         Text(NEW_ON_MONDAY, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
@@ -267,15 +271,16 @@ fun TodayLisbon(repository: LisbonRepository, most: Int, onOpen: () -> Unit) {
 
 @Composable
 internal fun lisbonLine(repository: LisbonRepository): Line? {
-    val all = repository.tips.collectAsStateWithLifecycle().value ?: return null
-    val today = rememberToday()
-    val tip = all.sorted(today).next().firstOrNull() ?: return Line(NEW_ON_MONDAY)
+    val (today, tips) = rememberTips(repository)
+    val tip = (tips ?: return null).next().firstOrNull() ?: return Line(NEW_ON_MONDAY)
     // Something you marked, and today is the day.
-    return Line("${tip.title} · ${tip.next(today)?.relative(today)}", isNeeded = tip.opinion == Opinion.INTERESTED && tip.next(today) == today)
+    return Line("${tip.title} · ${tip.day(today).relative(today)}", isNeeded = tip.opinion == Opinion.INTERESTED && tip.day(today) <= today)
 }
 
-/** This week, with what you marked first. */
-private fun Tips.next(): List<Tip> = thisWeek.values.flatten().sortedBy { it.opinion == null }
+/** This week, with what you marked first, also for a special event. */
+internal fun Tips.next(): List<Tip> = (thisWeek.values.flatten() + specials.values.flatten().filter { it.opinion == Opinion.INTERESTED }).sortedBy { it.opinion == null }
+
+private const val FIXED_TABS = 3
 
 private const val NEW_ON_MONDAY = "Há sugestões novas na segunda-feira"
 private val PORTUGUESE = Locale.forLanguageTag("pt-PT")
@@ -290,13 +295,13 @@ private fun LocalDate.relative(today: LocalDate) = when (this) {
 }
 
 internal fun Tip.whenText(today: LocalDate): String {
-    val day = (next(today) ?: days.last()).relative(today) + moreText(today)?.let { " $it" }.orEmpty()
+    val day = day(today).relative(today) + moreText(today)?.let { " $it" }.orEmpty()
     return listOfNotNull(day, time?.toString()).joinToString(" · ")
 }
 
 /** The days after the next one, or null when that is the only one. */
 internal fun Tip.moreText(today: LocalDate): String? {
-    val next = next(today) ?: days.last()
+    val next = day(today)
     val more = days.count { it > next }
     return when {
         more == 0 -> null
@@ -343,7 +348,7 @@ private fun updated(run: LastRun): String {
 }
 
 private fun Tip.forCalendar(today: LocalDate) = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
-    val day = next(today) ?: days.last()
+    val day = day(today)
     val start = day.atTime(time ?: LocalTime.MIDNIGHT)
     // An event for the whole day is counted in UTC.
     val zone = if (time == null) ZoneOffset.UTC else ZoneId.of("Europe/Lisbon")
@@ -365,10 +370,19 @@ private fun open(context: Context, intent: Intent) {
     }
 }
 
-/** T may have been open since yesterday. */
+/** Today, and the tips as they are now: T may have been open since yesterday, and a special event ends while you look. */
 @Composable
-private fun rememberToday(): LocalDate {
-    var today by remember { mutableStateOf(LocalDate.now()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = LocalDate.now() }
-    return today
+private fun rememberTips(repository: LisbonRepository): Pair<LocalDate, Tips?> {
+    val all by repository.tips.collectAsStateWithLifecycle()
+    val specials by repository.specials.collectAsStateWithLifecycle()
+    var now by remember { mutableStateOf(Instant.now()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = Instant.now() }
+    val on = remember(specials, now) { specials.orEmpty().filter { it.until > now } }
+    LaunchedEffect(on) {
+        val end = on.minOfOrNull { it.until } ?: return@LaunchedEffect
+        delay(Duration.between(Instant.now(), end).toMillis().coerceAtLeast(0) + 1)
+        now = Instant.now()
+    }
+    val today = now.atZone(ZoneId.systemDefault()).toLocalDate()
+    return today to remember(all, today, on) { all?.sorted(today, on) }
 }

@@ -44,6 +44,12 @@ What you mark in T as interesting or not for you goes along with the taste. A ti
 On a PC it is files: `run.mjs --settings <folder>` reads `taste.md` and `config.json`
 (`area`, `areas`, `most`, `beats`, `viralAreas`, `linkLists`, `watchLists`, `startPages`) there and writes to `runs/`. With `--live` it also updates `known.json` and `seen.json`.
 
+## An extra hunt
+
+For some days or a special event, next to the run of the week: `node backend/lisbon/local.mjs --extra=<file>`. The file is JSON; `findWeek` in `week.mjs` says what is in it.
+With `special` the tips get a tab of their own in T, with that title, which goes away at `until`, and the tips with it. That needs no new version of T. For a special event
+the big shows of the day itself count too. The files are in `private/lisbon/`, because they say what the owner likes.
+
 ## On the owner's computer
 
 Needs Node 22, `claude` signed in with the subscription, gcloud signed in with the owner's account, and `private/jobs.env` (see `../local.mjs`). Then `node backend/lisbon/local.mjs`;

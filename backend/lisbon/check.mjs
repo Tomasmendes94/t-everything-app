@@ -1,6 +1,6 @@
 // The check of one proposal. The event's own page is opened again, by code. A model that did not find the event
 // reads it and points at the words; code keeps only what the page really says, and writes the fixed fields.
-import { addDays, quoteSays } from './dates.mjs';
+import { addDays, isBefore, quoteSays } from './dates.mjs';
 import { fromStructured, isSaleNews, sameEvent } from './sources.mjs';
 import { pictureAt } from './web.mjs';
 
@@ -36,7 +36,8 @@ const schema = {
 const flat = (words) => String(words ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const holds = (page, quote) => Boolean(flat(quote)) && ` ${flat(page)} `.includes(` ${flat(quote)} `);
 
-export function checker({ web, ask, model, thinking, today, from, to, area, taste }) {
+/** [focus]: what an extra hunt is for; then nothing later than the period counts. [until]: the moment that a special event is over. */
+export function checker({ web, ask, model, thinking, today, from, to, area, taste, focus, until }) {
   /** Gives { event } or { refused: why }. */
   return async function check({ url, candidate }) {
     const page = await web.open(url);
@@ -47,7 +48,7 @@ export function checker({ web, ask, model, thinking, today, from, to, area, tast
     const structured = own.length ? own : all.length === 1 ? all : [];
     const answer = await ask({
       use: 'check', model, thinking, schema,
-      prompt: `You check a tip for an events guide with one reader. Today is ${today}. Wanted: events between ${from} and ${to}, and later ones for which one has to act now. The form asks what decides that.
+      prompt: `You check a tip for an events guide with one reader. Today is ${today}. Wanted: events between ${from} and ${to}${focus ? `. This hunt has one purpose, which goes before the taste where they differ, also in the score: ${focus}` : ', and later ones for which one has to act now. The form asks what decides that.'}
 Area: ${area}.
 
 ${candidate?.saleStart ? `Its ticket sale opens or opened on ${candidate.saleStart}. ` : candidate?.when === 'new' ? 'It was announced within the last week. ' : ''}Whether the moment is right for a tip is decided elsewhere: score how well the event itself fits.
@@ -73,19 +74,23 @@ ${page.text.slice(0, 6000)}`,
       (holds(page.text, quote) || holds(page.title, quote)) && quoteSays(day, quote, `${page.title} ${page.text.slice(0, 9000)}`)).map(({ day }) => day);
     // An agenda in which the days are data, such as Agenda LX, is as good as the page.
     const listed = candidate?.days ?? [];
-    const possible = [...new Set([...known, ...quoted, ...listed])].filter((day) => day >= today && wanted(day)).sort();
+    const time = (day) => structured.find((event) => event.start === day)?.time ?? structured[0]?.time ?? candidate?.time ?? answer.time;
+    const possible = [...new Set([...known, ...quoted, ...listed])].filter((day) => day >= today && wanted(day) && (!until || isBefore(day, time(day), until))).sort();
     // What can be done in the period is shown for the period, also if there are later days.
     const days = possible.some((day) => day <= to) ? possible.filter((day) => day <= to) : possible;
     if (!days.length) return { refused: `no confirmed date in the wanted period on the page (it says: ${answer.dates.map(({ quote }) => quote).join('; ').slice(0, 120) || 'nothing'})` };
     if (!answer.in_area) return { refused: 'outside the area' };
     if (answer.sold_out) return { refused: 'sold out' };
     const later = days[0] > to;
+    if (later && focus) return { refused: 'later than the period' };
     const said = answer.sale_opens;
     const saleDay = candidate?.saleStart ?? (said && holds(page.text, said.quote) && quoteSays(said.day, said.quote, page.text) ? said.day : null);
     // A big one is news when its sale opens. After that, and in its own week, a tip comes too late.
     const news = saleDay ? isSaleNews(saleDay, today) : candidate?.when === 'new';
-    if (answer.big && !(later && news)) return { refused: later ? `big, and its ticket sale did not open about now${saleDay ? ` (it was ${saleDay})` : ''}` : 'big and this very period: too late for a tip' };
-    if (later && !answer.big && !news && !answer.book_now) return { refused: 'later than the period, and there is no hurry to book' };
+    // Not for a special event: which big show to go to is the question then.
+    const big = answer.big && !until;
+    if (big && !(later && news)) return { refused: later ? `big, and its ticket sale did not open about now${saleDay ? ` (it was ${saleDay})` : ''}` : 'big and this very period: too late for a tip' };
+    if (later && !big && !news && !answer.book_now) return { refused: 'later than the period, and there is no hurry to book' };
     const first = structured.find((event) => event.start === days[0]) ?? structured[0];
     const event = {
       url: page.url, title: first?.title ?? (holds(`${page.title} ${page.text}`, answer.title) ? answer.title : candidate?.title ?? page.title),
@@ -93,7 +98,7 @@ ${page.text.slice(0, 6000)}`,
       place: first?.place ?? candidate?.place ?? (holds(page.text, answer.place) ? answer.place : null), area: first?.area ?? candidate?.area ?? null,
       geo: first?.geo ?? candidate?.geo ?? null, address: first?.address ?? candidate?.address ?? (holds(page.text, answer.address) ? answer.address : null),
       price: first?.price ?? candidate?.price ?? (answer.price === 'free' || holds(page.text, answer.price) ? answer.price : null),
-      ahead: later, big: answer.big, saleDay: later ? saleDay : null, dateFrom: known.some((day) => days.includes(day)) ? 'event data of the page' : quoted.length ? 'text of the page' : 'calendar',
+      ahead: later, big, saleDay: later ? saleDay : null, dateFrom: known.some((day) => days.includes(day)) ? 'event data of the page' : quoted.length ? 'text of the page' : 'calendar',
       kind: answer.kind, image: pictureAt(first?.image, page.url) ?? page.image ?? null, score: answer.score, routine: answer.routine, verdict: answer.verdict, summary: answer.summary, howToGetIn: answer.how_to_get_in ?? null,
     };
     return answer.routine && answer.score < 8 ? { refused: `routine: ${answer.verdict}`, event } : { event };

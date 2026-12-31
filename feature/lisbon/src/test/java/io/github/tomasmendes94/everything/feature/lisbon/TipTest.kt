@@ -1,5 +1,6 @@
 package io.github.tomasmendes94.everything.feature.lisbon
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -53,6 +54,28 @@ class TipTest {
         val tips = listOf(yes, tip("2027-01-06", opinion = Opinion.NO), tip("2027-01-06")).sorted(tuesday)
         assertEquals(listOf(yes), tips.saved)
         assertEquals(1, tips.thisWeek.values.flatten().size)
+    }
+
+    @Test
+    fun `a special event has its own tab until it is over, also after midnight`() {
+        val special = Special.from("party", mapOf("title" to "Festa", "until" to Instant.parse("2027-01-06T06:00:00Z").toEpochMilli()))!!
+        val more = mapOf("special" to "party")
+        val ball = tip("2027-01-05", time = "22:00", big = true, more = more)
+        val late = tip("2027-01-06", time = "00:30", opinion = Opinion.INTERESTED, more = more)
+        val fair = tip("2027-01-05")
+        val all = listOf(late, fair, ball, tip("2027-01-05", opinion = Opinion.NO, more = more))
+        val evening = all.sorted(tuesday, listOf(special))
+        assertEquals(mapOf(special to listOf(ball, late)), evening.specials)
+        assertEquals(mapOf(tuesday to listOf(fair)), evening.thisWeek)
+        assertEquals(listOf(late), evening.saved)
+        assertEquals(listOf(late, fair), evening.next())
+        val afterMidnight = all.sorted(tuesday.plusDays(1), listOf(special))
+        assertEquals(listOf(ball, late), afterMidnight.specials[special])
+        assertEquals(tuesday, ball.day(tuesday.plusDays(1)))
+        // Over: the tab is gone, and its tips do not turn up among the others.
+        val over = all.sorted(tuesday.plusDays(1))
+        assertTrue(over.specials.isEmpty() && over.thisWeek.isEmpty() && over.later.isEmpty() && over.saved.isEmpty())
+        assertNull(Special.from("party", mapOf("title" to "Festa")))
     }
 
     @Test

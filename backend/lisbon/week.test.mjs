@@ -27,11 +27,11 @@ const event = (name, day, more) => ({ url: `https://a.pt/${name}`, title: name, 
 const settings = { taste: 'Likes markets.', area: 'Lisbon', areas: ['lisbo'], beats: ['markets in {month}'], most: 20 };
 const quiet = () => {};
 
-async function week({ documents = {}, accepted = [], ended = 'finished', today = '2027-01-04', alert = async () => {} }) {
+async function week({ documents = {}, accepted = [], ended = 'finished', today = '2027-01-04', alert = async () => {}, extra }) {
   const database = memory({ 'modules/lisbon/job/settings': settings, 'modules/lisbon/job/known': { urls: 'https://a.pt/old' }, ...documents });
   const asked = {};
   const run = findWeek({
-    database, today, alert, web: {}, vertex: {}, log: quiet, meter: { total: { dollars: 0.3, searches: 9 } },
+    database, today, alert, extra, web: {}, vertex: {}, log: quiet, meter: { total: { dollars: 0.3, searches: 9 } },
     collect: async (about) => { asked.collect = about; return { events: accepted.map(({ url, title }) => ({ url, title })), report: { BOL: { read: 1 }, Dice: { read: 0, error: 'x' } }, urls: ['https://a.pt/old', 'https://a.pt/new'] }; },
     locate: async ({ title }) => (title === 'Nowhere' ? null : { lat: 38.7, lng: -9.1, near: false }),
     hunt: async (about) => { asked.hunt = about; return { accepted, refused: [], ended }; },
@@ -59,6 +59,25 @@ test('the tips are saved, and the week is done', async () => {
   assert.match(database.store.get('modules/lisbon/job/known').urls, /new$/);
   assert.ok(await isDone(database, '2027-01-08'));
   assert.ok(!await isDone(database, '2027-01-11'));
+});
+
+test('an extra hunt has its own days and tab, and leaves the week alone', async () => {
+  const extra = { id: 'party', from: '2027-01-01', to: '2027-01-05', focus: 'The party.', beats: ['parties'], most: 1, special: { title: 'Festa', until: '2027-01-05T06:00:00Z' } };
+  const { database, asked, run } = await week({ accepted: [event('Ball', '2027-01-04'), event('Fair', '2027-01-04', { score: 7 })], extra });
+  await run;
+  assert.deepEqual([asked.collect.from, asked.collect.to, asked.hunt.focus, asked.hunt.beats], ['2027-01-04', '2027-01-05', 'The party.', ['parties']]);
+  assert.equal(database.store.get(`modules/lisbon/events/${idOf(event('Ball', '2027-01-04'))}`).special, 'party');
+  assert.ok(!database.store.has(`modules/lisbon/events/${idOf(event('Fair', '2027-01-04'))}`));
+  assert.deepEqual(database.store.get('modules/lisbon/specials/party'), { title: 'Festa', until: Date.UTC(2027, 0, 5, 6) });
+  assert.equal(database.store.get('modules/lisbon/runs/party').found, 1);
+  assert.equal(database.store.get('modules/lisbon/job/known').urls, 'https://a.pt/old');
+  assert.ok(!await isDone(database, '2027-01-04'));
+  await assert.rejects((await week({ extra, today: '2027-01-06' })).run, /it is over/);
+  // Without a tab the tips go with those of the week.
+  const plain = await week({ accepted: [event('Ball', '2027-01-04')], extra: { ...extra, special: undefined } });
+  await plain.run;
+  assert.equal(plain.database.store.get(`modules/lisbon/events/${idOf(event('Ball', '2027-01-04'))}`).special, undefined);
+  assert.ok(![...plain.database.store.keys()].some((path) => path.includes('specials')));
 });
 
 test('what was shown lately or got an opinion does not come again, and an opinion stays', async () => {

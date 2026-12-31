@@ -141,6 +141,17 @@ test('a big show is a tip when its sale opens, not later and not in its own week
   assert.ok((await check(page('2027-02-01'), { book_now: true })({ url })).event);
 });
 
+test('for a special event a big show of the night itself counts, until it is over', async () => {
+  const until = Date.parse('2027-01-08T06:00:00Z');
+  const night = (startDate, more) => checker({ ...about, to: '2027-01-08', focus: 'The party.', until, web: web({ fetch: async () => html(ld({ '@type': 'Event', name: 'Ball', startDate, url: 'https://a.pt/1', ...more })) }), ask: async () => ({ ...answer, big: true, book_now: true }) })({ url: 'https://a.pt/1' });
+  const { event } = await night('2027-01-07T22:00:00Z', { endDate: '2027-01-08T06:00:00Z' });
+  assert.deepEqual([event.days, event.big, event.saleDay], [['2027-01-07'], false, null]);
+  assert.deepEqual((await night('2027-01-08T00:30:00Z')).event.days, ['2027-01-08']);
+  assert.deepEqual((await night('2027-01-07T22:00:00Z', { endDate: '2027-01-08T22:00:00Z' })).event.days, ['2027-01-07']);
+  assert.match((await night('2027-01-08T10:00:00Z')).refused, /no confirmed date/);
+  assert.match((await night('2027-01-08')).refused, /no confirmed date/);
+});
+
 test('the pick keeps to its number and is not all of one kind', () => {
   const events = [...Array(6)].map(() => ({ kind: 'music', score: 8 })).concat({ kind: 'market', score: 7 });
   const { picked, left } = pick(events, 5);

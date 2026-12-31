@@ -17,6 +17,9 @@ await database.commit(
   tip('Últimos dias: mapas de uma cidade que nunca se construiu', [today, addDays(today, 1), addDays(today, 2)].filter((day) => day <= sunday), { place: 'Museu', price: '5 €', kind: 'art', summary: 'Planos de pontes e bairros que ficaram no papel.' }),
   tip('Uma banda muito grande', [addDays(today, 80)], { time: '20:30', place: 'Coliseu', price: '39 €', kind: 'music', big: true, saleDay: addDays(today, 2), summary: 'O primeiro concerto cá em dez anos.', howToGetIn: 'Bilhetes na página' }),
   tip('Passeio noturno com um astrónomo', [addDays(sunday, 13)], { time: '20:00', area: 'Mafra', price: '12 €', kind: 'outdoors', summary: 'Doze lugares, longe das luzes.', howToGetIn: 'Reserva por e-mail' }),
+  tip('Baile à meia-noite', [today], { time: '22:00', place: 'Coletividade', price: '10 €', kind: 'nightlife', special: 'dev', summary: 'Uma banda, passas e o fogo visto do terraço.' }),
+  // Its tab goes away two hours from now.
+  set('modules/lisbon/specials/dev', { title: 'Ano Novo', until: Date.now() + 2 * 3_600_000 }),
   set('modules/lisbon/jobs/events', { startedAt: Date.now() - 200_000, running: false, failures: 0, told: false, lastError: null, succeededAt: Date.now() }),
 );
-console.log('Five made-up tips');
+console.log('Six made-up tips, one of them in a tab of its own');

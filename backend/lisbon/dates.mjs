@@ -7,6 +7,9 @@ const timeOf = new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit
 export const addDays = (day, days) => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 export const today = (now = new Date()) => dayOf.format(now);
 
+/** Whether something on [day] starts before the moment [until], in ms. Without a time it counts as noon. */
+export const isBefore = (day, time, until) => `${day} ${/^\d\d:\d\d$/.test(time ?? '') ? time : '12:00'}` < `${dayOf.format(until)} ${timeOf.format(until)}`;
+
 /** What a site wrote as start or end: a day, a local time, or a time with a zone. */
 export function readMoment(value) {
   const text = String(value ?? '').trim();

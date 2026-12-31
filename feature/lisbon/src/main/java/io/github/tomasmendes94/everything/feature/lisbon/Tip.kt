@@ -12,6 +12,7 @@ import java.time.temporal.TemporalAdjusters
 // What is synced, and how it is written in Firestore. backend/lisbon writes it, on Mondays:
 //   modules/lisbon/events/<id>    a tip. T only adds "opinion" and "opinionAt", which the next run learns from.
 //   modules/lisbon/jobs/events    how the last run went
+//   modules/lisbon/specials/<id>  a tab of its own for a special event, for as long as it lasts
 
 /** What sort of event it is. [Tip.kind] comes from the same list in backend/lisbon/check.mjs. */
 enum class Kind(val key: String, val label: String, @DrawableRes val icon: Int) {
@@ -57,9 +58,14 @@ data class Tip(
     val big: Boolean,
     val saleDay: LocalDate?,
     val opinion: Opinion?,
+    /** The [Special] that it belongs to. */
+    val special: String? = null,
 ) {
     /** The first day from [today] on, or null when it is over. */
     fun next(today: LocalDate): LocalDate? = days.firstOrNull { it >= today }
+
+    /** The day to show it under. After midnight, a special night that still goes on is under the day on which it began. */
+    fun day(today: LocalDate): LocalDate = next(today) ?: days.last()
 
     companion object {
         /** Null when it is not complete. */
@@ -81,6 +87,7 @@ data class Tip(
                 big = fields["big"] == true,
                 saleDay = day(fields["saleDay"]),
                 opinion = Opinion.entries.firstOrNull { it.key == fields["opinion"] },
+                special = fields.text("special"),
             )
         }
 
@@ -93,6 +100,17 @@ data class Tip(
         }
 
         private fun day(value: Any?) = (value as? String)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    }
+}
+
+/** A special event with a tab of its own, such as New Year's Eve. [until] is when the tab goes away, and its tips with it. */
+data class Special(val id: String, val title: String, val until: Instant) {
+    companion object {
+        /** Null when it is not complete. */
+        fun from(id: String, fields: Fields): Special? {
+            val title = (fields["title"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return Special(id, title, Instant.ofEpochMilli((fields["until"] as? Number)?.toLong() ?: return null))
+        }
     }
 }
 
@@ -112,18 +130,22 @@ internal class Tips(
     val thisWeek: Map<LocalDate, List<Tip>>,
     val later: List<Tip>,
     val saved: List<Tip>,
+    /** Those that are not over, the first to end first. Their tips are nowhere else, unless you marked them. */
+    val specials: Map<Special, List<Tip>>,
 )
 
 /** What goes where. A tip for later moves to the week itself when its time has come. */
-internal fun Collection<Tip>.sorted(today: LocalDate): Tips {
+internal fun Collection<Tip>.sorted(today: LocalDate, specials: List<Special> = emptyList()): Tips {
     val sunday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
-    val coming = filter { it.opinion != Opinion.NO }.mapNotNull { tip -> tip.next(today)?.let { it to tip } }
+    val on = specials.mapTo(HashSet()) { it.id }
+    val coming = filter { it.opinion != Opinion.NO && if (it.special == null) it.next(today) != null else it.special in on }.map { it.day(today) to it }
         .sortedWith(compareBy({ it.first }, { it.second.time ?: LocalTime.MAX }, { it.second.title }))
-    val (week, later) = coming.partition { it.first <= sunday }
+    val (week, later) = coming.filter { it.second.special == null }.partition { it.first <= sunday }
     return Tips(
         // For a big show it is too late by then, unless you marked it: you may have the tickets.
         thisWeek = week.filter { !it.second.big || it.second.opinion == Opinion.INTERESTED }.groupBy({ it.first }, { it.second }),
         later = later.map { it.second },
         saved = coming.map { it.second }.filter { it.opinion == Opinion.INTERESTED },
+        specials = specials.sortedBy { it.until }.associateWith { special -> coming.map { it.second }.filter { it.special == special.id } },
     )
 }
