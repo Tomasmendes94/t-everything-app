@@ -694,11 +694,11 @@ this week, plan ahead, and what you saved. How the job works, and what it costs:
 - **All in Portuguese** (2026-12-30), also the screen in T. Each tip has the picture of its page, or the icon of its kind, and an icon for when, where and how much. The device loads
   the picture from the site itself, with Coil.
 - **Not for you is one tap**, without a reason; you can undo it for a few seconds.
+- **A special event has a tab of its own** (2026-12-31), New Year's Eve for now. Its title and its end are in Firestore, next to the tips, so another one needs no new version of T. At the end
+  (New Year's: 1 January, 6:00) the tab goes away with its tips. Until then they are not under "Esta semana", and on Today only when you marked them. An extra hunt fills it, or adds tips for some days.
 - **On Today:** the next one, three or five tips, or one line. What you marked comes first, and the line counts as needed on the day itself.
 
 ## Sources
-- **A special event has a tab of its own** (2026-12-31), New Year's Eve for now. Its title and its end are in Firestore, next to the tips, so another one needs no new version of T. At the end
-  (New Year's: 1 January, 6:00) the tab goes away with its tips. Until then they are not under "Esta semana", and on Today only when you marked them. An extra hunt fills it, or adds tips for some days.
 
 1 to 9 read on 2026-12-23, 10 to 12 on 2026-12-25, 13 to 15 on 2026-12-26, 16 to 23 on 2026-12-27, 24 to 26 on 2026-12-28.
 
