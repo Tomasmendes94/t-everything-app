@@ -462,6 +462,9 @@ What you can still spend this month, where the money went, and what you own at T
   it only from a year after the first purchase, and only when no purchase or price is missing.
 - **All sums are done in code**, in whole cents. No AI is used here.
 
+- **The advice on investments** is not in T: scheduled tasks of T3 Code give it, three times each weekday. Since 2026-12-31 they read holdings, cash and trades from T with
+  `backend/money/portfolio.mjs`, on the owner's computer, so an export only has to go to T.
+
 Not built: notifications, credit cards, split payments, taxes, reminders.
 
 ### Roadmap
