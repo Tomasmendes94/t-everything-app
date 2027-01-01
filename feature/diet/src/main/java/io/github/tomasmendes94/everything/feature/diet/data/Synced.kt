@@ -19,9 +19,6 @@ import java.time.format.DateTimeParseException
 //   modules/diet/weights/<day> your weight on that day, e.g. "2027-01-04"
 //   modules/diet/days/<day>    the activity you planned, the class if it is one, and what Health Connect measured on the phone
 //   modules/diet/tips/<day>    the tip of that week
-// Written by backend/classes, which also changes the class in `days` when it moved or is gone:
-//   modules/diet/timetable/<day>  the classes of Urban Sports Club on that day, and when they were read
-//   modules/diet/jobs/classes     how its last run went
 
 enum class Slot(val title: String) { BREAKFAST("Breakfast"), LUNCH("Lunch"), DINNER("Dinner"), SNACK("Snacks") }
 
@@ -172,7 +169,7 @@ data class Measured(val steps: Int? = null, val exerciseMinutes: Int? = null, va
     }
 }
 
-/** A class of Urban Sports Club that you chose as the activity of [date]. T does not know whether you booked it. */
+/** A class of Urban Sports Club that you chose as the activity of [date], or that you [booked]. */
 data class PlannedClass(
     val date: LocalDate,
     val id: String,
@@ -184,6 +181,8 @@ data class PlannedClass(
     val fee: String? = null,
     /** It is no longer on the timetable. */
     val gone: Boolean = false,
+    /** It is in your calendar. Not saved: each device reads its own calendar. Of any other class T does not know whether you booked it. */
+    val booked: Boolean = false,
 ) {
     /** What the plan of the day says. */
     val plan: String get() = "$name, $studio, $start"
@@ -211,33 +210,7 @@ data class PlannedClass(
 }
 
 /** The timetable of one day as it was [at] that moment, in milliseconds. */
-internal data class Timetable(val at: Long, val classes: List<SportClass>) {
-    companion object {
-        fun from(fields: Fields): Timetable? = (fields["at"] as? Number)?.let { at ->
-            Timetable(at.toLong(), (fields["classes"] as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.let(::sportClass) })
-        }
-
-        private fun sportClass(fields: Map<*, *>): SportClass? = try {
-            SportClass(
-                id = fields["id"] as String,
-                placeId = fields["placeId"] as String,
-                name = fields["name"] as String,
-                kind = fields["kind"] as String,
-                studio = fields["studio"] as String,
-                start = LocalTime.parse(fields["start"] as String),
-                end = LocalTime.parse(fields["end"] as String),
-                plans = (fields["plans"] as List<*>).mapNotNullTo(HashSet()) { it.int() },
-                spots = fields["spots"].int(),
-            )
-        } catch (_: DateTimeParseException) {
-            null
-        } catch (_: ClassCastException) {
-            null
-        } catch (_: NullPointerException) {
-            null
-        }
-    }
-}
+internal class Timetable(val at: Long, val classes: List<SportClass>)
 
 data class ActivityDay(val date: LocalDate, val plan: String?, val measured: Measured, val sport: PlannedClass? = null) {
     companion object {

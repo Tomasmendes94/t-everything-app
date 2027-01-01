@@ -25,6 +25,7 @@ import io.github.tomasmendes94.everything.core.ui.TRow
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TimeDialog
 import io.github.tomasmendes94.everything.core.ui.TwoLines
+import io.github.tomasmendes94.everything.feature.diet.data.Bookings
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.DietSettings
 import io.github.tomasmendes94.everything.feature.diet.data.HealthReader
@@ -36,7 +37,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-internal fun SettingsScreen(repository: DietRepository, health: HealthReader, urbanSports: UrbanSports, onBack: () -> Unit) {
+internal fun SettingsScreen(repository: DietRepository, health: HealthReader, urbanSports: UrbanSports, bookings: Bookings, onBack: () -> Unit) {
     val weighing by repository.weighing.collectAsStateWithLifecycle()
     val settings = weighing?.settings ?: DietSettings()
     val saved = collected(Unit) { repository.saved }.orEmpty()
@@ -47,6 +48,7 @@ internal fun SettingsScreen(repository: DietRepository, health: HealthReader, ur
             HealthConnectSection(health)
             weighing?.let { ProfileSection(it.settings.profile, repository) }
             weighing?.let { CommuteSection(it.settings, repository, urbanSports) }
+            BookingsSection(bookings)
             PhotoCheckSection(repository)
             weighing?.let { QuickAddSection(it.settings.quickAdds, repository) }
             SectionCard("Saved meals") {

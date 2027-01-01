@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
+    <!-- For the classes that Urban Sports Club puts in your calendar. Read only, and nothing of it leaves the device. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <!-- On Android 13 and older, Health Connect is an app. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />

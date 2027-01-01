@@ -34,7 +34,7 @@ One native Android app, in Kotlin and Jetpack Compose like Birthday Boy, plus tw
 | One function for AI | Keeps provider keys out of the APK and makes the provider a server setting. |
 
 A second function, `backend/agent`, is how agents reach T: it sends alerts, can read T's data and can ask your phone
-for a login code (section 11). `backend/classes` is a job: nobody can call it, it starts twice a day by itself (section 4). A job that another module needs
+for a login code (section 11). `backend/classes` is a job that nobody can call; it is off since 2027-01-01 (section 4). A job that another module needs
 is made the same way: its README says what to copy.
 
 ## 2. Modules
@@ -199,10 +199,15 @@ logging or copying twice, even on two devices that are offline, never gives a me
 - **Which ones.** You type home and work once. T shows the classes of Urban Sports Club for your membership up to 3 km from the way by car, and up to 4 km as
   "A bit further". On a working day those from 17:00, with those from 16:00 folded under "Earlier"; in the weekend and on national holidays (2027-01-01) at any hour, near home only.
 - **Another search, for once** (2027-01-01). "Change" on that screen widens it: any time or a part of the day, up to 8 or 15 km or any distance, from home or from the way.
-  It is forgotten when you leave the screen, and Today always keeps the usual search. Before 16:00 on a working day T asks the site, because the job below does not keep those hours.
+  It is forgotten when you leave the screen, and Today always keeps the usual search.
 - **The map** (2027-01-01) has a stop for each studio with the number of its classes, and your home. A tap shows the classes. It is the map of Lisboa, now in `core/map`.
 - **The reminder.** A class you add to the plan keeps the moment until which you can cancel for free. T reminds you two hours before it, or at 20:00 the evening
-  before when that would be at night. T does not know whether you booked, so it says "If you booked it".
+  before when that would be at night. For a class that is not in your calendar T does not know whether you booked, so it says "If you booked it".
+- **Free places** (corrected on 2027-01-01). What the timetable calls `spots_left` is how many places a class has in all. Only the page of the class itself says "Free spots: 0 of 5", so T reads
+  that page for each class that it shows, and keeps it for five minutes. Until then the class has no number. Today leaves out the full ones.
+- **What you booked** (2027-01-01) comes from the calendar of the device, where Urban Sports Club puts each booking with a link to the class (`data/Bookings.kt`). T shows it as "Booked" under Fitness, in
+  Find a class, and in Day and Week of Health, and reminds you before cancelling costs money. Each device reads its own calendar, after you allow it once, and nothing of it is saved in Firestore. T asks the site
+  once per class until when you can cancel. When you cancel a class but its event stays in the calendar, T still shows it.
 - **T does not book.** The button opens the class in the app of Urban Sports Club (tried on the phone on 2026-12-29), or on the site without the app. You book and cancel there. Booking from T would need your login, and a booking or cancellation that fails unseen costs money.
 - **The timetable is read from the public website** (`data/UrbanSports.kt`, `domain/ClassPages.kt`), without an account. There is
   no official interface, so it can stop; T then says so and the rest of Health goes on. The membership terms do not mention automatic reading, but say that a member
@@ -211,11 +216,21 @@ logging or copying twice, even on two devices that are offline, never gives a me
   OSRM server, which only gets home and work rounded to about a kilometre. The addresses and the route are in Firestore, never in this repo.
 - **Not built:** gyms, padel and other offers without a timetable.
 - **On Today** (2026-12-30) the part under the figures is Fitness, in place of the meals of the day, which are in Health > Day: what you planned, and the next one, three or five classes
-  of today or tomorrow. They come from the timetable that the job below keeps, so opening Today asks no website. A tap opens the class.
+  of today or tomorrow. Since 2027-01-01 T asks the site for them when you open Today, at most every half hour. A tap opens the class.
 
-#### The job that keeps them fresh (decided and built on 2026-12-29)
+#### Ideas for later (written down on 2027-01-01, not decided)
 
-**Since 2026-12-30 it runs on the owner's own computer**, started by a scheduled thread of T3 Code (`backend/classes/local.mjs`). The Cloud Run job is still there, with its schedule
+- **"Book when free".** A button on a full class saves a request in Firestore. A small script on the owner's computer, started every few minutes by Windows, looks for requests, checks the class, books when a place
+  opens, and sends an alert whether it worked or failed. It gives up when cancelling starts to cost money. No new cloud service, and no thread of T3 Code: that would use AI only to wait. It needs the computer on,
+  and the login of Urban Sports Club (section 13), which is now only for reading. Nobody has tried to make a booking this way yet. Try it first on a class that the owner wants.
+- **When booking opens** is not on the site: none of 87 class pages had it, and a class without bookings can be closed or just not popular. Their help page says most classes open "up to 14 days in advance",
+  which differs by studio. So T does not guess.
+
+#### The job that kept them fresh (built on 2026-12-29, off since 2027-01-01)
+
+**The owner stopped it on 2027-01-01** and its scheduled tasks are deleted. T no longer reads what it wrote, so nobody warns you when a planned class moves or is gone. The rest of this part is how it worked.
+
+**Since 2026-12-30 it ran on the owner's own computer**, started by a scheduled thread of T3 Code (`backend/classes/local.mjs`). The Cloud Run job is still there, with its schedule
 paused. The database, the alerts and the rest of the cloud stay as they were.
 
 `backend/classes` was made as a Cloud Run job. At 07:00 and 15:00 Lisbon time it reads today and the next seven days: no AI, no browser, no login, about 75 to 100 requests one after
@@ -617,7 +632,7 @@ fingerprint or the master password, or refuse. Each time, one login.
 - **Not the master password on the PC**, although that was the first idea: it opens everything, and what an agent has read cannot be made unread.
 - Not possible: passkeys, logins inside a frame of another site.
 
-**One login is kept outside the vault:** that of Urban Sports Club, for `backend/classes` (section 4, decided by the owner on 2026-12-29). A job that runs by itself at 07:00 cannot wait for
+**One login is kept outside the vault:** that of Urban Sports Club, for `backend/classes` (section 4, decided by the owner on 2026-12-29; that job is off since 2027-01-01, so nothing uses the login now). A job that runs by itself at 07:00 cannot wait for
 an approval on the phone, and the vault gives nothing without one. So there is a copy in Secret Manager, which only that job can read. After changing the password, change the copy too.
 
 ### How it syncs

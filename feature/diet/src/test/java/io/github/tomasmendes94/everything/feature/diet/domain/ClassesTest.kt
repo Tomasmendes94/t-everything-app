@@ -3,9 +3,9 @@ package io.github.tomasmendes94.everything.feature.diet.domain
 import io.github.tomasmendes94.everything.feature.diet.data.ActivityDay
 import io.github.tomasmendes94.everything.feature.diet.data.DietSettings
 import io.github.tomasmendes94.everything.feature.diet.data.PlannedClass
-import io.github.tomasmendes94.everything.feature.diet.data.Timetable
 import io.github.tomasmendes94.everything.feature.diet.data.fields
 import io.github.tomasmendes94.everything.feature.diet.ui.cancelText
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -22,8 +22,8 @@ class ClassesTest {
     // A road of about 8.7 km from west to east; the places are made up.
     private val commute = Commute("Home", "Work", listOf(Point(38.70, -9.20), Point(38.70, -9.10)))
 
-    private fun sport(id: String, start: String, place: String = "1", plans: Set<Int> = setOf(2, 3, 6), spots: Int? = 5, name: String = "Yoga") =
-        SportClass(id, place, name, "Yoga", "Studio", LocalTime.parse(start), LocalTime.parse(start).plusHours(1), plans, spots)
+    private fun sport(id: String, start: String, place: String = "1", plans: Set<Int> = setOf(2, 3, 6), name: String = "Yoga") =
+        SportClass(id, place, name, "Yoga", "Studio", LocalTime.parse(start), LocalTime.parse(start).plusHours(1), plans)
 
     private fun find(classes: List<SportClass>, date: LocalDate, places: Map<String, Point>) =
         find(classes, usualSearch(date), places)
@@ -97,13 +97,21 @@ class ClassesTest {
 
     @Test
     fun todayShowsWhatYouCanStillGoTo() {
-        fun near(id: String, start: String, spots: Int? = 5) = NearbyClass(sport(id, start, spots = spots), 1.0, Point(38.70, -9.15))
-        fun ids(now: LocalDateTime, planned: Set<LocalDate> = emptySet(), most: Int = 3) = nextClasses(
-            listOf(monday to listOf(near("early", "16:30"), near("a", "17:30"), near("full", "18:00", 0), near("b", "19:00", null)), monday.plusDays(1) to listOf(near("c", "18:00"))),
-            planned, now, most,
-        )?.let { (day, classes) -> day to classes.map { it.sport.id } }
+        val places = mapOf("full" to 0, "b" to null)
+        val asked = ArrayList<String>()
+        fun near(id: String, start: String) = NearbyClass(sport(id, start), 1.0, Point(38.70, -9.15))
+        fun ids(now: LocalDateTime, planned: Set<LocalDate> = emptySet(), most: Int = 3) = runBlocking {
+            asked.clear()
+            nextClasses(
+                listOf(monday, monday.plusDays(1)), planned, now, most,
+                find = { if (it == monday) listOf(near("early", "16:30"), near("a", "17:30"), near("full", "18:00"), near("b", "19:00")) else listOf(near("c", "18:00")) },
+                withSpots = { classes -> classes.map { it.copy(sport = it.sport.copy(spots = places.getOrDefault(it.sport.id, 5))) }.onEach { asked += it.sport.id } },
+            )?.let { (day, classes) -> day to classes.map { it.sport.id } }
+        }
         assertEquals(monday to listOf("a", "b"), ids(monday.atTime(9, 0)))
+        assertEquals(monday to listOf("a", "b"), ids(monday.atTime(9, 0), most = 2))
         assertEquals(monday to listOf("a"), ids(monday.atTime(9, 0), most = 1))
+        assertEquals(listOf("a"), asked)
         assertEquals(monday to listOf("b"), ids(monday.atTime(17, 30)))
         assertEquals(monday.plusDays(1) to listOf("c"), ids(monday.atTime(19, 0)))
         assertEquals(monday.plusDays(1) to listOf("c"), ids(monday.atTime(9, 0), setOf(monday)))
@@ -111,9 +119,32 @@ class ClassesTest {
     }
 
     @Test
-    fun theSameClassTwiceIsOneWithTheMostPlaces() {
-        val twice = listOf(sport("a", "18:00", spots = 0), sport("b", "18:00", spots = 3), sport("c", "18:00", name = "Pilates"))
-        assertEquals(setOf("b", "c"), find(twice, monday, mapOf("1" to Point(38.70, -9.15))).toSet())
+    fun theSameClassTwiceIsOne() {
+        val twice = listOf(sport("a", "18:00"), sport("b", "18:00"), sport("c", "18:00", name = "Pilates"))
+        assertEquals(setOf("a", "c"), find(twice, monday, mapOf("1" to Point(38.70, -9.15))).toSet())
+    }
+
+    @Test
+    fun findsBookedClassesInTheCalendar() {
+        val at = monday.atTime(17, 30)
+        val booked = bookedClass("Fitboxing - The Box - Lisboa", "https://urbansportsclub.com/activities?class=123", at)!!
+        assertEquals(PlannedClass(monday, "123", "Fitboxing", "The Box - Lisboa", LocalTime.of(17, 30), booked = true), booked)
+        assertEquals("123", bookedClass("Yoga", "See https://urbansportsclub.com/en/activities?a=1&amp;class=123\nBye", at)?.id)
+        assertEquals("Urban Sports Club", bookedClass("Yoga", "urbansportsclub.com/activities?class=1", at)?.studio)
+        assertNull(bookedClass("Membership", "https://urbansportsclub.com/en/prices", at))
+        assertNull(bookedClass("Lunch", "https://example.com/?class=5", at))
+    }
+
+    @Test
+    fun aBookedClassReplacesItsPlan() {
+        val booked = planned.copy(booked = true)
+        val other = planned.copy(id = "2", date = monday.minusDays(1))
+        assertEquals(listOf(other, booked), together(listOf(booked), listOf(planned, other)))
+        assertEquals(
+            "The Box, today at 18:35. You can cancel for free until 17:25. After that it costs 5 Euros.",
+            classReminders(listOf(booked), monday, monday) { "" }.single().text,
+        )
+        assertEquals(planned, PlannedClass.from(monday, booked.fields()))
     }
 
     @Test
@@ -122,7 +153,7 @@ class ClassesTest {
         assertEquals(
             SportClass(
                 "111", "22", "Yoga & Tea", "Yoga", "Café Studio",
-                LocalTime.of(17, 25), LocalTime.of(18, 25), setOf(2, 6), 4,
+                LocalTime.of(17, 25), LocalTime.of(18, 25), setOf(2, 6),
             ),
             found.single(),
         )
@@ -137,6 +168,7 @@ class ClassesTest {
         assertEquals(mapOf(Membership.M to "4 / month", Membership.XL to "1 / day"), details.limits)
         assertEquals(LocalDateTime.parse("2027-02-01T17:25"), details.cancelBy)
         assertEquals("5 Euros", details.fee)
+        assertEquals(0, details.spots)
         assertEquals(ClassDetails(null, emptyMap(), null, null), detailsFrom("<p>Other</p>"))
     }
 
@@ -197,18 +229,6 @@ class ClassesTest {
         assertEquals(emptyList<Any>(), classReminders(listOf(gone), monday, monday) { "" })
     }
 
-    /** As backend/classes writes it. */
-    @Test
-    fun readsTheSavedTimetable() {
-        val fields = mapOf(
-            "id" to "111", "placeId" to "22", "name" to "Yoga", "kind" to "Yoga", "studio" to "Studio", "start" to "18:35", "end" to "19:35", "plans" to listOf(2L, 6L),
-        )
-        val timetable = Timetable.from(mapOf("date" to "2027-01-04", "at" to 5L, "classes" to listOf(fields + ("spots" to 4L), fields, fields - "end", "x")))!!
-        val expected = SportClass("111", "22", "Yoga", "Yoga", "Studio", LocalTime.of(18, 35), LocalTime.of(19, 35), setOf(2, 6), 4)
-        assertEquals(Timetable(5, listOf(expected, expected.copy(spots = null))), timetable)
-        assertNull(Timetable.from(emptyMap()))
-    }
-
     private fun card(from: String, to: String) = """
         <div class="smm-class-snippet  row"
              data-appointment-id="111"
@@ -248,6 +268,13 @@ class ClassesTest {
             </table></div>
             If you need to cancel, please cancel your booking by 01/02/2027, 17:25.
             If you cancel after that time, you will be charged a late cancellation fee of 5 Euros. </p>
+            <p class="smm-class-details__hint free-spots visible"> Free spots:
+                <span class="smm-class-details__free-spots current">
+                    0                                </span>
+                <span class="smm-class-details__free-spots">
+                    of </span>
+                <span class="smm-class-details__free-spots maximim">
+                    5 </span></p>
             <span class="usc-map-marker" data-full-address="Rua das Flores 8D, 1000-001 Lisbon"></span>
         """
     }

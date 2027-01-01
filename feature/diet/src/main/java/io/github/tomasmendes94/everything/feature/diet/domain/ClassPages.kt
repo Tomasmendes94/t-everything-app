@@ -15,6 +15,8 @@ internal data class ClassDetails(
     val cancelBy: LocalDateTime?,
     /** What cancelling costs after that, such as "5 Euros". */
     val fee: String?,
+    /** How many places are free now. Null when the site does not say. */
+    val spots: Int? = null,
 )
 
 /** The page is not what T expects. */
@@ -40,8 +42,8 @@ private fun classFrom(card: String): SportClass? {
         studio = studio.text(),
         start = times[0],
         end = times[1],
+        // The card has "spots_left" too, but that is how many places the class has in all.
         plans = PLAN.findAll(card).mapTo(HashSet()) { it.groupValues[1].toInt() },
-        spots = card.part(SPOTS)?.toIntOrNull(),
     )
 }
 
@@ -62,6 +64,7 @@ internal fun detailsFrom(html: String): ClassDetails {
             }
         },
         fee = html.part(FEE),
+        spots = html.part(SPOTS)?.toIntOrNull(),
     )
 }
 
@@ -83,7 +86,7 @@ private val PLAN = Regex("class-snippet__class-plan\"\\s+data-type=\"(\\d+)\"")
 private val NAME = Regex("class=\"smm-class-link title\"[^>]*>([^<]*)</a>")
 private val KIND = Regex("class=\"smm-class-link title\"[^>]*>[^<]*</a>\\s*<p>([^<]*)</p>")
 private val STUDIO = Regex("class=\"smm-studio-link[^>]*href=\"/[^\"]*\"[^>]*>(.*?)</a>", RegexOption.DOT_MATCHES_ALL)
-private val SPOTS = Regex("&quot;spots_left&quot;:&quot;(\\d+)&quot;")
+private val SPOTS = Regex("free-spots current\">\\s*(\\d+)\\s*<")
 private val ADDRESS = Regex("data-full-address=\"([^\"]*)\"")
 private val LIMIT = Regex("<tr class=\"([^\"]*)\">\\s*<td>\\s*(\\w+)\\s*</td>\\s*<td>([^<]*)</td>")
 private val CANCEL_BY = Regex("cancel your booking by (\\d\\d/\\d\\d/\\d{4}, \\d\\d:\\d\\d)")

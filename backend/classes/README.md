@@ -1,5 +1,8 @@
 # The classes job
 
+**Off since 2027-01-01**: the owner deleted its scheduled tasks, the Cloud Run job is paused, and T reads the site itself. Before you use it again: its `spots` is how many places a class has in all,
+not how many are free (see "Free places" in section 4 of `PLAN.md`).
+
 Reads the timetable of Urban Sports Club for today and the next seven days, saves it for T, and compares it with the classes you planned. It runs on
 the owner's own computer (`local.mjs`), started by scheduled tasks of T3 Code at 07:00 and 15:00. It needs gcloud and `private/jobs.env`, see `../local.mjs`. The Cloud Run job
 `t-classes` in `europe-southwest1` (Madrid) does the same and is paused; on again with `gcloud scheduler jobs resume t-classes --location europe-west1`. No account, no AI, no browser; about 75 to 100 requests,

@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.dp
 import io.github.tomasmendes94.everything.core.ui.LinkButton
 import io.github.tomasmendes94.everything.core.ui.QuietButton
 import io.github.tomasmendes94.everything.core.ui.TTextField
+import io.github.tomasmendes94.everything.feature.diet.data.ActivityDay
 import io.github.tomasmendes94.everything.feature.diet.data.Measured
+import io.github.tomasmendes94.everything.feature.diet.data.PlannedClass
 import java.time.LocalDate
 
 /** "6,240 steps · 35 min exercise". Null when nothing was measured. */
@@ -25,6 +27,9 @@ internal fun Measured.text(soFar: Boolean): String? = listOfNotNull(
     steps?.let { "${number(it)} steps" + if (soFar) " so far" else "" },
     exerciseMinutes?.takeIf { it > 0 }?.let { "$it min exercise" },
 ).joinToString(" · ").ifEmpty { null }
+
+/** What you planned besides the classes you [booked], or null. */
+internal fun ActivityDay.planBeside(booked: List<PlannedClass>): String? = plan.takeIf { booked.none { it.id == sport?.id } }
 
 @Composable
 internal fun ActivityDialog(

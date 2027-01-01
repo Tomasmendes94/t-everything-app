@@ -44,6 +44,7 @@ import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.diet.MealRef
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
+import io.github.tomasmendes94.everything.feature.diet.data.PlannedClass
 import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import io.github.tomasmendes94.everything.feature.diet.domain.Eaten
 import io.github.tomasmendes94.everything.feature.diet.domain.monday
@@ -57,6 +58,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun WeekTab(
     repository: DietRepository,
+    booked: List<PlannedClass>,
     dayInWeek: LocalDate,
     today: LocalDate,
     onStep: (Long) -> Unit,
@@ -75,6 +77,10 @@ internal fun WeekTab(
     val meals = mealsOrNull.orEmpty()
     val eaten = meals.associateBy { it.id }
     val activities = collected(week) { repository.activity(week) }.orEmpty()
+    fun activityOn(date: LocalDate): String? {
+        val bookedNow = booked.filter { it.date == date }
+        return (bookedNow.map { "${it.plan} (booked)" } + listOfNotNull(activities[date]?.planBeside(bookedNow))).joinToString("; ").ifEmpty { null }
+    }
     val usual = collected(today) { repository.overview(today, 7) }?.days?.let(::usualBurned)
     var planningActivity by remember { mutableStateOf<LocalDate?>(null) }
     val scope = rememberCoroutineScope()
@@ -150,7 +156,7 @@ internal fun WeekTab(
                             }
                         }
                         Box(Modifier.weight(1f)) {
-                            val activity = activities[date]?.plan
+                            val activity = activityOn(date)
                             if (activity != null) Text(activity, Modifier.fillMaxWidth().clickable { planningActivity = date }.heightIn(min = 48.dp).padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
                             else if (date >= today) LinkButton("Plan", onClick = { planningActivity = date }, Modifier.semantics { contentDescription = "Plan activity, ${date.short()}" }, goes = false)
                         }
@@ -159,7 +165,7 @@ internal fun WeekTab(
             } else {
                 itemsIndexed(days, key = { _, date -> date.toString() }) { index, date ->
                     val plans = planned.filter { it.date == date }.sortedBy { it.slot }
-                    val activity = activities[date]?.plan
+                    val activity = activityOn(date)
                     val total = totals[index]
                     val short = plans.isEmpty() && activity == null
                     Rule()

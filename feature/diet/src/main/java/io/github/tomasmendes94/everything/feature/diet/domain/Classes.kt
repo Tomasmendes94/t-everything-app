@@ -35,8 +35,8 @@ internal data class SportClass(
     val end: LocalTime,
     /** The [Membership.plan] of those that can go. */
     val plans: Set<Int>,
-    /** Null when the site does not say. */
-    val spots: Int?,
+    /** How many places are free. Null until the page of the class itself was read: the timetable does not say. */
+    val spots: Int? = null,
 )
 
 /** Opens the class in the app of Urban Sports Club, or on the site when that is not installed. */
@@ -93,7 +93,7 @@ internal data class Search(val hours: Hours, val fromHome: Boolean, val km: Doub
 /** What T shows when you ask for nothing else: after work near your way home, and on a day off at any hour near home. */
 internal fun usualSearch(date: LocalDate) = if (date.isDayOff) Search(Hours.ANY, fromHome = true, FAR_KM) else Search(Hours.AFTER, fromHome = false, FAR_KM)
 
-/** From which hour the timetable of [date] is needed. backend/classes keeps it from the usual one. */
+/** From which hour the timetable of [date] is needed. */
 internal fun firstHour(date: LocalDate, hours: Hours): Int = if (!date.isDayOff && hours == Hours.AFTER) EARLIEST.hour else 5
 
 /** The classes of [search] that you can go to with [membership]. A class whose place is not in [places] is left out. */
@@ -103,18 +103,44 @@ internal fun reachable(classes: List<SportClass>, search: Search, membership: Me
         .mapNotNull { sport -> places[sport.placeId]?.let { NearbyClass(sport, kmFrom(it, start), it) } }
         .filter { it.km <= search.km }
         // The site can have the same class twice.
-        .groupBy { listOf(it.sport.placeId, it.sport.name, it.sport.start) }.map { (_, same) -> same.maxBy { it.sport.spots ?: 0 } }
+        .distinctBy { listOf(it.sport.placeId, it.sport.name, it.sport.start) }
         .sortedWith(compareBy({ it.sport.start }, { it.km }))
 }
 
 /**
  * For Today: the first [most] classes of the first day in [days] on which there still are any, or null. Not of a day in
- * [planned], for which you chose already. On a working day only those after work, and never one that is full.
+ * [planned], for which you chose already. On a working day only those after work, and never one that is full. Asks no more
+ * than it needs: [find] gives the classes of a day, and [withSpots] the same ones with their free places.
  */
-internal fun nextClasses(days: List<Pair<LocalDate, List<NearbyClass>>>, planned: Set<LocalDate>, now: LocalDateTime, most: Int): Pair<LocalDate, List<NearbyClass>>? =
-    days.filter { (day, _) -> day !in planned }.map { (day, classes) ->
-        day to classes.filter { day.atTime(it.sport.start) > now && it.sport.spots != 0 && (day.isDayOff || it.sport.start >= AFTER_WORK) }.take(most)
-    }.firstOrNull { (_, classes) -> classes.isNotEmpty() }
+internal suspend fun nextClasses(
+    days: List<LocalDate>, planned: Set<LocalDate>, now: LocalDateTime, most: Int,
+    find: suspend (LocalDate) -> List<NearbyClass>, withSpots: suspend (List<NearbyClass>) -> List<NearbyClass>,
+): Pair<LocalDate, List<NearbyClass>>? {
+    for (day in days - planned) {
+        val open = ArrayList<NearbyClass>()
+        for (some in find(day).filter { day.atTime(it.sport.start) > now && (day.isDayOff || it.sport.start >= AFTER_WORK) }.chunked(most)) {
+            open += withSpots(some).filter { it.sport.spots != 0 }
+            if (open.size >= most) break
+        }
+        if (open.isNotEmpty()) return day to open.take(most)
+    }
+    return null
+}
+
+/** The class that an event in your calendar is about, or null. Urban Sports Club puts a link to it in the [description]. */
+internal fun bookedClass(title: String, description: String, start: LocalDateTime): PlannedClass? {
+    val id = BOOKED.find(description)?.groupValues?.get(1) ?: return null
+    return PlannedClass(
+        start.toLocalDate(), id, name = title.substringBefore(" - ").trim().ifEmpty { "Class" },
+        studio = title.substringAfter(" - ", "").trim().ifEmpty { "Urban Sports Club" }, start.toLocalTime(), booked = true,
+    )
+}
+
+private val BOOKED = Regex("urbansportsclub\\.com/\\S*[?&;]class=(\\d+)")
+
+/** The classes you [booked], and those you only [planned]. */
+internal fun together(booked: List<PlannedClass>, planned: List<PlannedClass>): List<PlannedClass> =
+    (booked + planned.filter { plan -> booked.none { it.id == plan.id } }).sortedWith(compareBy({ it.date }, { it.start }))
 
 /** In a straight line to the nearest point of [line]. */
 internal fun kmFrom(point: Point, line: List<Point>): Double {
@@ -162,7 +188,7 @@ internal fun classReminders(classes: List<PlannedClass>, from: LocalDate, to: Lo
             until = cancelBy,
             title = "Still going to ${planned.name}?",
             text = "${planned.studio}, ${dayText(planned.date, at.toLocalDate())} at ${planned.start.format(HOUR)}. " +
-                "If you booked it, you can cancel for free until ${dayText(cancelBy.toLocalDate(), at.toLocalDate(), today = "")}${cancelBy.format(HOUR)}" +
+                "${if (planned.booked) "You" else "If you booked it, you"} can cancel for free until ${dayText(cancelBy.toLocalDate(), at.toLocalDate(), today = "")}${cancelBy.format(HOUR)}" +
                 planned.fee?.let { ". After that it costs $it." }.orEmpty().ifEmpty { "." },
             channel = CHANNEL,
             route = route(planned.date),

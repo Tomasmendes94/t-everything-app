@@ -12,12 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.ui.IconAction
 import io.github.tomasmendes94.everything.core.ui.Scene
 import io.github.tomasmendes94.everything.core.ui.SegmentedTabs
 import io.github.tomasmendes94.everything.core.ui.TIcons
 import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.feature.diet.MealRef
+import io.github.tomasmendes94.everything.feature.diet.data.Bookings
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
 import io.github.tomasmendes94.everything.feature.diet.data.Weight
@@ -34,6 +36,7 @@ private val WHOLE_DAY = DateTimeFormatter.ofPattern("EEE d MMMM")
 @Composable
 internal fun HomeScreen(
     repository: DietRepository,
+    bookings: Bookings,
     lastChange: LastChange,
     startTab: HomeTab,
     /** Opens the weight to type, on the tab for it. */
@@ -47,6 +50,7 @@ internal fun HomeScreen(
     var tab by rememberSaveable(startTab, addWeight) { mutableStateOf(startTab) }
     var addingWeight by rememberSaveable(startTab, addWeight) { mutableStateOf(addWeight) }
     val today = rememberToday()
+    val booked by bookings.classes.collectAsStateWithLifecycle()
     // As days from today, so that "today" stays today when T was open overnight.
     var dayOffset by rememberSaveable { mutableLongStateOf(0) }
     var weekOffset by rememberSaveable { mutableLongStateOf(0) }
@@ -95,7 +99,7 @@ internal fun HomeScreen(
     ) {
         when (tab) {
             HomeTab.DAY -> DayTab(
-                repository, today.plusDays(dayOffset), today,
+                repository, booked, today.plusDays(dayOffset), today,
                 onStep = { dayOffset += it },
                 onToday = { dayOffset = 0 },
                 onOpenMeal = onOpenMeal,
@@ -103,7 +107,7 @@ internal fun HomeScreen(
                 onLogPlanned = ::logPlanned,
             )
             HomeTab.WEEK -> WeekTab(
-                repository, today.plusWeeks(weekOffset), today,
+                repository, booked, today.plusWeeks(weekOffset), today,
                 onStep = { weekOffset += it },
                 onThisWeek = { weekOffset = 0 },
                 onOpenDay = ::openDay,

@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,8 @@ import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.ui.TwoLines
 import io.github.tomasmendes94.everything.feature.diet.MealRef
 import io.github.tomasmendes94.everything.feature.diet.Routes
+import io.github.tomasmendes94.everything.feature.diet.data.Bookings
+import io.github.tomasmendes94.everything.feature.diet.data.ClassesException
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.PlannedClass
 import io.github.tomasmendes94.everything.feature.diet.data.Tip
@@ -59,8 +62,10 @@ import io.github.tomasmendes94.everything.feature.diet.domain.Eaten
 import io.github.tomasmendes94.everything.feature.diet.domain.NearbyClass
 import io.github.tomasmendes94.everything.feature.diet.domain.formatKg
 import io.github.tomasmendes94.everything.feature.diet.domain.isDayOff
+import io.github.tomasmendes94.everything.feature.diet.domain.firstHour
 import io.github.tomasmendes94.everything.feature.diet.domain.nextClasses
 import io.github.tomasmendes94.everything.feature.diet.domain.slotAt
+import io.github.tomasmendes94.everything.feature.diet.domain.together
 import io.github.tomasmendes94.everything.feature.diet.domain.usualBurned
 import io.github.tomasmendes94.everything.feature.diet.domain.usualSearch
 import io.github.tomasmendes94.everything.feature.diet.domain.weightReminders
@@ -139,7 +144,7 @@ internal fun TodayFigures(
 /** What you do today, classes that you could go to, and the tip. */
 @Composable
 internal fun TodayFitness(
-    repository: DietRepository, urbanSports: UrbanSports, most: Int, tips: Boolean,
+    repository: DietRepository, urbanSports: UrbanSports, bookings: Bookings, most: Int, tips: Boolean,
     onFindClass: (LocalDate, String?) -> Unit, onOpenDay: () -> Unit,
 ) {
     val today = rememberToday()
@@ -147,35 +152,60 @@ internal fun TodayFitness(
 
     Column {
         SectionHeader("Fitness", "Find a class") { onFindClass(today, null) }
-        Plans(repository, today, onFindClass, onOpenDay)
-        NextClasses(repository, urbanSports, today, most, onFindClass)
+        val booked by bookings.classes.collectAsStateWithLifecycle()
+        CalendarQuestion(repository, bookings)
+        Plans(repository, booked, today, onFindClass, onOpenDay)
+        NextClasses(repository, urbanSports, booked, today, most, onFindClass)
         tip?.let {
             Note(Tone.Good, it.text, Modifier.padding(top = 5.dp, bottom = 3.dp), title = "Tip of the week", action = "Got it", isQuiet = true, onAction = { repository.dismissTip(it) })
         }
     }
 }
 
-/** The activity of today, and the next class that you planned. */
+/** Until you answer it. After that it is in the settings. */
 @Composable
-private fun Plans(repository: DietRepository, today: LocalDate, onFindClass: (LocalDate, String?) -> Unit, onOpenDay: () -> Unit) {
+private fun CalendarQuestion(repository: DietRepository, bookings: Bookings) {
+    val (isAllowed, request) = rememberCalendarAccess(bookings)
+    var wasAsked by rememberSaveable { mutableStateOf(bookings.wasAsked) }
+    val usesClasses = repository.weighing.collectAsStateWithLifecycle().value?.settings?.commute != null
+    if (isAllowed || wasAsked || !usesClasses) return
+    Note(Tone.Good, "T can show the classes you booked, from your calendar.", Modifier.padding(vertical = 5.dp), action = "Allow", onAction = {
+        bookings.wasAsked = true
+        wasAsked = true
+        request()
+    })
+}
+
+/** The activity of today, the classes that you booked, and the next one that you only planned. */
+@Composable
+private fun Plans(repository: DietRepository, booked: List<PlannedClass>, today: LocalDate, onFindClass: (LocalDate, String?) -> Unit, onOpenDay: () -> Unit) {
     val activity = collected(today) { repository.activity(Days(today, today)) }?.get(today)
     val classes by repository.classes.collectAsStateWithLifecycle()
     var planning by remember { mutableStateOf(false) }
     val exercise = activity?.measured?.exerciseMinutes?.takeIf { it > 0 }?.let { "$it min exercise so far" }
-    val next = classes?.firstOrNull { it.date > today }
-    val hasToday = activity?.plan != null || exercise != null
-    if (hasToday) {
-        val sport = activity?.sport
-        TRow(onClick = { if (sport != null) onFindClass(today, null) else onOpenDay() }, line = false) {
+    val bookedToday = booked.filter { it.date == today }
+    val plan = activity?.planBeside(bookedToday)
+    val coming = together(booked, listOfNotNull(classes?.firstOrNull { plan -> plan.date > today && booked.none { it.id == plan.id } })).filter { it.date > today }
+    val hasToday = plan != null || exercise != null
+    bookedToday.forEachIndexed { i, sport ->
+        TRow(onClick = { onFindClass(today, null) }, line = i > 0) {
             ActivityIcon(sport)
-            TwoLines(activity?.plan ?: "Exercise", listOfNotNull("Planned for today".takeIf { activity?.plan != null }, sport?.notice(), exercise).joinToString(" · "), maxLines = 2)
+            TwoLines(sport.plan, listOfNotNull("Booked for today", sport.notice()).joinToString(" · "), maxLines = 2)
+            Go()
+        }
+    }
+    if (hasToday) {
+        val sport = activity?.sport?.takeIf { plan != null }
+        TRow(onClick = { if (sport != null) onFindClass(today, null) else onOpenDay() }, line = bookedToday.isNotEmpty()) {
+            ActivityIcon(sport)
+            TwoLines(plan ?: "Exercise", listOfNotNull("Planned for today".takeIf { plan != null }, sport?.notice(), exercise).joinToString(" · "), maxLines = 2)
             if (sport != null) Go() else IconAction(TIcons.Edit, "Change the activity of today", { planning = true }, tint = MaterialTheme.colorScheme.primary)
         }
     }
-    next?.let {
-        TRow(onClick = { onFindClass(it.date, null) }, line = hasToday) {
+    coming.take(MOST_COMING).forEachIndexed { i, it ->
+        TRow(onClick = { onFindClass(it.date, null) }, line = i > 0 || hasToday || bookedToday.isNotEmpty()) {
             ActivityIcon(it)
-            TwoLines(it.plan, listOfNotNull("Planned, ${if (it.date == today.plusDays(1)) "tomorrow" else it.date.short()}", it.notice()).joinToString(" · "), maxLines = 2)
+            TwoLines(it.plan, listOfNotNull("${if (it.booked) "Booked" else "Planned"}, ${if (it.date == today.plusDays(1)) "tomorrow" else it.date.short()}", it.notice()).joinToString(" · "), maxLines = 2)
             Go()
         }
     }
@@ -184,6 +214,8 @@ private fun Plans(repository: DietRepository, today: LocalDate, onFindClass: (Lo
     }
 }
 
+private const val MOST_COMING = 5
+
 /** A runner, or a warning for a class that is no longer there. */
 @Composable
 private fun ActivityIcon(sport: PlannedClass? = null) =
@@ -191,9 +223,9 @@ private fun ActivityIcon(sport: PlannedClass? = null) =
 
 private fun PlannedClass.notice(): String? = if (gone) "No longer on the timetable" else cancelText()
 
-/** The first [most] classes near your way, from the timetable that backend/classes keeps: Today itself asks no website. */
+/** The first [most] classes near your way that still have a place. */
 @Composable
-private fun NextClasses(repository: DietRepository, urbanSports: UrbanSports, today: LocalDate, most: Int, onFindClass: (LocalDate, String?) -> Unit) {
+private fun NextClasses(repository: DietRepository, urbanSports: UrbanSports, booked: List<PlannedClass>, today: LocalDate, most: Int, onFindClass: (LocalDate, String?) -> Unit) {
     val settings = repository.weighing.collectAsStateWithLifecycle().value?.settings ?: return
     val commute = settings.commute
     if (commute == null) {
@@ -211,17 +243,30 @@ private fun NextClasses(repository: DietRepository, urbanSports: UrbanSports, to
         now = LocalDateTime.now()
         onPauseOrDispose { }
     }
-    val days = listOf(today, today.plusDays(1))
-    val timetables = days.map { day -> collected(day) { repository.timetable(day) }?.takeIf { it.date == day } }
-    if (timetables.any { it == null }) return
-    var found by remember { mutableStateOf<List<Pair<LocalDate, List<NearbyClass>>>?>(null) }
-    LaunchedEffect(timetables, settings.membership, commute) {
-        found = timetables.filterNotNull().map { stored ->
-            stored.date to stored.timetable?.let { urbanSports.findIn(it).classes(usualSearch(stored.date), settings.membership, commute) }.orEmpty()
+    val busy = (planned + booked).mapTo(HashSet()) { it.date }
+    var isReady by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var next by remember { mutableStateOf<Pair<LocalDate, List<NearbyClass>>?>(null) }
+    LaunchedEffect(today, busy, now, most, settings.membership, commute) {
+        try {
+            next = nextClasses(
+                listOf(today, today.plusDays(1)), busy, now, most,
+                find = { day ->
+                    val search = usualSearch(day)
+                    urbanSports.find(day, firstHour(day, search.hours), settings.membership).classes(search, settings.membership, commute)
+                },
+                urbanSports::withSpots,
+            )
+            problem = null
+        } catch (e: ClassesException) {
+            next = null
+            problem = e.message
         }
+        isReady = true
     }
-    val (day, classes) = nextClasses(found ?: return, planned.mapTo(HashSet()) { it.date }, now, most) ?: run {
-        Quiet("No other classes known for today and tomorrow. Tap Find a class to look now.", Modifier.padding(vertical = 8.dp))
+    val (day, classes) = next ?: run {
+        val text = if (!isReady) "Looking for classes near you…" else problem?.let { "Classes near you: $it" } ?: "No other classes with a free place today and tomorrow."
+        Quiet(text, Modifier.padding(vertical = 8.dp))
         return
     }
     Quiet("${day.relative(today)}, near ${if (day.isDayOff) "home" else "your way home"}", Modifier.padding(top = 10.dp, bottom = 8.dp))

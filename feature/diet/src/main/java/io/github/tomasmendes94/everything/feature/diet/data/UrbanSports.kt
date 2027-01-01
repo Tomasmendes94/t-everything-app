@@ -31,6 +31,7 @@ import java.io.IOException
 import java.net.URL
 import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 
@@ -50,18 +51,25 @@ internal class FoundClasses(private val timetable: Timetable, private val places
 
 /**
  * The public timetable of Urban Sports Club. It has no official interface, so this can stop working. T asks without your
- * account, only for the day that you look at, and cannot book. backend/classes reads the days ahead in the same way, so change both. Where the studios are stays on this device.
+ * account, only for the days and classes that it shows you, and cannot book. Where the studios are stays on this device.
  */
 internal class UrbanSports(private val context: Context) {
     private val saved = context.getSharedPreferences("diet_studios", Context.MODE_PRIVATE)
     private val one = Mutex()
     private val few = Semaphore(4)
 
+    /** Fewer than [few], so that the class you tap does not wait for a long list of others. */
+    private val inBackground = Semaphore(3)
+
     /** The route planner takes nothing older, and the Google Play services leave it out unless you ask for it. */
     private val tls13 by lazy { SSLContext.getInstance("TLSv1.3").apply { init(null, null, null) }.socketFactory }
 
     /** By day and first hour. */
     private val days = HashMap<Pair<LocalDate, Int>, Timetable>()
+
+    private class Page(val at: Long, val details: ClassDetails)
+
+    private val pages = ConcurrentHashMap<String, Page>()
 
     /** The classes of [date] from the hour [from]. Throws [ClassesException]. */
     suspend fun find(date: LocalDate, from: Int, membership: Membership): FoundClasses = asking {
@@ -71,16 +79,28 @@ internal class UrbanSports(private val context: Context) {
         }
     }
 
-    /** The same in a timetable that T already has, without asking anybody: only at the studios of which T knows the place. */
-    suspend fun findIn(timetable: Timetable): FoundClasses = withContext(Dispatchers.IO) {
-        FoundClasses(timetable, timetable.classes.map { it.placeId }.distinct().mapNotNull { id -> knownPlace(id)?.let { id to it } }.toMap())
+    /** Throws [ClassesException]. */
+    suspend fun details(id: String): ClassDetails = asking { page(id) }
+
+    private suspend fun page(id: String) = detailsFrom(read("$SITE/class-details/$id")).also { pages[id] = Page(System.currentTimeMillis(), it) }
+
+    /** How many places are free in a class, at most some minutes ago. Null when T cannot tell. */
+    suspend fun spots(id: String): Int? = try {
+        fun known() = pages[id]?.takeIf { System.currentTimeMillis() - it.at in 0 until SPOTS_FRESH }?.details
+        (known() ?: inBackground.withPermit { known() ?: details(id) }).spots
+    } catch (_: ClassesException) {
+        null
     }
 
-    /** Throws [ClassesException]. */
-    suspend fun details(id: String): ClassDetails = asking { detailsFrom(read("$SITE/class-details/$id")) }
+    suspend fun withSpots(classes: List<NearbyClass>): List<NearbyClass> = coroutineScope {
+        classes.map { async { it.copy(sport = it.sport.copy(spots = spots(it.sport.id))) } }.awaitAll()
+    }
 
-    /** Forgets the timetable of [date], because the free places change. */
-    suspend fun forget(date: LocalDate) = one.withLock { days.keys.removeAll { it.first == date } }
+    /** Forgets the timetable of [date] and all free places, because they change. */
+    suspend fun forget(date: LocalDate) = one.withLock {
+        days.keys.removeAll { it.first == date }
+        pages.clear()
+    }
 
     /** The way by car between two places you typed. Throws [ClassesException]. */
     suspend fun commute(home: String, work: String): Commute = asking {
@@ -129,7 +149,7 @@ internal class UrbanSports(private val context: Context) {
     }
 
     private suspend fun place(sport: SportClass): Point? {
-        val address = detailsFrom(read("$SITE/class-details/${sport.id}")).address
+        val address = page(sport.id).address
         val point = try {
             address?.let { locate("$it, Portugal") }
         } catch (e: IOException) {
@@ -181,6 +201,7 @@ internal class UrbanSports(private val context: Context) {
         const val SITE = "https://urbansportsclub.com/en"
         const val CHANGED = "T could not read the answer. The website may have changed."
         const val FRESH = 30 * 60_000L
+        const val SPOTS_FRESH = 5 * 60_000L
         const val MOST_PAGES = 30
 
         /** The numbers of Lisbon and the towns around it: Lisboa, Amadora, Odivelas, Oeiras, Loures and Sintra. */

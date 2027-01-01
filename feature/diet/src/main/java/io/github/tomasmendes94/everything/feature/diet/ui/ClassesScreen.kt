@@ -28,6 +28,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,6 +66,7 @@ import io.github.tomasmendes94.everything.core.ui.TScreen
 import io.github.tomasmendes94.everything.core.ui.TTextField
 import io.github.tomasmendes94.everything.core.ui.Tag
 import io.github.tomasmendes94.everything.core.ui.Tone
+import io.github.tomasmendes94.everything.feature.diet.data.Bookings
 import io.github.tomasmendes94.everything.feature.diet.data.ClassesException
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.DietSettings
@@ -79,7 +81,6 @@ import io.github.tomasmendes94.everything.feature.diet.domain.Hours
 import io.github.tomasmendes94.everything.feature.diet.domain.Membership
 import io.github.tomasmendes94.everything.feature.diet.domain.NearbyClass
 import io.github.tomasmendes94.everything.feature.diet.domain.Search
-import io.github.tomasmendes94.everything.feature.diet.domain.SportClass
 import io.github.tomasmendes94.everything.feature.diet.domain.classLink
 import io.github.tomasmendes94.everything.feature.diet.domain.firstHour
 import io.github.tomasmendes94.everything.feature.diet.domain.usualSearch
@@ -133,7 +134,7 @@ private fun rememberWishes(): Wishes {
 
 /** Classes of Urban Sports Club near your way home, or where you want them, to choose one as the activity of a day. Starts with the class [startId] open. */
 @Composable
-internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports, startDate: LocalDate, startId: String?, onBack: () -> Unit) {
+internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports, bookings: Bookings, startDate: LocalDate, startId: String?, onBack: () -> Unit) {
     val settings = repository.weighing.collectAsStateWithLifecycle().value?.settings
     val commute = settings?.commute
     val today = rememberToday()
@@ -143,6 +144,7 @@ internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports,
     var updated by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val planned = collected(date) { repository.activity(Days(date, date)) }?.get(date)?.sport
+    val booked = bookings.classes.collectAsStateWithLifecycle().value.filter { it.date == date }
     val wishes = rememberWishes()
     var wantsMap by rememberSaveable { mutableStateOf(false) }
     val isMap = wantsMap && commute != null
@@ -165,7 +167,7 @@ internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports,
         }
         val found: @Composable ColumnScope.() -> Unit = {
             if (settings != null && commute != null) {
-                Found(date, today, settings.membership, commute, wishes, isMap, tries, startId, repository, urbanSports, onPlan = repository::planClass, onUpdated = { updated = it })
+                Found(date, today, settings.membership, commute, wishes, isMap, tries, startId, urbanSports, onPlan = repository::planClass, onUpdated = { updated = it })
             }
         }
         // The map takes all the room there is, so this does not scroll.
@@ -174,7 +176,8 @@ internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports,
             found()
         } else SheetColumn {
             day()
-            planned?.let { PlannedNote(it, onRemove = { repository.planActivity(date, null) }) }
+            booked.forEach { PlannedNote(it, onRemove = null) }
+            planned?.takeIf { plan -> booked.none { it.id == plan.id } }?.let { PlannedNote(it, onRemove = { repository.planActivity(date, null) }) }
             if (settings != null && commute == null) CommuteSection(settings, repository, urbanSports, isMain = true)
             found()
         }
@@ -212,17 +215,18 @@ private fun Choices(title: String, chips: @Composable () -> Unit) = Column {
 }
 
 @Composable
-private fun PlannedNote(sport: PlannedClass, onRemove: () -> Unit) {
+private fun PlannedNote(sport: PlannedClass, onRemove: (() -> Unit)?) {
     val context = LocalContext.current
     Note(if (sport.gone) Tone.Warn else Tone.Good) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (sport.gone) TIcon(TIcons.Warning, null, tint = Tone.Warn.ink)
-            Text("Planned: ${sport.name}, ${sport.start.format(HOUR)}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text("${if (sport.booked) "Booked" else "Planned"}: ${sport.name}, ${sport.start.format(HOUR)}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             LinkButton("Open", onClick = { context.openClass(sport.id) }, Modifier.semantics { contentDescription = "Open in Urban Sports Club" }, goes = false)
         }
         Text(listOfNotNull(sport.studio, sport.cancelText().takeIf { !sport.gone }).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
         if (sport.gone) Text(GONE, style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onRemove == null) Quiet("From your calendar. If you cancel it, delete it there too.")
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Quiet("Removing it here does not cancel a booking.", Modifier.weight(1f))
             QuietButton("Remove from plan", onRemove)
         }
@@ -246,7 +250,6 @@ private fun ColumnScope.Found(
     isMap: Boolean,
     tries: Int,
     startId: String?,
-    repository: DietRepository,
     urbanSports: UrbanSports,
     onPlan: (PlannedClass) -> Unit,
     /** From when the list is, or null when there is none yet. */
@@ -257,7 +260,8 @@ private fun ColumnScope.Found(
     var again by remember { mutableIntStateOf(0) }
     // Starts empty for another day, so that you never see the classes of the day before.
     var live by remember(date, from, membership, tries, again) { mutableStateOf<FoundClasses?>(null) }
-    var saved by remember(date, from) { mutableStateOf<FoundClasses?>(null) }
+    // By class. The timetable does not have them, so they come a little later.
+    val spots = remember(tries) { mutableStateMapOf<String, Int>() }
     var problem by remember(date, from, membership, tries, again) { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var showEarly by rememberSaveable { mutableStateOf(false) }
@@ -271,35 +275,31 @@ private fun ColumnScope.Found(
             problem = e.message
         }
     }
-    // The saved timetable starts at the usual hour, so it would look as if there is nothing before that.
-    val timetable = collected(date) { repository.timetable(date) }?.takeIf { it.date == date && from >= firstHour(date, usualSearch(date).hours) }?.timetable
-    LaunchedEffect(timetable, membership, commute, problem) {
-        // Before T knows the place of any studio, this has nothing to show.
-        saved = timetable?.let { urbanSports.findIn(it) }?.takeIf { it.unplaced(membership) == 0 || it.classes(usualSearch(date), membership, commute).isNotEmpty() }
-    }
 
-    val answer = live ?: saved
+    val answer = live
     val all = remember(answer, search, membership, commute) { answer?.classes(search, membership, commute) }
     LaunchedEffect(all) {
         if (opened) return@LaunchedEffect
         all?.firstOrNull { it.sport.id == startId }?.let { chosen = it; opened = true }
     }
-    val updated = answer?.let { if (live != null) "Updated ${it.at.moment()}" else "List of ${it.at.moment()}" }
+    val updated = answer?.let { "Updated ${it.at.moment()}" }
     LaunchedEffect(updated) { onUpdated(updated) }
 
-    val open = all.orEmpty().filter { date > today || it.sport.start > LocalTime.now() }
+    val open = all.orEmpty().map { near -> spots[near.sport.id]?.let { near.copy(sport = near.sport.copy(spots = it)) } ?: near }.filter { date > today || it.sport.start > LocalTime.now() }
     val kinds = open.map { it.sport.kind }.distinct().sorted()
     val wanted = kind?.takeIf { it in kinds }
     val (early, late) = open.filter { wanted == null || it.sport.kind == wanted }.partition { search.hours == Hours.AFTER && it.sport.start < AFTER_WORK }
+    val shown = (if (showEarly) late + early else late).map { it.sport.id }
+    LaunchedEffect(shown, tries) { shown.forEach { id -> launch { urbanSports.spots(id)?.let { spots[id] = it } } } }
     val isUsualReach = wishes.reach == Reach.USUAL
 
     Column(if (isMap) Modifier.padding(horizontal = GUTTER).padding(bottom = 8.dp) else Modifier, Arrangement.spacedBy(12.dp)) {
         SearchChoice(date, wishes)
         problem?.let {
-            Note(Tone.Bad, if (answer == null) it else "$it This is the list of ${answer.at.moment()}.", title = "Not updated", action = "Try again", onAction = { again++ })
+            Note(Tone.Bad, it, title = "Not updated", action = "Try again", onAction = { again++ })
         }
         if (problem == null && live == null) {
-            Quiet(if (answer == null) "Looking at Urban Sports Club. The first time takes a little longer." else "Looking for what changed…")
+            Quiet("Looking at Urban Sports Club. The first time takes a little longer.")
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         if (kinds.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -400,7 +400,7 @@ private fun ClassDialog(
                 Text("${date.short()}, ${sport.start.format(HOUR)}–${sport.end.format(HOUR)}")
                 Text("${sport.studio} · ${kmText(nearby.km)}")
                 details?.address?.let { Text(it) }
-                sport.spotsText()?.let { Text(it) }
+                details?.spots?.let { Text(spotsText(it)) }
                 details?.limits?.get(membership)?.let { Text("Visits with ${membership.name}: $it") }
                 when {
                     problem != null -> Text("$problem Without the details, T cannot remind you to cancel in time.")
@@ -464,8 +464,7 @@ internal fun PlannedClass.cancelText(now: LocalDateTime = LocalDateTime.now()): 
     else "Too late to cancel for free" + fee?.let { ": it costs $it" }.orEmpty()
 }
 
-private fun SportClass.spotsText(): String? = when (spots) {
-    null -> null
+private fun spotsText(spots: Int): String = when (spots) {
     0 -> "Full"
     1 -> "1 place left"
     else -> "$spots places left"

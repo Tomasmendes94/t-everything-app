@@ -43,6 +43,7 @@ import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.feature.diet.MealRef
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.Meal
+import io.github.tomasmendes94.everything.feature.diet.data.PlannedClass
 import io.github.tomasmendes94.everything.feature.diet.data.Slot
 import io.github.tomasmendes94.everything.feature.diet.domain.Burned
 import io.github.tomasmendes94.everything.feature.diet.domain.Eaten
@@ -53,6 +54,7 @@ import java.time.LocalDate
 @Composable
 internal fun DayTab(
     repository: DietRepository,
+    booked: List<PlannedClass>,
     date: LocalDate,
     today: LocalDate,
     onStep: (Long) -> Unit,
@@ -107,7 +109,8 @@ internal fun DayTab(
             }
         }
         item(key = "activity") {
-            val plan = activity?.plan
+            val bookedNow = booked.filter { it.date == date }
+            val plan = activity?.planBeside(bookedNow)
             Column {
                 Rule()
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -116,13 +119,17 @@ internal fun DayTab(
                 }
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(plan ?: if (activities == null) "…" else "Nothing planned", style = MaterialTheme.typography.bodyLarge)
+                        bookedNow.forEach {
+                            Text(it.plan, style = MaterialTheme.typography.bodyLarge)
+                            Quiet(listOfNotNull("Booked", it.cancelText().takeIf { date >= today }).joinToString(" · "))
+                        }
+                        if (plan != null || bookedNow.isEmpty()) Text(plan ?: if (activities == null) "…" else "Nothing planned", style = MaterialTheme.typography.bodyLarge)
                         listOfNotNull("Planned".takeIf { plan != null }, activity?.measured?.text(soFar = date == today)).joinToString(" · ").ifEmpty { null }?.let { Quiet(it) }
-                        activity?.sport?.takeIf { date >= today && !it.gone }?.cancelText()?.let { Quiet(it) }
+                        activity?.sport?.takeIf { plan != null && date >= today && !it.gone }?.cancelText()?.let { Quiet(it) }
                     }
                     IconAction(if (plan == null) TIcons.Add else TIcons.Edit, "Plan activity", { planningActivity = true })
                 }
-                if (activity?.sport?.gone == true && date >= today) GoneNote()
+                if (plan != null && activity?.sport?.gone == true && date >= today) GoneNote()
             }
         }
     }

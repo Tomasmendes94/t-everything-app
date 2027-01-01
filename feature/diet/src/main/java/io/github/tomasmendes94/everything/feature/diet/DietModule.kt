@@ -23,6 +23,7 @@ import io.github.tomasmendes94.everything.core.ui.Tone
 import io.github.tomasmendes94.everything.core.watch.CaloriesForWatch
 import io.github.tomasmendes94.everything.core.watch.QuickAdd
 import io.github.tomasmendes94.everything.core.watch.WatchDay
+import io.github.tomasmendes94.everything.feature.diet.data.Bookings
 import io.github.tomasmendes94.everything.feature.diet.data.Coach
 import io.github.tomasmendes94.everything.feature.diet.data.DietRepository
 import io.github.tomasmendes94.everything.feature.diet.data.Estimates
@@ -39,6 +40,7 @@ import io.github.tomasmendes94.everything.feature.diet.domain.slotAt
 import io.github.tomasmendes94.everything.feature.diet.domain.tipInput
 import io.github.tomasmendes94.everything.feature.diet.domain.tipIsDue
 import io.github.tomasmendes94.everything.feature.diet.domain.toMeal
+import io.github.tomasmendes94.everything.feature.diet.domain.together
 import io.github.tomasmendes94.everything.feature.diet.domain.watchMeals
 import io.github.tomasmendes94.everything.feature.diet.domain.weightReminders
 import io.github.tomasmendes94.everything.feature.diet.ui.ClassesScreen
@@ -73,6 +75,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     private val lastChange = LastChange()
     private val health = HealthReader(context.applicationContext)
     private val urbanSports = UrbanSports(context.applicationContext)
+    private val bookings = Bookings(context.applicationContext, urbanSports)
 
     // Each device tries at most once a day, so a tip that keeps failing costs next to nothing.
     private val prefs = context.getSharedPreferences("diet", Context.MODE_PRIVATE)
@@ -83,7 +86,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
     override fun NavGraphBuilder.screens(nav: NavController) {
         composable(Routes.HOME) { entry ->
             HomeScreen(
-                repository, lastChange,
+                repository, bookings, lastChange,
                 startTab = HomeTab.entries.firstOrNull { it.name == entry.arguments?.getString("tab") } ?: HomeTab.DAY,
                 addWeight = entry.arguments?.getString("add") == "true",
                 onBack = { nav.popBackStack() },
@@ -94,7 +97,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         }
         composable(Routes.CLASSES) { entry ->
             val arguments = requireNotNull(entry.arguments)
-            ClassesScreen(repository, urbanSports, LocalDate.parse(arguments.getString("date")), arguments.getString("id"), onBack = { nav.popBackStack() })
+            ClassesScreen(repository, urbanSports, bookings, LocalDate.parse(arguments.getString("date")), arguments.getString("id"), onBack = { nav.popBackStack() })
         }
         composable(Routes.MEAL) { entry ->
             val arguments = requireNotNull(entry.arguments)
@@ -117,7 +120,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
                 onDone = { nav.popBackStack() },
             )
         }
-        composable(Routes.SETTINGS) { SettingsScreen(repository, health, urbanSports, onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) { SettingsScreen(repository, health, urbanSports, bookings, onBack = { nav.popBackStack() }) }
     }
 
     @Composable
@@ -132,7 +135,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
 
     @Composable
     override fun TodayCard(nav: NavController, card: CardSettings) = TodayFitness(
-        repository, urbanSports, most = card[CLASSES], tips = card[TIP],
+        repository, urbanSports, bookings, most = card[CLASSES], tips = card[TIP],
         onFindClass = { date, id -> nav.navigate(Routes.classes(date, id)) },
         onOpenDay = { nav.navigate(Routes.home(HomeTab.DAY)) },
     )
@@ -141,9 +144,9 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
 
     override suspend fun reminders(from: LocalDate, to: LocalDate): List<Reminder> =
         repository.loadedWeighing()?.let { weightReminders(it.settings, it.weights, from, to, Routes.ADD_WEIGHT) }.orEmpty() +
-            classReminders(repository.loadedClasses().orEmpty(), from, to, { Routes.classes(it) })
+            classReminders(together(bookings.read(), repository.loadedClasses().orEmpty()), from, to, { Routes.classes(it) })
 
-    override val remindersChanged = merge(repository.weighing.map { }, repository.classes.map { })
+    override val remindersChanged = merge(repository.weighing.map { }, repository.classes.map { }, bookings.classes.map { })
 
     override suspend fun refresh() {
         val today = LocalDate.now()
@@ -151,6 +154,7 @@ class DietModule(context: Context, cloud: Cloud, ai: Ai, private val scope: Coro
         health.read(today.minusDays(HEALTH_DAYS), today)?.let { repository.saveMeasured(it) }
         repository.syncCloud(today)
         scope.launch { tipOfTheWeek(today) }
+        scope.launch { bookings.refresh() }
     }
 
     private suspend fun tipOfTheWeek(today: LocalDate) {
