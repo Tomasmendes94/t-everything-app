@@ -58,10 +58,11 @@ import io.github.tomasmendes94.everything.feature.diet.data.Weight
 import io.github.tomasmendes94.everything.feature.diet.domain.Eaten
 import io.github.tomasmendes94.everything.feature.diet.domain.NearbyClass
 import io.github.tomasmendes94.everything.feature.diet.domain.formatKg
-import io.github.tomasmendes94.everything.feature.diet.domain.isWeekend
+import io.github.tomasmendes94.everything.feature.diet.domain.isDayOff
 import io.github.tomasmendes94.everything.feature.diet.domain.nextClasses
 import io.github.tomasmendes94.everything.feature.diet.domain.slotAt
 import io.github.tomasmendes94.everything.feature.diet.domain.usualBurned
+import io.github.tomasmendes94.everything.feature.diet.domain.usualSearch
 import io.github.tomasmendes94.everything.feature.diet.domain.weightReminders
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -216,14 +217,14 @@ private fun NextClasses(repository: DietRepository, urbanSports: UrbanSports, to
     var found by remember { mutableStateOf<List<Pair<LocalDate, List<NearbyClass>>>?>(null) }
     LaunchedEffect(timetables, settings.membership, commute) {
         found = timetables.filterNotNull().map { stored ->
-            stored.date to stored.timetable?.let { urbanSports.findIn(it, stored.date, settings.membership, commute).classes }.orEmpty()
+            stored.date to stored.timetable?.let { urbanSports.findIn(it).classes(usualSearch(stored.date), settings.membership, commute) }.orEmpty()
         }
     }
     val (day, classes) = nextClasses(found ?: return, planned.mapTo(HashSet()) { it.date }, now, most) ?: run {
         Quiet("No other classes known for today and tomorrow. Tap Find a class to look now.", Modifier.padding(vertical = 8.dp))
         return
     }
-    Quiet("${day.relative(today)}, near ${if (day.isWeekend) "home" else "your way home"}", Modifier.padding(top = 10.dp, bottom = 8.dp))
+    Quiet("${day.relative(today)}, near ${if (day.isDayOff) "home" else "your way home"}", Modifier.padding(top = 10.dp, bottom = 8.dp))
     ClassRows(classes, onChoose = { onFindClass(day, it.sport.id) })
 }
 

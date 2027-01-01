@@ -8,6 +8,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 import java.time.format.DateTimeFormatter
 import kotlin.math.PI
 import kotlin.math.cos
@@ -41,7 +42,8 @@ internal data class SportClass(
 /** Opens the class in the app of Urban Sports Club, or on the site when that is not installed. */
 internal fun classLink(id: String) = "https://urbansportsclub.com/en/activities?class=$id"
 
-internal data class NearbyClass(val sport: SportClass, val km: Double) {
+/** [km] is how far [at] is from where you start. */
+internal data class NearbyClass(val sport: SportClass, val km: Double, val at: Point) {
     val further: Boolean get() = km > NEAR_KM
 }
 
@@ -53,17 +55,53 @@ internal const val FAR_KM = 4.0
 internal val EARLIEST: LocalTime = LocalTime.of(16, 0)
 internal val AFTER_WORK: LocalTime = LocalTime.of(17, 0)
 
-internal val LocalDate.isWeekend: Boolean get() = dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY
+/** In the weekend or on a national holiday of Portugal. backend/classes has the same rule, so change both. */
+internal val LocalDate.isDayOff: Boolean get() = dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY || isHoliday
 
-/**
- * The classes on [date] that you can go to with [membership] and that are not too far from your way, or from home in the
- * weekend. A class whose place is not in [places] is left out.
- */
-internal fun reachable(classes: List<SportClass>, date: LocalDate, membership: Membership, commute: Commute, places: Map<String, Point>): List<NearbyClass> {
-    val way = if (date.isWeekend) commute.line.take(1) else commute.line
-    return classes.filter { membership.plan in it.plans && (date.isWeekend || it.start >= EARLIEST) }
-        .mapNotNull { sport -> places[sport.placeId]?.let { NearbyClass(sport, kmFrom(it, way)) } }
-        .filter { it.km <= FAR_KM }
+private val HOLIDAYS = setOf("01-01", "04-25", "05-01", "06-10", "08-15", "10-05", "11-01", "12-01", "12-08", "12-25").mapTo(HashSet()) { MonthDay.parse("--$it") }
+
+/** Good Friday and Corpus Christi move along with Easter, which is always on a Sunday. */
+private val LocalDate.isHoliday: Boolean get() = MonthDay.from(this) in HOLIDAYS || easter(year).let { this == it.minusDays(2) || this == it.plusDays(60) }
+
+/** https://en.wikipedia.org/wiki/Date_of_Easter#Anonymous_Gregorian_algorithm */
+private fun easter(year: Int): LocalDate {
+    val a = year % 19
+    val b = year / 100
+    val c = year % 100
+    val h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30
+    val l = (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7
+    val m = (a + 11 * h + 22 * l) / 451
+    val days = h + l - 7 * m + 114
+    return LocalDate.of(year, days / 31, days % 31 + 1)
+}
+
+/** When a class starts: in [from] until [to], without [to] itself. */
+internal enum class Hours(val from: LocalTime, val to: LocalTime?) {
+    ANY(LocalTime.MIN, null),
+    MORNING(LocalTime.MIN, LocalTime.NOON),
+    AFTERNOON(LocalTime.NOON, AFTER_WORK),
+
+    /** With those from [EARLIEST], which the screen keeps apart. */
+    AFTER(EARLIEST, null);
+
+    operator fun contains(time: LocalTime) = time >= from && (to == null || time < to)
+}
+
+/** Which classes you want to see: up to [km] from home, or from your way to work. */
+internal data class Search(val hours: Hours, val fromHome: Boolean, val km: Double)
+
+/** What T shows when you ask for nothing else: after work near your way home, and on a day off at any hour near home. */
+internal fun usualSearch(date: LocalDate) = if (date.isDayOff) Search(Hours.ANY, fromHome = true, FAR_KM) else Search(Hours.AFTER, fromHome = false, FAR_KM)
+
+/** From which hour the timetable of [date] is needed. backend/classes keeps it from the usual one. */
+internal fun firstHour(date: LocalDate, hours: Hours): Int = if (!date.isDayOff && hours == Hours.AFTER) EARLIEST.hour else 5
+
+/** The classes of [search] that you can go to with [membership]. A class whose place is not in [places] is left out. */
+internal fun reachable(classes: List<SportClass>, search: Search, membership: Membership, commute: Commute, places: Map<String, Point>): List<NearbyClass> {
+    val start = if (search.fromHome) commute.line.take(1) else commute.line
+    return classes.filter { membership.plan in it.plans && it.start in search.hours }
+        .mapNotNull { sport -> places[sport.placeId]?.let { NearbyClass(sport, kmFrom(it, start), it) } }
+        .filter { it.km <= search.km }
         // The site can have the same class twice.
         .groupBy { listOf(it.sport.placeId, it.sport.name, it.sport.start) }.map { (_, same) -> same.maxBy { it.sport.spots ?: 0 } }
         .sortedWith(compareBy({ it.sport.start }, { it.km }))
@@ -75,7 +113,7 @@ internal fun reachable(classes: List<SportClass>, date: LocalDate, membership: M
  */
 internal fun nextClasses(days: List<Pair<LocalDate, List<NearbyClass>>>, planned: Set<LocalDate>, now: LocalDateTime, most: Int): Pair<LocalDate, List<NearbyClass>>? =
     days.filter { (day, _) -> day !in planned }.map { (day, classes) ->
-        day to classes.filter { day.atTime(it.sport.start) > now && it.sport.spots != 0 && (day.isWeekend || it.sport.start >= AFTER_WORK) }.take(most)
+        day to classes.filter { day.atTime(it.sport.start) > now && it.sport.spots != 0 && (day.isDayOff || it.sport.start >= AFTER_WORK) }.take(most)
     }.firstOrNull { (_, classes) -> classes.isNotEmpty() }
 
 /** In a straight line to the nearest point of [line]. */

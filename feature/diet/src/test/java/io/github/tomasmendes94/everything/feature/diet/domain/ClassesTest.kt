@@ -26,7 +26,10 @@ class ClassesTest {
         SportClass(id, place, name, "Yoga", "Studio", LocalTime.parse(start), LocalTime.parse(start).plusHours(1), plans, spots)
 
     private fun find(classes: List<SportClass>, date: LocalDate, places: Map<String, Point>) =
-        reachable(classes, date, Membership.M, commute, places).map { it.sport.id }
+        find(classes, usualSearch(date), places)
+
+    private fun find(classes: List<SportClass>, search: Search, places: Map<String, Point>) =
+        reachable(classes, search, Membership.M, commute, places).map { it.sport.id }
 
     @Test
     fun distanceIsToTheNearestPointOfTheRoad() {
@@ -51,7 +54,7 @@ class ClassesTest {
             sport("far", "18:00", "far"), sport("lost", "18:00", "unknown"), sport("dear", "18:00", "near", plans = setOf(3, 6)),
         )
         assertEquals(listOf("early", "edge", "late"), find(classes, monday, places))
-        assertTrue(reachable(classes, monday, Membership.M, commute, places).single { it.sport.id == "edge" }.further)
+        assertTrue(reachable(classes, usualSearch(monday), Membership.M, commute, places).single { it.sport.id == "edge" }.further)
     }
 
     @Test
@@ -61,8 +64,40 @@ class ClassesTest {
     }
 
     @Test
+    fun anotherSearchFindsMoreOnAWorkingDay() {
+        val places = mapOf("home" to Point(38.70, -9.21), "work" to Point(38.70, -9.10), "far" to Point(38.76, -9.15))
+        val classes = listOf(
+            sport("morning", "09:00", "home"), sport("noon", "12:00", "work"), sport("early", "16:00", "home"), sport("evening", "17:00", "work"), sport("far", "18:00", "far"),
+        )
+        fun ids(change: Search.() -> Search) = find(classes, usualSearch(monday).change(), places)
+        assertEquals(listOf("early", "evening"), ids { this })
+        assertEquals(listOf("morning", "noon", "early", "evening"), ids { copy(hours = Hours.ANY) })
+        assertEquals(listOf("morning"), ids { copy(hours = Hours.MORNING) })
+        assertEquals(listOf("noon", "early"), ids { copy(hours = Hours.AFTERNOON) })
+        assertEquals(listOf("early", "evening", "far"), ids { copy(km = 8.0) })
+        assertEquals(listOf("early"), ids { copy(fromHome = true) })
+        assertEquals(classes.map { it.id }, ids { Search(Hours.ANY, fromHome = true, Double.POSITIVE_INFINITY) })
+    }
+
+    @Test
+    fun aPublicHolidayIsLikeTheWeekend() {
+        // Good Friday and Corpus Christi, in an early, a late and a leap year.
+        val off = listOf("2027-01-01", "2027-03-26", "2027-05-27", "2038-04-23", "2038-06-24", "2028-04-14", "2028-06-15", "2027-06-10", "2027-12-08")
+        assertEquals(emptyList<String>(), off.filter { usualSearch(LocalDate.parse(it)) != usualSearch(saturday) })
+        val working = listOf("2027-01-04", "2027-03-25", "2027-03-29", "2027-05-28", "2027-12-24")
+        assertEquals(emptyList<String>(), working.filter { usualSearch(LocalDate.parse(it)) != usualSearch(monday) })
+        assertEquals(5, firstHour(LocalDate.parse("2027-01-01"), Hours.AFTER))
+    }
+
+    @Test
+    fun readsTheWholeDayOnlyWhenNeeded() {
+        assertEquals(listOf(5, 5, 5, 16), Hours.entries.map { firstHour(monday, it) })
+        assertEquals(listOf(5, 5, 5, 5), Hours.entries.map { firstHour(saturday, it) })
+    }
+
+    @Test
     fun todayShowsWhatYouCanStillGoTo() {
-        fun near(id: String, start: String, spots: Int? = 5) = NearbyClass(sport(id, start, spots = spots), 1.0)
+        fun near(id: String, start: String, spots: Int? = 5) = NearbyClass(sport(id, start, spots = spots), 1.0, Point(38.70, -9.15))
         fun ids(now: LocalDateTime, planned: Set<LocalDate> = emptySet(), most: Int = 3) = nextClasses(
             listOf(monday to listOf(near("early", "16:30"), near("a", "17:30"), near("full", "18:00", 0), near("b", "19:00", null)), monday.plusDays(1) to listOf(near("c", "18:00"))),
             planned, now, most,

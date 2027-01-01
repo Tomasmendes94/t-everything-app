@@ -115,7 +115,7 @@ fun LisbonScreen(repository: LisbonRepository, onBack: () -> Unit) {
         // The map gets the room of the picture.
         scene = Scene.LISBON.takeUnless { isMap },
         actions = {
-            if (isMap) IconAction(TIcons.Contents, "Ver a lista", { isMap = false }) else IconAction(R.drawable.ic_map, "Ver o mapa", { showMap(null) })
+            if (isMap) IconAction(TIcons.Contents, "Ver a lista", { isMap = false }) else IconAction(TIcons.Map, "Ver o mapa", { showMap(null) })
         },
         part = tab,
         header = {
@@ -213,7 +213,7 @@ private fun Event(tip: Tip, today: LocalDate, wide: Boolean, onInterested: () ->
                             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
                         ) {
                             Text(where.joinToString(" · "), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = muted)
-                            if (onMap != null) TIcon(R.drawable.ic_map, "Ver no mapa", Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                            if (onMap != null) TIcon(TIcons.Map, "Ver no mapa", Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }

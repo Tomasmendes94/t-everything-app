@@ -10,8 +10,27 @@ const MOST_PAGES = 30;
 export class Refused extends Error { name = 'Refused'; }
 export class Unreadable extends Error { name = 'Unreadable'; }
 
+const HOLIDAYS = new Set(['01-01', '04-25', '05-01', '06-10', '08-15', '10-05', '11-01', '12-01', '12-08', '12-25']);
+
+/** In the weekend or on a national holiday of Portugal: the same rule as isDayOff in Classes.kt of T. Good Friday and Corpus Christi move along with Easter. */
+function isDayOff(date) {
+  const noon = Date.parse(`${date}T12:00Z`);
+  const fromEaster = Math.round((noon - easter(Number(date.slice(0, 4)))) / 86_400_000);
+  return [0, 6].includes(new Date(noon).getUTCDay()) || HOLIDAYS.has(date.slice(5)) || fromEaster === -2 || fromEaster === 60;
+}
+
+/** https://en.wikipedia.org/wiki/Date_of_Easter#Anonymous_Gregorian_algorithm */
+function easter(year) {
+  const whole = (a, b) => Math.floor(a / b);
+  const a = year % 19, b = whole(year, 100), c = year % 100;
+  const h = (19 * a + b - whole(b, 4) - whole(b - whole(b + 8, 25) + 1, 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * whole(c, 4) - h - (c % 4)) % 7;
+  const days = h + l - 7 * whole(a + 11 * h + 22 * l, 451) + 114;
+  return Date.UTC(year, whole(days, 31) - 1, (days % 31) + 1, 12);
+}
+
 /** The first hour that T shows on that day. */
-export const firstHour = (date) => ([0, 6].includes(new Date(`${date}T12:00Z`).getUTCDay()) ? 5 : 16);
+export const firstHour = (date) => (isDayOff(date) ? 5 : 16);
 
 export function urbanSports({ fetch = globalThis.fetch, wait = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log } = {}) {
   let requests = 0;

@@ -124,6 +124,9 @@ test('days and hours are those of Lisbon', () => {
   assert.equal(lisbon(Date.parse('2027-07-01T23:30Z')), '2027-07-02T00:30');
   assert.equal(plus('2026-12-31', 1), '2027-01-01');
   assert.deepEqual([firstHour('2027-01-08'), firstHour('2027-01-09'), firstHour('2027-01-10')], [16, 5, 5]);
+  const off = ['2027-01-01', '2027-03-26', '2027-05-27', '2038-04-23', '2038-06-24', '2028-04-14', '2028-06-15', '2027-06-10', '2027-12-08'];
+  assert.deepEqual(off.filter((date) => firstHour(date) !== 5), []);
+  assert.deepEqual(['2027-01-04', '2027-03-25', '2027-03-29', '2027-05-28', '2027-12-24'].filter((date) => firstHour(date) !== 16), []);
 });
 
 test('saves eight days, throws old ones away, and says nothing when all is as planned', async () => {

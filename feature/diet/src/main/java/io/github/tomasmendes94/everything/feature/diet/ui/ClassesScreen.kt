@@ -4,13 +4,17 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -38,8 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.tomasmendes94.everything.core.data.Days
+import io.github.tomasmendes94.everything.core.map.MapStop
+import io.github.tomasmendes94.everything.core.map.StopMap
 import io.github.tomasmendes94.everything.core.ui.ChoiceChip
 import io.github.tomasmendes94.everything.core.ui.DateColumn
+import io.github.tomasmendes94.everything.core.ui.GUTTER
 import io.github.tomasmendes94.everything.core.ui.IconAction
 import io.github.tomasmendes94.everything.core.ui.LinkButton
 import io.github.tomasmendes94.everything.core.ui.Note
@@ -66,11 +74,15 @@ import io.github.tomasmendes94.everything.feature.diet.data.UrbanSports
 import io.github.tomasmendes94.everything.feature.diet.domain.AFTER_WORK
 import io.github.tomasmendes94.everything.feature.diet.domain.ClassDetails
 import io.github.tomasmendes94.everything.feature.diet.domain.Commute
+import io.github.tomasmendes94.everything.feature.diet.domain.FAR_KM
+import io.github.tomasmendes94.everything.feature.diet.domain.Hours
 import io.github.tomasmendes94.everything.feature.diet.domain.Membership
 import io.github.tomasmendes94.everything.feature.diet.domain.NearbyClass
+import io.github.tomasmendes94.everything.feature.diet.domain.Search
 import io.github.tomasmendes94.everything.feature.diet.domain.SportClass
 import io.github.tomasmendes94.everything.feature.diet.domain.classLink
-import io.github.tomasmendes94.everything.feature.diet.domain.isWeekend
+import io.github.tomasmendes94.everything.feature.diet.domain.firstHour
+import io.github.tomasmendes94.everything.feature.diet.domain.usualSearch
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -83,7 +95,43 @@ import kotlinx.coroutines.launch
 
 private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
 
-/** Classes of Urban Sports Club near your way home, to choose one as the activity of a day. Starts with the class [startId] open. */
+/** How far you want to go. */
+private enum class Reach(val km: Double, val label: String) {
+    USUAL(FAR_KM, "${FAR_KM.toInt()} km"), FURTHER(8.0, "8 km"), FAR(15.0, "15 km"), ANY(Double.POSITIVE_INFINITY, "Any distance")
+}
+
+private fun Hours.label() = when (this) {
+    Hours.ANY -> "Any time"
+    Hours.MORNING -> "Before ${LocalTime.NOON.format(HOUR)}"
+    Hours.AFTERNOON -> "${LocalTime.NOON.format(HOUR)} to ${AFTER_WORK.format(HOUR)}"
+    Hours.AFTER -> "After ${AFTER_WORK.format(HOUR)}"
+}
+
+/** What you chose in place of the usual search, until you leave the screen. Null is the usual one, which is another on a day off. */
+private class Wishes(hours: MutableState<Hours?>, fromHome: MutableState<Boolean?>, reach: MutableState<Reach>) {
+    var hours by hours
+    var fromHome by fromHome
+    var reach by reach
+    val any get() = hours != null || fromHome != null || reach != Reach.USUAL
+
+    fun search(date: LocalDate) = usualSearch(date).let { Search(hours ?: it.hours, fromHome ?: it.fromHome, reach.km) }
+
+    fun clear() {
+        hours = null
+        fromHome = null
+        reach = Reach.USUAL
+    }
+}
+
+@Composable
+private fun rememberWishes(): Wishes {
+    val hours = rememberSaveable { mutableStateOf<Hours?>(null) }
+    val fromHome = rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val reach = rememberSaveable { mutableStateOf(Reach.USUAL) }
+    return remember { Wishes(hours, fromHome, reach) }
+}
+
+/** Classes of Urban Sports Club near your way home, or where you want them, to choose one as the activity of a day. Starts with the class [startId] open. */
 @Composable
 internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports, startDate: LocalDate, startId: String?, onBack: () -> Unit) {
     val settings = repository.weighing.collectAsStateWithLifecycle().value?.settings
@@ -95,24 +143,72 @@ internal fun ClassesScreen(repository: DietRepository, urbanSports: UrbanSports,
     var updated by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val planned = collected(date) { repository.activity(Days(date, date)) }?.get(date)?.sport
+    val wishes = rememberWishes()
+    var wantsMap by rememberSaveable { mutableStateOf(false) }
+    val isMap = wantsMap && commute != null
+    BackHandler(isMap) { wantsMap = false }
 
     TScreen(
         "Find a class", onBack, subtitle = listOfNotNull(updated.takeIf { commute != null }, "Urban Sports Club").joinToString(" · "),
-        actions = { if (commute != null) IconAction(TIcons.Refresh, "Look again", { scope.launch { urbanSports.forget(date); tries++ } }) },
+        actions = {
+            if (commute != null) {
+                if (isMap) IconAction(TIcons.Contents, "Show the list", { wantsMap = false }) else IconAction(TIcons.Map, "Show the map", { wantsMap = true })
+                IconAction(TIcons.Refresh, "Look again", { scope.launch { urbanSports.forget(date); tries++ } })
+            }
+        },
     ) {
-        SheetColumn {
+        val day = @Composable {
             Stepper(
                 if (date > today.plusDays(1)) date.short() else "${date.relative(today)}, ${date.dayMonth()}", previous = "Day before", next = "Day after", onStep = { if (date.plusDays(it) >= today) steps += it },
                 back = "Back to ${startDate.relative(today)}", onReset = { steps = 0 }.takeIf { steps != 0L },
             )
+        }
+        val found: @Composable ColumnScope.() -> Unit = {
+            if (settings != null && commute != null) {
+                Found(date, today, settings.membership, commute, wishes, isMap, tries, startId, repository, urbanSports, onPlan = repository::planClass, onUpdated = { updated = it })
+            }
+        }
+        // The map takes all the room there is, so this does not scroll.
+        if (isMap) Column(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(horizontal = GUTTER)) { day() }
+            found()
+        } else SheetColumn {
+            day()
             planned?.let { PlannedNote(it, onRemove = { repository.planActivity(date, null) }) }
-            when {
-                settings == null -> Unit
-                commute == null -> CommuteSection(settings, repository, urbanSports, isMain = true)
-                else -> Found(date, today, settings.membership, commute, tries, startId, repository, urbanSports, onPlan = repository::planClass, onUpdated = { updated = it })
+            if (settings != null && commute == null) CommuteSection(settings, repository, urbanSports, isMain = true)
+            found()
+        }
+    }
+}
+
+/** What T looks for, and the choices when you tap Change. They are for now only: Today keeps the usual search. */
+@Composable
+private fun SearchChoice(date: LocalDate, wishes: Wishes) {
+    val search = wishes.search(date)
+    val usual = usualSearch(date)
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        val reach = if (wishes.reach == Reach.ANY) "any distance" else "up to ${wishes.reach.label} from ${if (search.fromHome) "home" else "your way home"}"
+        Quiet("${search.hours.label()}, $reach", Modifier.weight(1f))
+        if (wishes.any) QuietButton("Reset", wishes::clear)
+        LinkButton(if (isOpen) "Done" else "Change", onClick = { isOpen = !isOpen }, goes = false)
+    }
+    if (isOpen) {
+        // Short, so that all four fit on a phone.
+        Choices("When") { Hours.entries.forEach { ChoiceChip(it == search.hours, onClick = { wishes.hours = it.takeIf { it != usual.hours } }, label = it.label().replace(":00", "").replace(" to ", "–")) } }
+        Choices("How far") { Reach.entries.forEach { ChoiceChip(it == wishes.reach, onClick = { wishes.reach = it }, label = it.label) } }
+        if (wishes.reach != Reach.ANY) Choices("From") {
+            listOf(false to "Your way home", true to "Home").forEach { (home, label) ->
+                ChoiceChip(home == search.fromHome, onClick = { wishes.fromHome = home.takeIf { it != usual.fromHome } }, label = label)
             }
         }
     }
+}
+
+@Composable
+private fun Choices(title: String, chips: @Composable () -> Unit) = Column {
+    Text(title, style = MaterialTheme.typography.labelMedium)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
 }
 
 @Composable
@@ -139,12 +235,15 @@ private const val GONE = "It is no longer on the timetable. If you booked it, lo
 @Composable
 internal fun GoneNote() = Note(Tone.Warn, GONE, title = "Class gone")
 
+/** The classes in a list, or on a map that fills the rest of the screen. */
 @Composable
-private fun Found(
+private fun ColumnScope.Found(
     date: LocalDate,
     today: LocalDate,
     membership: Membership,
     commute: Commute,
+    wishes: Wishes,
+    isMap: Boolean,
     tries: Int,
     startId: String?,
     repository: DietRepository,
@@ -153,78 +252,116 @@ private fun Found(
     /** From when the list is, or null when there is none yet. */
     onUpdated: (String?) -> Unit,
 ) {
+    val search = wishes.search(date)
+    val from = firstHour(date, search.hours)
     var again by remember { mutableIntStateOf(0) }
     // Starts empty for another day, so that you never see the classes of the day before.
-    var live by remember(date, membership, commute, tries, again) { mutableStateOf<FoundClasses?>(null) }
-    var saved by remember(date, membership, commute) { mutableStateOf<FoundClasses?>(null) }
-    var problem by remember(date, membership, commute, tries, again) { mutableStateOf<String?>(null) }
+    var live by remember(date, from, membership, tries, again) { mutableStateOf<FoundClasses?>(null) }
+    var saved by remember(date, from) { mutableStateOf<FoundClasses?>(null) }
+    var problem by remember(date, from, membership, tries, again) { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var showEarly by rememberSaveable { mutableStateOf(false) }
     var chosen by remember(date) { mutableStateOf<NearbyClass?>(null) }
     var opened by rememberSaveable { mutableStateOf(startId == null) }
 
-    LaunchedEffect(date, membership, commute, tries, again) {
+    LaunchedEffect(date, from, membership, tries, again) {
         try {
-            live = urbanSports.find(date, membership, commute)
+            live = urbanSports.find(date, from, membership)
         } catch (e: ClassesException) {
             problem = e.message
         }
     }
-    val timetable = collected(date) { repository.timetable(date) }?.takeIf { it.date == date }?.timetable
+    // The saved timetable starts at the usual hour, so it would look as if there is nothing before that.
+    val timetable = collected(date) { repository.timetable(date) }?.takeIf { it.date == date && from >= firstHour(date, usualSearch(date).hours) }?.timetable
     LaunchedEffect(timetable, membership, commute, problem) {
         // Before T knows the place of any studio, this has nothing to show.
-        saved = timetable?.let { urbanSports.findIn(it, date, membership, commute) }?.takeIf { it.classes.isNotEmpty() || it.unplaced == 0 }
+        saved = timetable?.let { urbanSports.findIn(it) }?.takeIf { it.unplaced(membership) == 0 || it.classes(usualSearch(date), membership, commute).isNotEmpty() }
     }
 
     val answer = live ?: saved
-    LaunchedEffect(answer) {
+    val all = remember(answer, search, membership, commute) { answer?.classes(search, membership, commute) }
+    LaunchedEffect(all) {
         if (opened) return@LaunchedEffect
-        answer?.classes?.firstOrNull { it.sport.id == startId }?.let { chosen = it; opened = true }
+        all?.firstOrNull { it.sport.id == startId }?.let { chosen = it; opened = true }
     }
     val updated = answer?.let { if (live != null) "Updated ${it.at.moment()}" else "List of ${it.at.moment()}" }
     LaunchedEffect(updated) { onUpdated(updated) }
-    problem?.let {
-        Note(Tone.Bad, if (answer == null) it else "$it This is the list of ${answer.at.moment()}.", title = "Not updated", action = "Try again", onAction = { again++ })
-    }
-    if (problem == null && live == null) {
-        Quiet(if (answer == null) "Looking at Urban Sports Club. The first time takes a little longer." else "Looking for what changed…")
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-    }
-    if (answer == null) return
 
-    val open = answer.classes.filter { date > today || it.sport.start > LocalTime.now() }
+    val open = all.orEmpty().filter { date > today || it.sport.start > LocalTime.now() }
     val kinds = open.map { it.sport.kind }.distinct().sorted()
     val wanted = kind?.takeIf { it in kinds }
-    if (kinds.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChoiceChip(wanted == null, onClick = { kind = null }, label = "All")
-        kinds.forEach { ChoiceChip(it == wanted, onClick = { kind = it }, label = it) }
-    }
-    val (early, late) = open.filter { wanted == null || it.sport.kind == wanted }.partition { !date.isWeekend && it.sport.start < AFTER_WORK }
-    Column {
-        Rule()
-        if (date.isWeekend) SectionHeader("Near home") else NotedHeader("After ${AFTER_WORK.format(HOUR)}", "Near your way home")
-        if (late.isEmpty()) Text("No classes that you can go to.", Modifier.padding(bottom = 12.dp))
-        ClassRows(late, onChoose = { chosen = it })
-        if (early.isNotEmpty()) {
-            Rule()
-            SectionHeader("Earlier (${early.size})", if (showEarly) "Hide" else "Show", goes = false) { showEarly = !showEarly }
-            if (showEarly) ClassRows(early, onChoose = { chosen = it })
+    val (early, late) = open.filter { wanted == null || it.sport.kind == wanted }.partition { search.hours == Hours.AFTER && it.sport.start < AFTER_WORK }
+    val isUsualReach = wishes.reach == Reach.USUAL
+
+    Column(if (isMap) Modifier.padding(horizontal = GUTTER).padding(bottom = 8.dp) else Modifier, Arrangement.spacedBy(12.dp)) {
+        SearchChoice(date, wishes)
+        problem?.let {
+            Note(Tone.Bad, if (answer == null) it else "$it This is the list of ${answer.at.moment()}.", title = "Not updated", action = "Try again", onAction = { again++ })
+        }
+        if (problem == null && live == null) {
+            Quiet(if (answer == null) "Looking at Urban Sports Club. The first time takes a little longer." else "Looking for what changed…")
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        if (kinds.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(wanted == null, onClick = { kind = null }, label = "All")
+            kinds.forEach { ChoiceChip(it == wanted, onClick = { kind = it }, label = it) }
         }
     }
-    if (answer.unplaced > 0) Quiet("Left out: ${answer.unplaced} ${if (answer.unplaced == 1) "studio" else "studios"} that T could not find on the map.")
+    val unplaced = answer?.unplaced(membership) ?: 0
+    val leftOut = if (unplaced == 0) null else "Left out: $unplaced ${if (unplaced == 1) "studio" else "studios"} that T could not find on the map."
+    if (isMap) {
+        ClassMap(late, commute, isUsualReach, note = if (answer != null && late.isEmpty()) NOTHING else leftOut, onChoose = { chosen = it }, Modifier.weight(1f))
+    } else if (answer != null) {
+        Column {
+            Rule()
+            val where = if (wishes.reach == Reach.ANY) "Any distance" else if (search.fromHome) "Near home" else "Near your way home"
+            if (search.hours == Hours.ANY) SectionHeader(where) else NotedHeader(search.hours.label(), where)
+            if (late.isEmpty()) Text(NOTHING, Modifier.padding(bottom = 12.dp))
+            ClassRows(late, isUsualReach, onChoose = { chosen = it })
+            if (early.isNotEmpty()) {
+                Rule()
+                SectionHeader("Earlier (${early.size})", if (showEarly) "Hide" else "Show", goes = false) { showEarly = !showEarly }
+                if (showEarly) ClassRows(early, isUsualReach, onChoose = { chosen = it })
+            }
+        }
+        leftOut?.let { Quiet(it) }
+    }
     chosen?.let { ClassDialog(it, date, membership, urbanSports, onPlan, onDismiss = { chosen = null }) }
 }
 
+private const val NOTHING = "No classes that you can go to."
+
+/** A stop for each studio with the number of its classes. The classes of the one that you tap are below the map. */
+@Composable
+private fun ClassMap(classes: List<NearbyClass>, commute: Commute, tagFurther: Boolean, note: String?, onChoose: (NearbyClass) -> Unit, modifier: Modifier = Modifier) {
+    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val studios = classes.groupBy { it.sport.placeId }
+    val home = commute.line.first()
+    Column(modifier) {
+        StopMap(
+            listOf(MapStop(HOME, home.lat, home.lon, "Home", TIcons.Place, isMark = true)) +
+                studios.map { (id, there) -> there.first().let { MapStop(id, it.at.lat, it.at.lon, it.sport.studio, label = "${there.size}") } },
+            chosen, description = "Map with ${studios.size} studios", note, offline = "The map needs the internet.", onChoose = { chosen = it }, Modifier.weight(1f).fillMaxWidth(),
+        )
+        val below = classes.filter { it.sport.placeId in chosen }
+        if (below.isNotEmpty()) Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(horizontal = GUTTER)) {
+            ClassRows(below, tagFurther, onChoose)
+        }
+    }
+}
+
+private const val HOME = "home"
+
 /** When, what and where, and how many places are left. */
 @Composable
-internal fun ClassRows(classes: List<NearbyClass>, onChoose: (NearbyClass) -> Unit) = classes.forEach { nearby ->
+internal fun ClassRows(classes: List<NearbyClass>, /** Say which ones are only just worth it. */ tagFurther: Boolean = true, onChoose: (NearbyClass) -> Unit) = classes.forEach { nearby ->
     val sport = nearby.sport
     TRow(onClick = { onChoose(nearby) }) {
         DateColumn(sport.start.format(HOUR), 48.dp)
         Column(Modifier.weight(1f)) {
             Text(sport.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Quiet("${sport.studio} · ${kmText(nearby.km)}")
-            if (nearby.further) Tag("A bit further", Tone.Warn)
+            if (tagFurther && nearby.further) Tag("A bit further", Tone.Warn)
         }
         Column(horizontalAlignment = Alignment.End) {
             sport.spots?.let { Tag(if (it == 0) "Full" else "$it left", if (it == 0) Tone.Plain else if (it == 1) Tone.Warn else Tone.Good) }
@@ -291,7 +428,7 @@ internal fun CommuteSection(settings: DietSettings, repository: DietRepository, 
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     SectionCard("Classes on your way") {
-        Text("T looks for classes of Urban Sports Club near your way between home and work by car, and in the weekend near home.")
+        Text("T looks for classes of Urban Sports Club near your way between home and work by car, and in the weekend and on public holidays near home.")
         TTextField(home, { home = it }, Modifier.fillMaxWidth(), label = { Text("Home: street and town") }, singleLine = true)
         TTextField(work, { work = it }, Modifier.fillMaxWidth(), label = { Text("Work: street and town") }, singleLine = true)
         problem?.let { Note(Tone.Bad, it) }

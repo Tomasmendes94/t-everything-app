@@ -48,6 +48,7 @@ T/
   core/push/           push messages from backend/agent, for the module they are for
   core/ai/             client for the AI function
   core/ui/             theme and shared components
+  core/map/            the map with stops, for Lisboa and for classes
   core/vault/          the passwords: encryption and sync, section 13
   core/watch/          what the phone and the watch tell each other
   feature/birthdays/
@@ -196,7 +197,10 @@ logging or copying twice, even on two devices that are offline, never gives a me
 ### Classes near your way (built on 2026-12-29)
 
 - **Which ones.** You type home and work once. T shows the classes of Urban Sports Club for your membership up to 3 km from the way by car, and up to 4 km as
-  "A bit further". On a working day those from 17:00, with those from 16:00 folded under "Earlier"; in the weekend at any hour, near home only.
+  "A bit further". On a working day those from 17:00, with those from 16:00 folded under "Earlier"; in the weekend and on national holidays (2027-01-01) at any hour, near home only.
+- **Another search, for once** (2027-01-01). "Change" on that screen widens it: any time or a part of the day, up to 8 or 15 km or any distance, from home or from the way.
+  It is forgotten when you leave the screen, and Today always keeps the usual search. Before 16:00 on a working day T asks the site, because the job below does not keep those hours.
+- **The map** (2027-01-01) has a stop for each studio with the number of its classes, and your home. A tap shows the classes. It is the map of Lisboa, now in `core/map`.
 - **The reminder.** A class you add to the plan keeps the moment until which you can cancel for free. T reminds you two hours before it, or at 20:00 the evening
   before when that would be at night. T does not know whether you booked, so it says "If you booked it".
 - **T does not book.** The button opens the class in the app of Urban Sports Club (tried on the phone on 2026-12-29), or on the site without the app. You book and cancel there. Booking from T would need your login, and a booking or cancellation that fails unseen costs money.

@@ -23,6 +23,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core:data"))
+    implementation(project(":core:map"))
     implementation(project(":core:module"))
     implementation(project(":core:reminders"))
     implementation(project(":core:ui"))
@@ -31,7 +32,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    implementation(libs.maplibre)
 
     testImplementation(libs.junit)
 }

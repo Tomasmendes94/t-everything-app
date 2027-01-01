@@ -25,6 +25,7 @@ kotlin {
 dependencies {
     implementation(project(":core:ai"))
     implementation(project(":core:data"))
+    implementation(project(":core:map"))
     implementation(project(":core:module"))
     implementation(project(":core:reminders"))
     implementation(project(":core:ui"))

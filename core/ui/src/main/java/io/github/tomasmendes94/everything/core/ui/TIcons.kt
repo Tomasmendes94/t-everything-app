@@ -46,6 +46,7 @@ object TIcons {
     val Hide = R.drawable.t_hide
     val Key = R.drawable.t_key
     val Lock = R.drawable.t_lock
+    val Map = R.drawable.t_map
     val Meal = R.drawable.t_meal
     val More = R.drawable.t_more
     val OpenOut = R.drawable.t_open_out
